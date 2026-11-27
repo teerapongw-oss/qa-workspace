@@ -126,6 +126,19 @@ input[type=file]::file-selector-button:hover{background:var(--sky-50)}
 #blocks tr.bad td.key{color:#8E1F15}
 #blocks tr.off td{opacity:.5}
 .nomatch{font-style:italic;margin:6px 0 0;text-align:left}
+.flabel{font-weight:500}
+details.msel{position:relative;margin:0;background:none;border:0;border-radius:0;overflow:visible;max-width:100%}
+details.msel>summary{min-height:40px;padding:8px 38px 8px 12px;gap:0;border:1px solid var(--grid-2);border-radius:7px;background:#fff;color:var(--ink);font-weight:400;max-width:min(340px,100%)}
+details.msel>summary::before{content:none}
+details.msel>summary::after{position:absolute;right:12px;top:50%;margin:-9px 0 0}
+details.msel>summary:hover{background:#fff;border-color:#93AAC4}
+details.msel[open]>summary{border-color:var(--sky)}
+.msel-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msel-pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(560px,calc(100vw - 16px));max-height:320px;overflow:auto;background:#fff;border:1px solid var(--grid-2);border-radius:7px;box-shadow:0 8px 24px rgba(19,35,58,.14);padding:6px}
+.msel-opt{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:5px;cursor:pointer;font-weight:400;line-height:1.35}
+.msel-opt:hover{background:var(--sky-50)}
+details.msel:not([open]) .msel-pop{display:none}
+.msel-opt input{margin-top:2px;flex:none}
 .blockhead{display:flex;gap:12px;align-items:center;margin:20px 0 2px;flex-wrap:wrap}
 .blockhead:first-child{margin-top:4px}
 .blockhead label{font-weight:600}
@@ -267,7 +280,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   <section class="step off" id="s4">
     <header><span class="num">4</span><h2>Review Stories</h2><span class="hint" id="s4hint"></span></header>
     <div class="body">
-      <div class="row" id="filterBar" style="margin-bottom:10px"><label for="fEpic">Epic / Module</label><select id="fEpic" style="min-width:min(200px,100%)"></select><label for="fStatus">Jira status</label><select id="fStatus" style="min-width:min(160px,100%)"></select><button type="button" class="ghost" id="btnClearFilter" hidden>Clear filters</button></div>
+      <div class="row" id="filterBar" style="margin-bottom:10px"><span class="flabel" id="fEpicLbl">Epic / Module</span><details class="msel" id="fEpic"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fEpicLbl"></div></details><span class="flabel" id="fStatusLbl">Jira status</span><details class="msel" id="fStatus"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fStatusLbl"></div></details><button type="button" class="ghost" id="btnClearFilter" hidden>Clear filters</button></div>
       <div class="row" id="selBar" style="margin-bottom:10px"><button type="button" class="ghost" id="btnSelAll">Select all</button><button type="button" class="ghost" id="btnSelNone">Select none</button><span class="hint" id="selCount" aria-live="polite"></span></div>
       <div id="blocks"></div>
       <div id="s4msg"></div>
@@ -694,26 +707,47 @@ function refreshRows() {
    Its tick is kept, so clearing the filter brings it back as it was. Select all / Select none act on the shown rows only.
    Visibility (r.vis) is set when the filter is applied, not while typing: editing an Epic cell never makes the row jump away. */
 const fnorm = (s) => String(s == null ? '' : s).trim();
-const FILTERS = [['epic', '#fEpic'], ['status', '#fStatus']];
+const FILTERS = [['epic', '#fEpic', () => 'Epic / Module'], ['status', '#fStatus', () => L('Jira status', 'สถานะใน Jira')]];
+/* S.filter.epic / .status: null = All, otherwise the list of values picked (several allowed) */
 const filterOn = () => S.filter.epic != null || S.filter.status != null;
-const matches = (r) => (S.filter.epic == null || fnorm(r.epic) === S.filter.epic) && (S.filter.status == null || fnorm(r.status) === S.filter.status);
+const inSel = (picked, v) => picked == null || picked.includes(v);
+const matches = (r) => inSel(S.filter.epic, fnorm(r.epic)) && inSel(S.filter.status, fnorm(r.status));
 function renderFilters() {
   const rows = S.blocks.flatMap((b) => b.rows);
-  FILTERS.forEach(([k, sel]) => {
+  FILTERS.forEach(([k, sel, name]) => {
     const other = k === 'epic' ? 'status' : 'epic';
-    const base = rows.filter((r) => S.filter[other] == null || fnorm(r[other]) === S.filter[other]); /* counts follow the other filter */
+    const base = rows.filter((r) => inSel(S.filter[other], fnorm(r[other]))); /* counts follow the other filter */
     const vals = [...new Set(rows.map((r) => fnorm(r[k])))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
-    if (S.filter[k] != null && !vals.includes(S.filter[k])) vals.push(S.filter[k]);
+    (S.filter[k] || []).forEach((v) => { if (!vals.includes(v)) vals.push(v); });
     S.fvals[k] = vals;
-    const el = $(sel);
-    el.replaceChildren(h('option', { value: '', text: L('All', 'ทั้งหมด') + ' (' + base.length + ')' }), ...vals.map((v, i) => h('option', { value: String(i), text: (v || L('(blank)', '(ว่าง)')) + ' (' + base.filter((r) => fnorm(r[k]) === v).length + ')' })));
-    el.value = S.filter[k] == null ? '' : String(vals.indexOf(S.filter[k]));
+    const picked = S.filter[k], cnt = (v) => base.filter((r) => fnorm(r[k]) === v).length, lbl = (v) => v || L('(blank)', '(ว่าง)');
+    const opt = (i, text, on) => h('label', { class: 'msel-opt' }, h('input', { type: 'checkbox', checked: on, 'data-i': String(i) }), h('span', { text }));
+    const box = $(sel);
+    box.querySelector('.msel-pop').replaceChildren(opt(-1, L('All', 'ทั้งหมด') + ' (' + base.length + ')', picked == null), ...vals.map((v, i) => opt(i, lbl(v) + ' (' + cnt(v) + ')', picked != null && picked.includes(v))));
+    const txt = picked == null ? L('All', 'ทั้งหมด') + ' (' + base.length + ')' : picked.length === 1 ? lbl(picked[0]) + ' (' + cnt(picked[0]) + ')' : L(picked.length + ' selected', 'เลือก ' + picked.length + ' รายการ') + ' (' + picked.reduce((a, v) => a + cnt(v), 0) + ')';
+    const sm = box.querySelector('summary'); sm.querySelector('.msel-txt').textContent = txt; sm.title = picked == null ? '' : picked.map(lbl).join('\n'); sm.setAttribute('aria-label', name() + ': ' + txt);
   });
   $('#btnClearFilter').hidden = !filterOn();
 }
 function applyFilter() { S.blocks.forEach((b) => b.rows.forEach((r) => { r.vis = matches(r); })); renderFilters(); }
-FILTERS.forEach(([k, sel]) => $(sel).addEventListener('change', () => { const i = $(sel).value; S.filter[k] = i === '' ? null : S.fvals[k][Number(i)]; applyFilter(); refreshRows(); }));
-$('#btnClearFilter').addEventListener('click', () => { S.filter = { epic: null, status: null }; applyFilter(); refreshRows(); $('#fEpic').focus(); });
+const closeFilters = (except) => FILTERS.forEach(([, sel]) => { if ($(sel) !== except) $(sel).open = false; });
+/* keep the open list inside the window: on a narrow screen the dropdown can sit near the right edge */
+const placeFilter = (box) => { const pop = box.querySelector('.msel-pop'); pop.style.left = '0px'; if (!box.open) return; const r = pop.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 8); if (over > 0) pop.style.left = -Math.min(over, r.left - 8) + 'px'; };
+FILTERS.forEach(([k, sel]) => {
+  const box = $(sel);
+  box.addEventListener('change', (e) => {
+    const cb = e.target; if (!cb.matches || !cb.matches('input[type=checkbox]')) return;
+    const i = Number(cb.dataset.i);
+    if (i < 0) S.filter[k] = null;
+    else { const on = [...box.querySelectorAll('.msel-pop input')].filter((x) => x.checked && Number(x.dataset.i) >= 0).map((x) => S.fvals[k][Number(x.dataset.i)]); S.filter[k] = on.length ? on : null; }
+    applyFilter(); refreshRows(); placeFilter(box);
+    const again = box.querySelector('.msel-pop input[data-i="' + i + '"]'); if (again) again.focus(); /* the list was redrawn: keep keyboard focus on the same option */
+  });
+  box.addEventListener('toggle', () => { if (box.open) closeFilters(box); placeFilter(box); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.open) { box.open = false; box.querySelector('summary').focus(); e.stopPropagation(); } });
+});
+document.addEventListener('click', (e) => { if (e.target.isConnected && !e.target.closest('details.msel')) closeFilters(null); });
+$('#btnClearFilter').addEventListener('click', () => { S.filter = { epic: null, status: null }; closeFilters(null); applyFilter(); refreshRows(); $('#fEpic summary').focus(); });
 function renderBlocks() {
   if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = { epic: null, status: null }; } /* a new list starts unfiltered; a language switch keeps the filter */
   applyFilter();
@@ -1180,7 +1214,7 @@ const STATIC = [
   ['#s4 h2', 'text', 'ตรวจทาน Stories'],
   ['#btnSelAll', 'text', 'เลือกทั้งหมด'],
   ['#btnSelNone', 'text', 'ไม่เลือกเลย'],
-  ['label[for=fStatus]', 'text', 'สถานะใน Jira'],
+  ['#fStatusLbl', 'text', 'สถานะใน Jira'],
   ['#btnClearFilter', 'text', 'ล้างตัวกรอง'],
   ['#s5 h2', 'text', 'สร้าง Test case และ Test coverage matrix'],
   ['label[for=fname]', 'text', 'ชื่อไฟล์'],

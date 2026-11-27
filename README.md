@@ -2,7 +2,7 @@
 
 Single-page tool for testers: pick a Jira **Project → Sprint(s) → Stories**, review them, and download one `.xlsx` test-case workbook.
 
-In the review step you can filter the list by **Epic / Module** and **Jira status**. Only the rows that are shown *and* ticked go into the file. Hidden rows keep their tick and come back when you press **Clear filters**; **Select all / Select none** act on the shown rows only.
+In the review step you can filter the list by **Epic / Module** and **Jira status**; each filter takes one or more values. Only the rows that are shown *and* ticked go into the file. Hidden rows keep their tick and come back when you press **Clear filters**; **Select all / Select none** act on the shown rows only.
 
 The workbook has a **Summary** sheet (status counts, Progress, Pass Rate), an **Index** sheet, and **one sheet per Story** named by its Jira key. Each Story sheet starts with a default row `TC_<KEY>_01`, a Test Result column tied to the Summary formulas, and a Test Coverage Matrix.
 
@@ -64,7 +64,7 @@ The `.xlsx` is handed to your browser's normal download (check your Downloads fo
 
 ## Verified and not verified
 
-Verified (automated, Chromium via Playwright, Python 3.13): UI flow, EN/TH switch, CSV and manual input, bad input, 300-story load, step 4 filters (Epic / Module, Jira status: only shown and ticked rows reach the file); `server.py` against a **mock** Jira (reads, paging, 401 / 403 / 429, redirect not followed, read-only, Host / Origin checks, token never in a response); real browser download of the `.xlsx`. Workbook structure and formulas were checked with `openpyxl` and recalculated in LibreOffice.
+Verified (automated, Chromium via Playwright, Python 3.13): UI flow, EN/TH switch, CSV and manual input, bad input, 300-story load, step 4 multi-select filters (Epic / Module, Jira status: only shown and ticked rows reach the file); `server.py` against a **mock** Jira (reads, paging, 401 / 403 / 429, redirect not followed, read-only, Host / Origin checks, token never in a response); real browser download of the `.xlsx`. Workbook structure and formulas were checked with `openpyxl` and recalculated in LibreOffice.
 
 One manual end-to-end run against a real Jira Cloud site (1 project, 1 Sprint, 10 stories, macOS + Chrome) created the workbook.
 
@@ -78,7 +78,7 @@ One manual end-to-end run against a real Jira Cloud site (1 project, 1 Sprint, 1
 
 - **มี Jira (ใช้ API token ของตัวเอง):** `git clone` แล้วรัน `python3 server.py` ใส่ site / อีเมล / API token (พิมพ์แล้วไม่แสดง) จากนั้นเปิด http://localhost:8080 กด **เชื่อมต่อ Jira** server ฟังเฉพาะเครื่องนี้ ส่ง GET อย่างเดียว ไม่เขียนอะไรลง Jira และ token ไม่เข้าไปในหน้าเว็บ
 - **ไม่มีสิทธิ์ / ไม่อยากใช้ token:** เปิด `index.html` ตรงๆ แล้วใช้ **Import CSV** (Jira → Export CSV ต้องมี `Issue key` กับ `Summary`) หรือ **Type it in**
-- ขั้นตรวจทาน Story กรองได้ตาม **Epic / Module** และ **Jira status** ไฟล์จะมีเฉพาะแถวที่แสดงอยู่และติ๊กไว้ แถวที่ซ่อนยังจำการติ๊กไว้ กด **ล้างตัวกรอง** แล้วจะกลับมา
+- ขั้นตรวจทาน Story กรองได้ตาม **Epic / Module** และ **Jira status** (เลือกได้หลายค่า) ไฟล์จะมีเฉพาะแถวที่แสดงอยู่และติ๊กไว้ แถวที่ซ่อนยังจำการติ๊กไว้ กด **ล้างตัวกรอง** แล้วจะกลับมา
 - ถ้าเชื่อมต่อ Jira ไม่ได้และ Python ขึ้น `CERTIFICATE_VERIFY_FAILED` (เจอบ่อยกับ Python จาก python.org บน Mac) ให้รัน `SSL_CERT_FILE=/etc/ssl/cert.pem python3 server.py`
 - ไฟล์ที่ได้เป็นภาษาอังกฤษเสมอ ดาวน์โหลดผ่านเบราว์เซอร์ และสร้างไฟล์ใหม่ทุกครั้ง ไม่เขียนทับของเดิม
 - **ยังไม่ได้ตรวจ:** Issue Security / rate limit และตัวกรองกับ Jira จริง, Excel desktop / Excel for the web, Firefox, Safari, Windows (Jira Cloud จริงลองครบทั้งสายแล้ว 1 รอบ: 1 Project, 1 Sprint, 10 Story บน Mac + Chrome)
