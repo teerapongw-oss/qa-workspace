@@ -125,6 +125,7 @@ input[type=file]::file-selector-button:hover{background:var(--sky-50)}
 #blocks tr.bad td,#blocks tr.bad:hover td{background:var(--bad-bg);color:#7A1B12}
 #blocks tr.bad td.key{color:#8E1F15}
 #blocks tr.off td{opacity:.5}
+.nomatch{font-style:italic;margin:6px 0 0;text-align:left}
 .blockhead{display:flex;gap:12px;align-items:center;margin:20px 0 2px;flex-wrap:wrap}
 .blockhead:first-child{margin-top:4px}
 .blockhead label{font-weight:600}
@@ -266,6 +267,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   <section class="step off" id="s4">
     <header><span class="num">4</span><h2>Review Stories</h2><span class="hint" id="s4hint"></span></header>
     <div class="body">
+      <div class="row" id="filterBar" style="margin-bottom:10px"><label for="fEpic">Epic / Module</label><select id="fEpic" style="min-width:min(200px,100%)"></select><label for="fStatus">Jira status</label><select id="fStatus" style="min-width:min(160px,100%)"></select><button type="button" class="ghost" id="btnClearFilter" hidden>Clear filters</button></div>
       <div class="row" id="selBar" style="margin-bottom:10px"><button type="button" class="ghost" id="btnSelAll">Select all</button><button type="button" class="ghost" id="btnSelNone">Select none</button><span class="hint" id="selCount" aria-live="polite"></span></div>
       <div id="blocks"></div>
       <div id="s4msg"></div>
@@ -320,7 +322,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
 const SERVER = 'Atlassian Rovo';
 let pickTok = 0, pullTok = 0;
 const MAX_STORIES = 300; /* every story becomes a sheet and 22 INDIRECT formulas on Summary; verified up to this size, see docs/10 */
-const S = { callTimeout: 45000, mcp: null, local: false, dl: null, sites: [], site: null, project: null, sprintField: null, sprints: [], blocks: [], source: 'jira', seq: 0 };
+const S = { callTimeout: 45000, mcp: null, local: false, dl: null, sites: [], site: null, project: null, sprintField: null, sprints: [], blocks: [], source: 'jira', seq: 0, filter: { epic: null, status: null }, fvals: {} };
 const $ = (s) => document.querySelector(s);
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''); /* Jira may return an object (rich text) where text is expected: never write "[object Object]" */
 const setInvalid = (sel, on) => { const e = $(sel); if (e) e.setAttribute('aria-invalid', on ? 'true' : 'false'); };
@@ -677,17 +679,44 @@ function validate() {
       else if (used.has(K)) err = used.get(K).bi === bi ? L('Duplicate within the same Sprint', 'ซ้ำใน Sprint เดียวกัน') : L('Duplicate of group “' + used.get(K).name + '” (same Sheet)', 'ซ้ำกับกลุ่ม “' + used.get(K).name + '” (sheet เดียวกัน)');
       r.err = err;
       if (err) { if (r.inc) { r.inc = false; r.autoOff = true; } }
-      else { if (r.autoOff) { r.inc = true; r.autoOff = false; } if (r.inc) used.set(K, { bi, name: b.name || 'Sprint' }); }
+      else { if (r.autoOff) { r.inc = true; r.autoOff = false; } if (r.inc && r.vis !== false) used.set(K, { bi, name: b.name || 'Sprint' }); }
     });
   });
 }
 /* update the rows in place (no re-render: keeps keyboard focus and scroll position) */
 function refreshRows() {
   validate();
-  S.blocks.forEach((b) => b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); }));
+  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
   renderPlan();
 }
+/* ---- step 4 filter: Epic / Module and Jira status ----
+   What you see is what goes in the file: a row hidden by the filter is left out of the workbook, the preview and "Copy Index as table".
+   Its tick is kept, so clearing the filter brings it back as it was. Select all / Select none act on the shown rows only.
+   Visibility (r.vis) is set when the filter is applied, not while typing: editing an Epic cell never makes the row jump away. */
+const fnorm = (s) => String(s == null ? '' : s).trim();
+const FILTERS = [['epic', '#fEpic'], ['status', '#fStatus']];
+const filterOn = () => S.filter.epic != null || S.filter.status != null;
+const matches = (r) => (S.filter.epic == null || fnorm(r.epic) === S.filter.epic) && (S.filter.status == null || fnorm(r.status) === S.filter.status);
+function renderFilters() {
+  const rows = S.blocks.flatMap((b) => b.rows);
+  FILTERS.forEach(([k, sel]) => {
+    const other = k === 'epic' ? 'status' : 'epic';
+    const base = rows.filter((r) => S.filter[other] == null || fnorm(r[other]) === S.filter[other]); /* counts follow the other filter */
+    const vals = [...new Set(rows.map((r) => fnorm(r[k])))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
+    if (S.filter[k] != null && !vals.includes(S.filter[k])) vals.push(S.filter[k]);
+    S.fvals[k] = vals;
+    const el = $(sel);
+    el.replaceChildren(h('option', { value: '', text: L('All', 'ทั้งหมด') + ' (' + base.length + ')' }), ...vals.map((v, i) => h('option', { value: String(i), text: (v || L('(blank)', '(ว่าง)')) + ' (' + base.filter((r) => fnorm(r[k]) === v).length + ')' })));
+    el.value = S.filter[k] == null ? '' : String(vals.indexOf(S.filter[k]));
+  });
+  $('#btnClearFilter').hidden = !filterOn();
+}
+function applyFilter() { S.blocks.forEach((b) => b.rows.forEach((r) => { r.vis = matches(r); })); renderFilters(); }
+FILTERS.forEach(([k, sel]) => $(sel).addEventListener('change', () => { const i = $(sel).value; S.filter[k] = i === '' ? null : S.fvals[k][Number(i)]; applyFilter(); refreshRows(); }));
+$('#btnClearFilter').addEventListener('click', () => { S.filter = { epic: null, status: null }; applyFilter(); refreshRows(); $('#fEpic').focus(); });
 function renderBlocks() {
+  if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = { epic: null, status: null }; } /* a new list starts unfiltered; a language switch keeps the filter */
+  applyFilter();
   validate(); const box = $('#blocks'); box.replaceChildren();
   S.blocks.forEach((b, bi) => {
     const note = h('span', { class: 'note' }); const showNote = () => { note.textContent = b.name.trim() ? '' : L('Empty name — it will be saved as “Sprint”', 'ชื่อว่าง — จะบันทึกเป็น “Sprint”'); };
@@ -695,14 +724,15 @@ function renderBlocks() {
     const tb = h('tbody');
     b.rows.forEach((r) => {
       const cb = h('input', { type: 'checkbox', checked: r.inc, disabled: !!r.err, 'aria-label': L('Include ', 'เลือก ') + r.key, onchange: () => { r.inc = cb.checked; r.autoOff = false; refreshRows(); } });
-      const ep = h('input', { type: 'text', value: r.epic, 'aria-label': L('Epic of ', 'Epic ของ ') + r.key, oninput: () => { r.epic = ep.value; r.edited = true; S.replaceOk = null; clearDone(); }, onchange: () => { r.epic = ep.value; r.edited = true; updateS4Msg(); } });
+      const ep = h('input', { type: 'text', value: r.epic, 'aria-label': L('Epic of ', 'Epic ของ ') + r.key, oninput: () => { r.epic = ep.value; r.edited = true; S.replaceOk = null; clearDone(); }, onchange: () => { r.epic = ep.value; r.edited = true; renderFilters(); updateS4Msg(); } });
       const ds = h('input', { type: 'text', value: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; r.edited = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = true; updateS4Msg(); } });
       const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : '') });
-      const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off') }, h('td', {}, cb), kd, h('td', {}, ep), h('td', {}, ds), h('td', { text: r.status }));
+      const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'), hidden: r.vis === false }, h('td', {}, cb), kd, h('td', {}, ep), h('td', {}, ds), h('td', { text: r.status }));
       r._tr = tr; r._cb = cb; r._kd = kd; tb.append(tr);
     });
+    b._none = h('p', { class: 'hint nomatch', hidden: b.rows.some((r) => r.vis !== false), text: L('No story in this group matches the filter', 'ไม่มี Story ในกลุ่มนี้ตรงกับตัวกรอง') });
     box.append(h('div', { class: 'blockhead' }, h('label', { for: 'bn' + bi, text: L('Group name', 'ชื่อกลุ่ม') }), nm, h('span', { class: 'hint', text: itemsText(b.rows.length) + L(' · used as this group\u2019s heading in the Index sheet', ' · ใช้เป็นหัวกลุ่มในหน้า Index') }), note),
-      h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, (LANG === 'th' ? ['เลือก', 'Jira ID', 'Epic / Module', 'Description', 'สถานะใน Jira'] : ['Include', 'Jira ID', 'Epic / Module', 'Description', 'Jira status']).map((t) => h('th', { text: t })))), tb)));
+      h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, (LANG === 'th' ? ['เลือก', 'Jira ID', 'Epic / Module', 'Description', 'สถานะใน Jira'] : ['Include', 'Jira ID', 'Epic / Module', 'Description', 'Jira status']).map((t) => h('th', { text: t })))), tb)), b._none);
   });
   const total = S.blocks.reduce((n, b) => n + b.rows.length, 0);
   stepState(4, total ? 'on' : 'off'); stepState(5, total ? 'on' : 'off');
@@ -718,18 +748,18 @@ function defaultName() { return DEFAULT_FNAME; }
 $('#fname').addEventListener('input', () => { $('#fname').dataset.auto = '0'; clearDone(); showFname(); renderPreview(); });
 /* test case id is always TC_<KEY>_01 (2 digits); no option on the page */
 function buildOpts() { return { pad: 2 }; }
-function chosen() { return S.blocks.map((b) => ({ name: b.name.trim() || 'Sprint', rows: b.rows.filter((r) => r.inc && !r.err) })).filter((b) => b.rows.length); }
+function chosen() { return S.blocks.map((b) => ({ name: b.name.trim() || 'Sprint', rows: b.rows.filter((r) => r.inc && !r.err && r.vis !== false) })).filter((b) => b.rows.length); }
 function renderPlan() {
   clearDone();
-  const c = chosen(), n = c.reduce((a, b) => a + b.rows.length, 0), skipped = S.blocks.reduce((a, b) => a + b.rows.filter((r) => !r.inc).length, 0);
+  const c = chosen(), n = c.reduce((a, b) => a + b.rows.length, 0), all = S.blocks.flatMap((b) => b.rows), hid = all.filter((r) => r.vis === false).length, skipped = all.length - n;
   const uniq = new Set(c.flatMap((b) => b.rows.map((x) => x.key.toUpperCase()))).size;
   const groups = c.map((b) => b.name + ' (' + b.rows.length + ')').join(', ');
   $('#plan').replaceChildren(h('dt', { text: L('Sheets to create', 'Sheet ที่จะสร้าง') }), h('dd', { text: L('Summary + Index + ' + pl(uniq, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key), ' + (uniq + 2) + ' Sheets in total', 'Summary + Index + Story ' + uniq + ' sheet (ชื่อ sheet = Jira key) รวม ' + (uniq + 2) + ' sheet') }),
     h('dt', { text: L('Test cases per Story', 'Test case ต่อ Story') }), h('dd', { text: L('1 row per Story (TC_<Jira key>_01) · initial status Not Start', '1 แถวต่อ Story (TC_<Jira key>_01) · สถานะเริ่มต้น Not Start') }),
     h('dt', { text: L('Groups (Sprints)', 'กลุ่ม (Sprint)') }), h('dd', { text: L(pl(c.length, 'group', 'groups') + ': ' + groups, c.length + ' กลุ่ม: ' + groups) }),
-    h('dt', { text: L('Stories included', 'Story ที่รวม') }), h('dd', { text: itemsText(n) + (skipped ? L(' · skipped ', ' · ข้าม ') + skipped : '') }));
+    h('dt', { text: L('Stories included', 'Story ที่รวม') }), h('dd', { text: itemsText(n) + (skipped ? L(' · skipped ', ' · ข้าม ') + skipped : '') + (hid ? L(' (' + hid + ' hidden by the filter)', ' (ซ่อนด้วยตัวกรอง ' + hid + ')') : '') }));
   const total = S.blocks.reduce((a, b) => a + b.rows.length, 0);
-  $('#selCount').textContent = total ? L('Selected ' + n + ' of ' + itemsText(total), 'เลือก ' + n + ' จาก ' + total + ' รายการ') : '';
+  $('#selCount').textContent = total ? L('Selected ' + n + ' of ' + itemsText(total), 'เลือก ' + n + ' จาก ' + total + ' รายการ') + (filterOn() ? L(' · filter shows ' + (total - hid) + ' — hidden rows are not put in the file', ' · ตัวกรองแสดง ' + (total - hid) + ' รายการ — แถวที่ซ่อนจะไม่อยู่ในไฟล์') : '') : '';
   updateS4Msg(); renderPreview();
 }
 /* a ✓ message describes the file / copy made from the list as it was; once the list or the name changes it would be false */
@@ -738,6 +768,7 @@ const clearDone = () => { if (S.relabeling) return; if ($('#s5msg .msg.ok')) set
 function updateS4Msg() {
   const total = S.blocks.reduce((a, b) => a + b.rows.length, 0); if (!total) return;
   const c = chosen(), n = c.reduce((a, b) => a + b.rows.length, 0);
+  if (!n && filterOn()) { setMsg('#s4msg', 'bad', () => L('Error — no shown Story is selected. Rows hidden by the filter are not put in the file: tick a shown Story, click “Select all”, or click “Clear filters”', 'ข้อผิดพลาด — ไม่มี Story ที่แสดงอยู่ถูกเลือก แถวที่ซ่อนด้วยตัวกรองจะไม่อยู่ในไฟล์ ให้ติ๊ก Story ที่แสดงอยู่ กด “เลือกทั้งหมด” หรือกด “ล้างตัวกรอง”')); return; }
   if (!n) { setMsg('#s4msg', 'bad', () => L('Error — no Story is selected. Select at least 1 item or click “Select all” before creating the file', 'ข้อผิดพลาด — ยังไม่ได้เลือก Story เลือกอย่างน้อย 1 รายการ หรือกด “เลือกทั้งหมด” ก่อนสร้างไฟล์')); return; }
   const notes = (S.pullNotes || []).slice(); /* each note is a function so it can be re-written in the other language */
   const nerr = S.blocks.reduce((a, b) => a + b.rows.filter((x) => x.err).length, 0);
@@ -749,9 +780,9 @@ function updateS4Msg() {
   if (cut) notes.push(() => L(cut + (cut === 1 ? ' story has' : ' stories have') + ' text longer than ' + TEXT_MAX.toLocaleString('en-US') + ' characters; the text will be cut at that length (Excel cell limit).', cut + ' Story มีข้อความยาวเกิน ' + TEXT_MAX.toLocaleString('en-US') + ' ตัวอักษร ข้อความจะถูกตัดที่ความยาวนี้ (ขีดจำกัดของเซลล์ Excel)'));
   setMsg('#s4msg', notes.length ? 'warn' : '', () => notes.map((f) => (typeof f === 'function' ? f() : f)).join('\n'));
 }
-const NONE_MSG = () => L('Error — no Story is selected, so no file was created. Go back to step 4 and select at least 1 item, or click “Select all”', 'ข้อผิดพลาด — ยังไม่ได้เลือก Story จึงไม่ได้สร้างไฟล์ กลับไปขั้นที่ 4 แล้วเลือกอย่างน้อย 1 รายการ หรือกด “เลือกทั้งหมด”');
-/* select all = every row that has no error (invalid / duplicate rows stay out); select none = clear everything */
-function setAll(on) { S.blocks.forEach((b) => b.rows.forEach((r) => { r.inc = on ? !r.err : false; r.autoOff = false; })); refreshRows(); }
+const NONE_MSG = () => L('Error — no Story is selected, so no file was created. Go back to step 4 and select at least 1 item, or click “Select all”', 'ข้อผิดพลาด — ยังไม่ได้เลือก Story จึงไม่ได้สร้างไฟล์ กลับไปขั้นที่ 4 แล้วเลือกอย่างน้อย 1 รายการ หรือกด “เลือกทั้งหมด”') + (filterOn() ? L(' (or “Clear filters” — rows hidden by the filter are left out)', ' (หรือกด “ล้างตัวกรอง” — แถวที่ซ่อนด้วยตัวกรองจะไม่ถูกรวม)') : '');
+/* select all = every shown row that has no error (invalid / duplicate rows stay out); select none = clear the shown rows. Rows hidden by the filter keep their tick. */
+function setAll(on) { S.blocks.forEach((b) => b.rows.forEach((r) => { if (r.vis === false) return; r.inc = on ? !r.err : false; r.autoOff = false; })); refreshRows(); }
 
 /* ---------------- xlsx writer (store-only zip, formulas, no external deps) ---------------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1149,6 +1180,8 @@ const STATIC = [
   ['#s4 h2', 'text', 'ตรวจทาน Stories'],
   ['#btnSelAll', 'text', 'เลือกทั้งหมด'],
   ['#btnSelNone', 'text', 'ไม่เลือกเลย'],
+  ['label[for=fStatus]', 'text', 'สถานะใน Jira'],
+  ['#btnClearFilter', 'text', 'ล้างตัวกรอง'],
   ['#s5 h2', 'text', 'สร้าง Test case และ Test coverage matrix'],
   ['label[for=fname]', 'text', 'ชื่อไฟล์'],
   ['#btnBuild', 'text', 'สร้างไฟล์ .xlsx'],
