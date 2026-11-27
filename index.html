@@ -235,7 +235,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   <section class="step cur" id="s1">
     <header><span class="num">1</span><h2>Connect to Jira with your own permissions</h2><span class="hint" id="s1hint"></span></header>
     <div class="body">
-      <div class="row"><button id="btnConnect" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg>Connect Jira</button><span class="hint" id="connHint">The first time, Claude will ask whether this page may read Jira (read-only)</span></div>
+      <div class="row"><button id="btnConnect" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg>Connect Jira</button><span class="hint" id="connHint">Read-only, with your own Jira permissions</span></div>
       <div id="siteRow" class="row" hidden style="margin-top:10px"><label for="siteSel">Site</label><select id="siteSel"></select></div>
       <div id="s1msg"></div>
     </div>
@@ -320,7 +320,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
 const SERVER = 'Atlassian Rovo';
 let pickTok = 0, pullTok = 0;
 const MAX_STORIES = 300; /* every story becomes a sheet and 22 INDIRECT formulas on Summary; verified up to this size, see docs/10 */
-const S = { callTimeout: 45000, mcp: null, dl: null, sites: [], site: null, project: null, sprintField: null, sprints: [], blocks: [], source: 'jira', seq: 0 };
+const S = { callTimeout: 45000, mcp: null, local: false, dl: null, sites: [], site: null, project: null, sprintField: null, sprints: [], blocks: [], source: 'jira', seq: 0 };
 const $ = (s) => document.querySelector(s);
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''); /* Jira may return an object (rich text) where text is expected: never write "[object Object]" */
 const setInvalid = (sel, on) => { const e = $(sel); if (e) e.setAttribute('aria-invalid', on ? 'true' : 'false'); };
@@ -371,10 +371,30 @@ function explain(e, what) {
     blocked_by_policy: L('Your organization blocks this use', 'องค์กรของคุณไม่อนุญาตการใช้งานแบบนี้'),
     server_unavailable: L('Jira/Atlassian timed out or is temporarily unavailable — try again', 'Jira/Atlassian ไม่ตอบหรือใช้งานไม่ได้ชั่วคราว — ลองอีกครั้ง'),
     timeout: L('Jira did not answer within ' + sec + ' seconds — check your connection and try again', 'Jira ไม่ตอบภายใน ' + sec + ' วินาที — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง'),
-    upstream_error: L('Could not connect to Jira — try again', 'เชื่อมต่อ Jira ไม่ได้ — ลองอีกครั้ง')
+    upstream_error: L('Could not connect to Jira — try again', 'เชื่อมต่อ Jira ไม่ได้ — ลองอีกครั้ง'),
+    local_auth: L('Jira rejected the sign-in — check the email and API token you gave server.py (create a new token if it expired), restart server.py, then reload this page', 'Jira ไม่รับการล็อกอิน — ตรวจอีเมลและ API token ที่ใส่ให้ server.py (ถ้า token หมดอายุให้สร้างใหม่) แล้วรัน server.py ใหม่และโหลดหน้านี้อีกครั้ง'),
+    local_down: L('The local server is not answering — start it with python3 server.py, then reload this page', 'เซิร์ฟเวอร์บนเครื่องไม่ตอบ — รัน python3 server.py แล้วโหลดหน้านี้อีกครั้ง'),
+    local_rate: L('Jira asked to slow down (429) — wait a minute and try again', 'Jira ขอให้ชะลอ (429) — รอสักครู่แล้วลองอีกครั้ง')
   };
   if (denied) return { denied: true, text: L('Access Denied — your account does not have permission to view ' + (w || 'this in Jira') + '. The page will not try to bypass permissions; use “Import CSV” or “Type it in” below instead', 'Access Denied — บัญชีของคุณไม่มีสิทธิ์ดู ' + (w || 'ข้อมูลนี้ใน Jira') + ' หน้านี้จะไม่พยายามข้ามสิทธิ์ — ใช้ “นำเข้า CSV” หรือ “พิมพ์เอง” ด้านล่างแทน') };
   return { denied: false, text: map[code] || (L('Jira replied: ', 'Jira ตอบกลับว่า: ') + m.slice(0, 300)) };
+}
+/* ---------------- local mode: the same page reads Jira through server.py running on this computer ---------------- */
+/* server.py holds the sign-in; this page never sees an email, token or Jira address. It only calls three read-only endpoints on its own origin. */
+const localFail = (status, code, message) => Object.assign(new Error(message), { code, status });
+async function localCall(tool, input) {
+  let url;
+  if (tool === 'getAccessibleAtlassianResources') url = '/api/site';
+  else if (tool === 'getVisibleJiraProjects') url = '/api/projects?' + new URLSearchParams({ q: input.searchString || '', max: String(input.maxResults || 50) });
+  else if (tool === 'searchJiraIssuesUsingJql') { const p = { jql: input.jql, fields: (input.fields || []).join(','), max: String(input.maxResults || 100) }; if (input.nextPageToken) p.token = input.nextPageToken; url = '/api/search?' + new URLSearchParams(p); }
+  else throw localFail(0, 'bad_request', 'unexpected ' + tool);
+  let r; try { r = await fetch(url, { headers: { 'X-QAWS': '1' }, cache: 'no-store', credentials: 'omit' }); } catch (e) { throw localFail(0, 'local_down', 'local server not reachable'); }
+  let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
+  if (!r.ok) { const er = (j && j.error) || {}; throw localFail(r.status, er.code || 'upstream_error', er.message || ('HTTP ' + r.status)); }
+  return { payload: j };
+}
+async function localProbe() {
+  try { const r = await fetch('/api/ping', { headers: { 'X-QAWS': '1' }, cache: 'no-store', credentials: 'omit' }); if (!r.ok) return false; const j = await r.json(); return !!(j && j.qaws === 1); } catch (e) { return false; }
 }
 function showErr(id, e, what) { const x = explain(e, what); setMsg(id, 'bad', () => explain(e, what).text); if (x.denied) $('#fallback').open = true; }
 
@@ -997,16 +1017,21 @@ function fnameCheck(raw) {
   return { ok: true, name, text: name !== t ? L('It will be saved as ', 'จะบันทึกเป็น ') + name : '' };
 }
 function showFname() { const r = fnameCheck($('#fname').value); const el = $('#fnameMsg'); el.textContent = r.text; el.className = 'field-msg' + (r.ok ? (r.warn ? ' warn' : '') : ' bad'); setInvalid('#fname', !r.ok); return r; }
+/* opened as a plain page (no app save service): hand the file to the browser's own download */
+function browserSave(filename, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.hidden = true; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 async function build() {
   const c = chosen(); if (!c.length) { setMsg('#s5msg', 'bad', NONE_MSG); return; }
   const fn = showFname(); if (!fn.ok) { $('#fname').focus(); return; }
   const res = buildWorkbook(c, buildOpts()); const bad = selfCheck(res);
   if (bad.length) { const d = bad.join(', '); setMsg('#s5msg', 'bad', () => L('The file is incomplete (' + d + ') — it was not delivered', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้ส่งไฟล์ออก')); return; }
   const st = res.stats, info = () => L('Summary + Index + ' + pl(st.unique, 'Story sheet', 'Story sheets') + ' · ' + pl(st.blocks, 'group', 'groups') + ' · ' + pl(st.stories, 'Story', 'Stories') + ' · 1 test case row per Story', 'Summary + Index + Story ' + st.unique + ' sheet · ' + st.blocks + ' กลุ่ม · ' + st.stories + ' Story · 1 แถว test case ต่อ Story');
-  if (!S.dl) { setMsg('#s5msg', 'bad', () => L('This page cannot save files in this view (no download permission) — use the “Copy Index as table” button and paste into Excel instead', 'หน้านี้บันทึกไฟล์ในมุมมองนี้ไม่ได้ (ไม่มีสิทธิ์ดาวน์โหลด) — ใช้ปุ่ม “คัดลอก Index เป็นตาราง” แล้ววางใน Excel แทน')); return; }
   const filename = fn.name; $('#btnBuild').disabled = true;
   try {
-    const out = await S.dl.save({ filename, data: res.bytes.slice().buffer });
+    if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes);
     tx($('#pvSaved'), () => L('Created — check your Downloads folder', 'สร้างแล้ว — ดูในโฟลเดอร์ Downloads')); $('#pvSaved').hidden = false; $('#preview').classList.add('saved');
     setMsg('#s5msg', 'ok', () => L(filename + ' was created and passed to your browser to save (usually to your Downloads folder) — ' + info() + '\nNot checked yet: it has NOT been uploaded to SharePoint and has NOT been opened in real Excel; open it and check before use\nNext: upload the file to the SharePoint folder you want; if a file with the same name already exists, choose Keep both or rename — do NOT choose Replace\nNote: Total in Summary counts rows that have a Test case no., including the prepared empty row (status Not Start); delete unused rows before testing starts', filename + ' สร้างแล้วและส่งให้เบราว์เซอร์บันทึก (ปกติอยู่ในโฟลเดอร์ Downloads) — ' + info() + '\nยังไม่ได้ตรวจ: ยังไม่ได้อัปโหลดขึ้น SharePoint และยังไม่ได้เปิดใน Excel จริง — เปิดตรวจก่อนใช้งาน\nขั้นต่อไป: อัปโหลดไฟล์ไปยังโฟลเดอร์ SharePoint ที่ต้องการ ถ้ามีไฟล์ชื่อเดียวกันอยู่แล้ว ให้เลือก Keep both หรือเปลี่ยนชื่อ — ห้ามเลือก Replace\nหมายเหตุ: Total ใน Summary นับแถวที่มี Test case no. รวมแถวว่างที่เตรียมไว้ (สถานะ Not Start) ลบแถวที่ไม่ใช้ก่อนเริ่มเทส'));
   } catch (e) {
@@ -1108,7 +1133,6 @@ const STATIC = [
   ['#pvTitle', 'text', 'Workbook ของคุณ'],
   ['#pvEmpty', 'text', 'Story ที่คุณเลือกไว้ในขั้นที่ 4 จะแสดงที่นี่ — 1 Story ได้ 1 sheet'],
   ['#s1 h2', 'text', 'เชื่อมต่อ Jira ด้วยสิทธิ์ของคุณเอง'],
-  ['#connHint', 'text', 'ครั้งแรก Claude จะถามว่าอนุญาตให้หน้านี้อ่าน Jira ได้ไหม (อ่านอย่างเดียว)'],
   ['label[for=siteSel]', 'text', 'ไซต์'],
   ['#s2 h2', 'text', 'เลือก Project'],
   ['#projQ', 'placeholder', 'พิมพ์ชื่อหรือ key ของ Project เพื่อค้นหา'],
@@ -1154,7 +1178,7 @@ function relabel() {
     document.documentElement.lang = LANG;
     $('#langEn').setAttribute('aria-pressed', String(LANG === 'en')); $('#langTh').setAttribute('aria-pressed', String(LANG === 'th'));
     applyStatic(); connLabel(!!S.connected);
-    document.querySelectorAll('#s1hint, #pvSaved, .msg').forEach((el) => { if (el._t) el.textContent = el._t(); });
+    document.querySelectorAll('#s1hint, #connHint, #pvSaved, .msg').forEach((el) => { if (el._t) el.textContent = el._t(); });
     renderSprints();
     if (S.blocks.length) renderBlocks();
     if ($('#manual').value.trim()) manualHint();
@@ -1171,14 +1195,19 @@ $('#langTh').addEventListener('click', () => setLang('th'));
 applyStatic(); /* remember the English texts */
 renderPreview();
 try { if (localStorage.getItem('qaws.lang') === 'th') { LANG = 'th'; relabel(); } } catch (e) { /* stay in English */ }
+const connNote = () => (S.local ? L('Read-only, using the Jira account you gave server.py', 'อ่านอย่างเดียว ด้วยบัญชี Jira ที่ใส่ให้ server.py') : S.mcp ? L('The first time, Claude will ask whether this page may read Jira (read-only)', 'ครั้งแรก Claude จะถามว่าอนุญาตให้หน้านี้อ่าน Jira ได้ไหม (อ่านอย่างเดียว)') : L('Read-only, with your own Jira permissions', 'อ่านอย่างเดียว ด้วยสิทธิ์ Jira ของคุณเอง'));
 (async function init() {
+  let hasRuntime = false;
   try {
-    const c = typeof claude !== 'undefined' && claude && claude.use ? claude : null;
+    const c = typeof claude !== 'undefined' && claude && claude.use ? claude : null; hasRuntime = !!c;
     S.dl = c ? await c.use('downloads').catch(() => null) : null;
     S.mcp = c ? await c.use('mcp').catch(() => null) : null;
   } catch (e) { /* stay in fallback mode */ }
+  /* served by server.py (http://localhost): read Jira through it instead */
+  if (!S.mcp && !hasRuntime && /^https?:$/.test(location.protocol) && await localProbe()) { S.local = true; S.mcp = { callTool: (srv, tool, input) => localCall(tool, input) }; }
+  tx($('#connHint'), connNote);
   $('#btnConnect').disabled = !S.mcp;
-  if (!S.mcp) { setMsg('#s1msg', 'warn', () => L('Jira cannot be connected in this view — open this page from claude.ai while signed in, or use “Import CSV / Type it in” below', 'เชื่อมต่อ Jira ในมุมมองนี้ไม่ได้ — เปิดหน้านี้จาก claude.ai ขณะลงชื่อเข้าใช้ หรือใช้ “นำเข้า CSV” / “พิมพ์เอง” ด้านล่าง')); $('#fallback').open = true; }
+  if (!S.mcp) { setMsg('#s1msg', 'warn', hasRuntime ? () => L('Jira cannot be connected in this view — open this page from claude.ai while signed in, or use “Import CSV / Type it in” below', 'เชื่อมต่อ Jira ในมุมมองนี้ไม่ได้ — เปิดหน้านี้จาก claude.ai ขณะลงชื่อเข้าใช้ หรือใช้ “นำเข้า CSV” / “พิมพ์เอง” ด้านล่าง') : () => L('Jira is not connected — to read Jira from this computer run python3 server.py and open http://localhost:8080 (see README), or use “Import CSV / Type it in” below', 'ยังไม่ได้เชื่อมต่อ Jira — ถ้าจะอ่าน Jira จากเครื่องนี้ให้รัน python3 server.py แล้วเปิด http://localhost:8080 (ดู README) หรือใช้ “นำเข้า CSV” / “พิมพ์เอง” ด้านล่าง')); $('#fallback').open = true; }
 })();
 </script>
 </body>

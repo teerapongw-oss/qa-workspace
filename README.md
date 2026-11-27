@@ -1,60 +1,72 @@
 # QA Workspace
 
-Single-file web tool for testers: pick a Jira **Project → Sprint(s) → Stories**, review them, and download one `.xlsx` test-case workbook.
+Single-page tool for testers: pick a Jira **Project → Sprint(s) → Stories**, review them, and download one `.xlsx` test-case workbook.
 
 The workbook has a **Summary** sheet (status counts, Progress, Pass Rate), an **Index** sheet, and **one sheet per Story** named by its Jira key. Each Story sheet starts with a default row `TC_<KEY>_01`, a Test Result column tied to the Summary formulas, and a Test Coverage Matrix.
 
 The page has an **EN / TH** switch. The Excel output is always English.
 
-## Run it locally
+## Get it
 
 ```bash
 git clone https://github.com/teerapongw-oss/qa-workspace.git
 cd qa-workspace
-open index.html            # macOS  (Windows: start index.html)
-# or serve it:
-python3 -m http.server 8080   # then open http://localhost:8080
 ```
 
-No build step, no dependencies, no server code. Everything runs in your browser and nothing is uploaded.
+No build step and nothing to install. Two ways to use it:
 
-## What works where
+### A. With Jira (local server)
 
-| Where you open it | Pull from Jira | Import CSV | Type it in | Download .xlsx |
-|---|---|---|---|---|
-| Locally (`index.html`) | No | Yes | Yes | Yes |
-| As a Claude artifact | Yes | Yes | Yes | Yes |
+You need **Python 3.9+** (standard library only) and your own **Jira Cloud API token**
+(Atlassian account → Security → *Create and manage API tokens*). If your organization does not allow API tokens, use option B.
 
-**Pull from Jira only works inside Claude.** It calls your own Atlassian connector through the Claude artifact runtime (`window.claude`), so it uses *your* Jira permissions. Opened locally there is no connector, so the page shows the CSV and Type-it-in routes instead.
+```bash
+python3 server.py        # Windows: py server.py
+```
 
-To get stories in locally:
+It asks for your Jira site (`https://yourcompany.atlassian.net`), your email, and the API token (typing is hidden). Then open **http://localhost:8080** and press **Connect Jira**.
+Optional: set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` in the environment instead of typing them, and `PORT` to change the port.
+
+What `server.py` does and does not do:
+
+- Listens on `127.0.0.1` only (this computer), never on the network.
+- **Read-only**: it can only send `GET` to Jira, for three things — sign-in check, Project list, issue search. It is not a general proxy; no write call exists.
+- Your token stays in the server's memory. It is not written to a file, not printed, not sent to the page.
+- Uses *your* Jira permissions (Project permissions and Issue Security apply). No service account, no other person's account. If Jira answers 403 the page says **Access Denied** and points to CSV / Type it in — it does not try to get around it.
+- Refuses requests whose `Host` / `Origin` is not itself, so other websites in your browser cannot use it.
+- Talks only to the Jira site you typed, over https, and never follows a redirect.
+
+### B. Without Jira access (just open the file)
+
+Open `index.html` in a browser. Use **Import CSV** or **Type it in**:
 
 1. In Jira open your filter or search → **Export** → **Export CSV**.
 2. The file needs the columns **Issue key** and **Summary**. Each Sprint becomes one group; Status and Epic / Parent summary are shown when present.
 3. A file edited in Excel must be saved as **CSV UTF-8** first.
-4. In the page choose **Import CSV**, or use **Type it in** to paste keys and summaries by hand.
+4. In the page choose **Import CSV**, or use **Type it in** to paste keys and summaries.
 
-## Security rules the tool follows
+The `.xlsx` is handed to your browser's normal download (check your Downloads folder).
 
-- No tokens, passwords, API keys or secrets anywhere in the code, and no network calls of its own.
-- Jira access only through the viewer's own connector permissions (Project permissions and Issue Security apply). No service account, no other person's account. If access is denied, the page says so and points to CSV import or Type-it-in.
-- Imported CSV / typed text is sanitized so a cell cannot start a formula (formula injection).
-- It always creates a new workbook and never overwrites an existing one.
+## Other rules the tool follows
+
+- No tokens, passwords or secrets in the code or in the page.
+- Imported CSV / typed / Jira text is written as text cells so a cell cannot run as a formula (formula injection).
+- It always creates a new workbook and never overwrites an existing one. If a file with the same name is already in a folder, keep both or rename — do not replace.
 - Do not put Customer or Production data in screenshots, issues, or sample files you share from this repo.
 
 ## Verified and not verified
 
-Verified with automated checks in Chromium (Playwright): UI flow, EN/TH switch, CSV and manual fallback, bad input, 300-story load, keyboard / contrast checks. Workbook structure and formulas were checked with `openpyxl` and recalculated in LibreOffice.
+Verified (automated, Chromium via Playwright, Python 3.13): UI flow, EN/TH switch, CSV and manual input, bad input, 300-story load; `server.py` against a **mock** Jira (reads, paging, 401 / 403 / 429, redirect not followed, read-only, Host / Origin checks, token never in a response); real browser download of the `.xlsx`. Workbook structure and formulas were checked with `openpyxl` and recalculated in LibreOffice.
 
-**Not verified:** a real Jira site (paging, Issue Security, real error texts), Excel desktop / Excel for the web with the Summary formulas, Firefox, Safari. Try a small Sprint first and compare the Summary numbers with the Test Result column before relying on it.
+**Not verified:** a **real Jira Cloud site** (the live response of the search API, the Sprint field, Issue Security, rate limits), Excel desktop / Excel for the web with the Summary formulas, Firefox, Safari, Windows, Python versions other than 3.13. Try one small Sprint first and compare the Summary numbers with the Test Result column before relying on it.
 
 ---
 
 ## ภาษาไทย (สรุปสั้น)
 
-เครื่องมือหน้าเว็บไฟล์เดียวสำหรับ Tester: เลือก Jira Project → Sprint → Story แล้วดาวน์โหลด workbook `.xlsx` สำหรับ test case (Summary + Index + 1 sheet ต่อ Story ตั้งชื่อตาม Jira key)
+เครื่องมือหน้าเว็บสำหรับ Tester: เลือก Jira Project → Sprint → Story แล้วดาวน์โหลด workbook `.xlsx` สำหรับ test case (Summary + Index + 1 sheet ต่อ Story ตั้งชื่อตาม Jira key)
 
-- **รันบนเครื่อง:** `git clone` แล้วเปิด `index.html` ได้เลย ไม่ต้องติดตั้งอะไร
-- **ดึง Jira ได้เฉพาะเมื่อเปิดเป็น Claude artifact** (ใช้สิทธิ์ Jira ของคนที่เปิดเอง) เปิดบนเครื่อง Local จะดึง Jira ไม่ได้ ให้ใช้ **Import CSV** (Jira → Export CSV มีคอลัมน์ `Issue key` และ `Summary`) หรือ **Type it in**
-- ไฟล์ที่ได้เป็นภาษาอังกฤษเสมอ และจะสร้างไฟล์ใหม่ทุกครั้ง ไม่เขียนทับของเดิม
-- **ยังไม่ได้ตรวจ:** Jira จริง, Excel desktop / Excel for the web, Firefox, Safari
+- **มี Jira (ใช้ API token ของตัวเอง):** `git clone` แล้วรัน `python3 server.py` ใส่ site / อีเมล / API token (พิมพ์แล้วไม่แสดง) จากนั้นเปิด http://localhost:8080 กด **เชื่อมต่อ Jira** server ฟังเฉพาะเครื่องนี้ ส่ง GET อย่างเดียว ไม่เขียนอะไรลง Jira และ token ไม่เข้าไปในหน้าเว็บ
+- **ไม่มีสิทธิ์ / ไม่อยากใช้ token:** เปิด `index.html` ตรงๆ แล้วใช้ **Import CSV** (Jira → Export CSV ต้องมี `Issue key` กับ `Summary`) หรือ **Type it in**
+- ไฟล์ที่ได้เป็นภาษาอังกฤษเสมอ ดาวน์โหลดผ่านเบราว์เซอร์ และสร้างไฟล์ใหม่ทุกครั้ง ไม่เขียนทับของเดิม
+- **ยังไม่ได้ตรวจ:** Jira Cloud จริง, Excel desktop / Excel for the web, Firefox, Safari, Windows

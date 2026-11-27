@@ -7,5 +7,6 @@ __pycache__/
 .publish/
 tests/out/
 *.log
+.env
 # generated workbooks may contain real project data
 *.xlsx
