@@ -1,84 +1,132 @@
 # QA Workspace
 
-Single-page tool for testers: pick a Jira **Project → Sprint(s) → Stories**, review them, and download one `.xlsx` test-case workbook.
+Single-page tool for testers: pick a Jira **Project**, then the **Sprint(s)** or **Module(s)** (an Epic, a Component or a Label), review the Stories, and download one `.xlsx` test-case workbook. Later, when the BA changes Stories, **update that same file** instead of exporting a new one — what testers already wrote is not touched.
 
-In the review step you can filter the list by **Epic / Module** and **Jira status**; each filter takes one or more values. Only the rows that are shown *and* ticked go into the file. Hidden rows keep their tick and come back when you press **Clear filters**; **Select all / Select none** act on the shown rows only.
+The workbook has a **Summary** sheet (status counts, Progress, Pass Rate), an **Index** sheet, and **one sheet per Story** named by its Jira key. Each Story sheet starts with a default row `TC_<KEY>_01`, a Test Result column tied to the Summary formulas, and a Test Coverage Matrix. A file made from Jira also has one *very hidden* sheet, `_qaws`, that remembers where it came from (Project, how it was pulled, the Story titles) so it can be updated later.
 
-The workbook has a **Summary** sheet (status counts, Progress, Pass Rate), an **Index** sheet, and **one sheet per Story** named by its Jira key. Each Story sheet starts with a default row `TC_<KEY>_01`, a Test Result column tied to the Summary formulas, and a Test Coverage Matrix.
+Each Story's sheet can be the standard one or **your team's own test-case sheet** (a *team template*, chosen per Project); Summary and Index are always the standard ones.
 
 The page has an **EN / TH** switch. The Excel output is always English.
 
-## Get it
+## Get it and start it
 
 ```bash
 git clone https://github.com/teerapongw-oss/qa-workspace.git
 cd qa-workspace
-```
-
-No build step and nothing to install. Two ways to use it:
-
-### A. With Jira (local server)
-
-You need **Python 3.9+** (standard library only) and your own **Jira Cloud API token**
-(Atlassian account → Security → *Create and manage API tokens*). If your organization does not allow API tokens, use option B.
-
-```bash
 python3 server.py        # Windows: py server.py
 ```
 
-It asks for your Jira site (`https://yourcompany.atlassian.net`), your email, and the API token (typing is hidden). Then open **http://localhost:8080** and press **Connect Jira**.
-Optional: set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` in the environment instead of typing them, and `PORT` to change the port.
+You need **Python 3.9+** (standard library only — nothing to install). The browser opens **http://127.0.0.1:8080** by itself. The terminal is only for starting the program: everything else is on the page.
 
-If the page says *Could not connect to Jira* and Python reports `CERTIFICATE_VERIFY_FAILED` (common with the python.org installer on macOS), point Python at the macOS root certificates. Certificate checks stay on:
+**Next time, no terminal:** the first run puts a launcher next to `server.py` — **QA Workspace.command** on a Mac, **QA Workspace.bat** on Windows. Double-click it (you can drag it to the Dock or the desktop): it gets the latest version with `git pull` when it can, then starts the program. If the program is already running, starting it again just opens the page (it checks that the program on the port really is its own). `QAWS_NO_LAUNCHER=1` turns the launcher off.
 
-```bash
-SSL_CERT_FILE=/etc/ssl/cert.pem python3 server.py
-```
+Already cloned? `git pull` in the folder, start it again, and reload the page (Cmd+Shift+R / Ctrl+Shift+R).
 
-What `server.py` does and does not do:
+### Sign in
 
-- Listens on `127.0.0.1` only (this computer), never on the network.
-- **Read-only**: it can only send `GET` to Jira, for three things — sign-in check, Project list, issue search. It is not a general proxy; no write call exists.
-- Your token stays in the server's memory. It is not written to a file, not printed, not sent to the page.
-- Uses *your* Jira permissions (Project permissions and Issue Security apply). No service account, no other person's account. If Jira answers 403 the page says **Access Denied** and points to CSV / Type it in — it does not try to get around it.
-- Refuses requests whose `Host` / `Origin` is not itself, so other websites in your browser cannot use it.
-- Talks only to the Jira site you typed, over https, and never follows a redirect.
+The page opens on **Sign in to Jira** and asks for three things:
 
-### B. Without Jira access (just open the file)
+| Box | What to type |
+|---|---|
+| Jira site | `yourcompany.atlassian.net` — or paste any link from your Jira |
+| Email | the email you sign in to Jira with |
+| API token | create one at id.atlassian.com → Security → **API tokens** |
 
-Open `index.html` in a browser. Use **Import CSV** or **Type it in**:
+**Sign in and check access** then shows what your account may do before you start: ✓ the email and token are accepted (your name), ✓ the account is active, ✓ **Browse Projects** — how many Projects you can read Stories in, and a note that the program only reads Jira. If a check fails (no Project visible, deactivated account, Jira not answering) the page says what to ask your Jira admin, and **Continue** is not offered. **No Jira access?** — continue without Jira and import a CSV or type the Stories in.
+
+The token goes from the page to `server.py` once, on this computer only, and the box is emptied. It stays in the program's memory: never written to a file, never sent back to the page, never printed. Closing the program forgets it; **Sign out** forgets it at once. The page remembers the site and email (not the token) to fill the form next time.
+
+**Remember on this computer:** tick it so you don't paste the token next time. On a **Mac** it goes to your macOS **login Keychain** (passed to `security` through standard input, never on a command line); on **Windows** it is encrypted with your Windows account (DPAPI) in `%APPDATA%\qa-workspace` — only you, on this computer, can decrypt it. Next time the page checks your access and goes straight in. **Sign out** removes it. If Jira stops accepting it (expired or revoked), the page forgets it and asks for a new one.
+
+Optional: `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` in the environment sign in when the program starts (the access check still runs); `PORT` changes the port; `QAWS_NO_BROWSER=1` does not open the browser. If the port is busy (for example it is already running in another window), it starts on the next free port and opens that — it never opens a page served by another program.
+
+Python from python.org on macOS starts without certificates (`CERTIFICATE_VERIFY_FAILED`); `server.py` then loads the system list (`/etc/ssl/cert.pem`) by itself. Certificates are always checked.
+
+## Use it
+
+1. Sign in (above), choose the **Project** (step 2).
+2. **Pull by** (step 3): **Sprint**, or a Module kept in Jira as an **Epic**, a **Component** or a **Label**. Each Project can use its own; the page remembers the choice per Project. Choose one or more, then **Pull User Stories**. Each Sprint / Module becomes one group.
+3. **Review** (step 4): filter by **Epic / Module** and **Jira status** (several values each). Only rows that are shown *and* ticked go into the file.
+4. **Story sheet** (step 5): **Standard**, or your team template (below). **Create .xlsx file**. The suggested name is `TCM_<Project>_<Sprints>_<year>.xlsx`. Upload it to SharePoint / OneDrive or Google Drive as a **new** file (Google Sheets opens it as it is).
+
+### Team template (your own test-case sheet)
+
+When a team writes test cases in its own layout, step 5 → **Add a team template…** → choose the team's `.xlsx`:
+
+- Choose the **test-case sheet** (a sheet with `{{KEY}}` in it is picked first). The page finds the header row, the **test case ID** and **test result** columns, the **first test-case row**, and the last one when something like a sign-off block sits under the cases. Check them and **Save template**.
+- Write placeholders where the Story should appear: `{{KEY}}`, `{{SUMMARY}}`, `{{EPIC}}`, `{{STATUS}}`, `{{GROUP}}` (Sprint / Module), `{{PROJECT}}`, `{{DATE}}`, `{{LINK}}` (the Story in Jira) — e.g. `TC_{{KEY}}_01` in the first case. Header / footer text works too.
+- Each Story gets a copy of that sheet with the placeholders filled: formatting, merged cells, drop-down lists, conditional formats, formulas, pictures, notes, tables (renamed per sheet) and print titles are copied. Sheets the test-case sheet needs (a list for a drop-down) are kept; other sheets of the template are left out. Charts and other objects that cannot be copied per Story are listed before saving.
+- **Summary counts the team's columns** (test case ID and test result, from the first to the last test-case row). It counts the standard results (Passed, PwC, Failed, Pending, Blocked, N/A, Deferred, Not Start, Skip); other values in the result column are flagged when you add the template.
+- The template is saved **in this browser** and remembered per Project. **Download the standard sheet to start from** gives the standard Story sheet with the placeholders, ready to change.
+- Updating a file made from a template works the same way: a new Story gets the team's sheet (a *very hidden* copy, `_qaws_tc`, is kept in the file for that); a changed title is written only in cells **above the test cases** that still hold the old title — a cell a tester reworded is left alone and reported.
+
+### Update a file you exported before
+
+Use this once testers have started writing, when the BA changed Stories or a Sprint / Module was added.
+
+1. Download the team's file: SharePoint / OneDrive → ⋯ → **Download**; Google Sheets → File → Download → **Microsoft Excel (.xlsx)**.
+2. At the top of the page choose **Update a file you exported before** and choose that file. The page picks its Project and Sprints / Modules and pulls them from Jira by itself. (A file made before this version does not say where it came from: choose the Project and Sprint / Module yourself once — after that it remembers.)
+3. Step 4 marks every Story **New**, **Title changed** or **No change**, and starts filtered on what changed. Tick more Sprints / Modules in step 3 to add them to the same file.
+4. **Update the file** (step 5). The browser's **Save** dialog opens with the team file's name, so you can replace your earlier download (no `name (1).xlsx`). Only these cells are written:
+   - **Title changed** → the Story sheet's title bar reads `[Updated dd/mm/yyyy] new title` (team template: the title cells above the test cases); Summary and Index get the new title; the Summary **Remark** keeps the old title.
+   - **New** → a new sheet each, in a new group at the end of Summary and Index (`Sprint 48 (added dd/mm)`, or the new Sprint's name). The Grand Total includes it.
+   - **No longer in the Sprint / Module** → the sheet is kept; the Summary Remark says so (and the note goes away if the Story comes back).
+   - Nothing else — test cases, results, testers' own remarks, formatting — is changed. If nothing changed in Jira, no file is made.
+5. Put it back **when nobody is editing it** (changes made in the meantime would be lost): SharePoint / OneDrive → ⋯ → **Check out**, upload into the same folder → **Replace**, **Check in** (version history keeps the old one); Google Sheets → File → Import → Upload → **Replace spreadsheet** (link and sharing stay the same).
+
+**Old copy guard:** if you choose a copy that is older than one this computer already updated (an old download), the page says so in red and does not update it until you confirm it really is the latest. It knows only what this browser made or updated: for a file it has never seen, it says it cannot tell — download the latest copy from the team folder just before updating.
+
+**Automatic check:** after you sign in, the page asks Jira about the files made or updated on this computer (a file checked in the last 10 minutes keeps that answer; **Check again now** any time) and names the Stories that changed, with an **Update this file** button that explains where to get the latest copy. **Stop checking** leaves a file out of this check (Undo is offered); an old copy of it is still recognised. Writing the change still needs the file — the page cannot write into SharePoint or Google Drive by itself.
+
+## Without Jira access (just open the file)
+
+Open `index.html` in a browser and use **Import CSV** or **Type it in**:
 
 1. In Jira open your filter or search → **Export** → **Export CSV**.
 2. The file needs the columns **Issue key** and **Summary**. Each Sprint becomes one group; Status and Epic / Parent summary are shown when present.
 3. A file edited in Excel must be saved as **CSV UTF-8** first.
-4. In the page choose **Import CSV**, or use **Type it in** to paste keys and summaries.
 
-The `.xlsx` is handed to your browser's normal download (check your Downloads folder).
+## What `server.py` does and does not do
+
+- Listens on `127.0.0.1` only (this computer), never on the network.
+- **Read-only towards Jira**: it only sends `GET`, for three things — who you are (sign-in and access check), Project list, issue search. It is not a general proxy; no write call exists. The only other calls are sign in / sign out on the program itself (`POST /api/login`, `/api/logout`, JSON only, 8 KB at most).
+- Uses *your* Jira permissions (Project permissions and Issue Security apply). No service account, no other person's account. A 403 is shown as **Access Denied** with CSV / Type it in — nothing tries to get around it.
+- Refuses requests whose `Host` / `Origin` is not itself, so other websites in your browser cannot use it or sign it in.
+- Opens `127.0.0.1`, not `localhost` (which can resolve to `::1`, where another program could listen), and never opens a page on a port it did not start itself: an earlier run must prove it is this program with a secret only this user's runs know (`~/.qa-workspace`, readable by you only).
+- Files it writes: the launcher next to `server.py`, and that secret. With **Remember on this computer**, the token goes to the macOS Keychain, or on Windows to a file encrypted with your Windows account — never to a file in clear.
+- Not protected against other **user accounts on the same computer**: they can reach `127.0.0.1` too and could read Jira through a running server. Use it on your own computer.
+- Talks only to the Jira site you gave (https, `*.atlassian.net` or `*.jira.com`), and never follows a redirect.
 
 ## Other rules the tool follows
 
-- No tokens, passwords or secrets in the code or in the page.
-- Imported CSV / typed / Jira text is written as text cells so a cell cannot run as a formula (formula injection).
-- It always creates a new workbook and never overwrites an existing one. If a file with the same name is already in a folder, keep both or rename — do not replace.
+- No tokens, passwords or secrets in the code, the page or the workbook.
+- Jira / CSV / typed text is written as text cells, so a cell cannot run as a formula (formula injection).
+- **Create** always makes a new workbook. **Update** reads the file you choose and gives back an updated copy through the browser's Save dialog or download; it never writes anywhere else.
+- Team templates are kept in this browser only (IndexedDB), not sent anywhere.
+- The browser keeps, for the automatic check, each file's name, Project, Sprints / Modules and Story titles — no test cases or results.
 - Do not put Customer or Production data in screenshots, issues, or sample files you share from this repo.
 
 ## Verified and not verified
 
-Verified (automated, Chromium via Playwright, Python 3.13): UI flow, EN/TH switch, CSV and manual input, bad input, 300-story load, step 4 multi-select filters (Epic / Module, Jira status: only shown and ticked rows reach the file); `server.py` against a **mock** Jira (reads, paging, 401 / 403 / 429, redirect not followed, read-only, Host / Origin checks, token never in a response); real browser download of the `.xlsx`. Workbook structure and formulas were checked with `openpyxl` and recalculated in LibreOffice.
+Verified (automated, Chromium via Playwright, Python 3.13), 20 suites, 899 checks: the sign-in page and its Jira access check (no access, wrong token, try again, continue without Jira), UI flow at 1440 / 1280 / 390 px, EN/TH, CSV and manual input, bad input, accessibility, 300-story load, step 4 filters; sign-in on the page (wrong token, sign out, Origin / Host / size checks); pull by Sprint, Epic, Component and Label against a **mock** Jira; **update**: every cell a tester wrote is compared before / after (also when the team inserted columns, merged cells under the table, filled a formula down a column or used bold / colour in a Remark), on the file as the page made it, after openpyxl, after LibreOffice re-saves it, and after a real trip through **Google Sheets** (uploaded as a Google Sheet and downloaded by Google's own exporter); the updated file imported back into Google Sheets gives the right counts calculated by Google itself; 300 Stories + 20 new update in about 2 s. **Team templates**: a sheet with an image, a comment, a table, named ranges, print titles and a footer is copied for every Story (300 Stories in about 5 s), a sheet that already has test cases written is cleaned, and a team-template file survives a real Google Sheets round trip and is updated afterwards. Remember on this computer is checked with stand-ins for the Mac Keychain and Windows DPAPI, and the launchers are checked as text. Workbook structure is checked strictly, and Summary numbers after LibreOffice recalculates equal an independent count.
 
-One manual end-to-end run against a real Jira Cloud site (1 project, 1 Sprint, 10 stories, macOS + Chrome) created the workbook.
-
-**Not verified:** Issue Security and rate limits on a real site, the filters on a real site, Excel desktop / Excel for the web with the Summary formulas, Firefox, Safari, Windows, Python versions other than 3.13. Try one small Sprint first and compare the Summary numbers with the Test Result column before relying on it.
+**Not verified:** a real Jira site with the new sign-in form and pull by Epic / Component / Label, Excel desktop / Excel for the web and SharePoint co-authoring with an updated file, Firefox, Safari, a real Windows PC (DPAPI, the .bat launcher) and the real macOS Keychain prompt. Update a copy first and compare the Summary with the Test Result column before relying on it.
 
 ---
 
 ## ภาษาไทย (สรุปสั้น)
 
-เครื่องมือหน้าเว็บสำหรับ Tester: เลือก Jira Project → Sprint → Story แล้วดาวน์โหลด workbook `.xlsx` สำหรับ test case (Summary + Index + 1 sheet ต่อ Story ตั้งชื่อตาม Jira key)
-
-- **มี Jira (ใช้ API token ของตัวเอง):** `git clone` แล้วรัน `python3 server.py` ใส่ site / อีเมล / API token (พิมพ์แล้วไม่แสดง) จากนั้นเปิด http://localhost:8080 กด **เชื่อมต่อ Jira** server ฟังเฉพาะเครื่องนี้ ส่ง GET อย่างเดียว ไม่เขียนอะไรลง Jira และ token ไม่เข้าไปในหน้าเว็บ
-- **ไม่มีสิทธิ์ / ไม่อยากใช้ token:** เปิด `index.html` ตรงๆ แล้วใช้ **Import CSV** (Jira → Export CSV ต้องมี `Issue key` กับ `Summary`) หรือ **Type it in**
-- ขั้นตรวจทาน Story กรองได้ตาม **Epic / Module** และ **Jira status** (เลือกได้หลายค่า) ไฟล์จะมีเฉพาะแถวที่แสดงอยู่และติ๊กไว้ แถวที่ซ่อนยังจำการติ๊กไว้ กด **ล้างตัวกรอง** แล้วจะกลับมา
-- ถ้าเชื่อมต่อ Jira ไม่ได้และ Python ขึ้น `CERTIFICATE_VERIFY_FAILED` (เจอบ่อยกับ Python จาก python.org บน Mac) ให้รัน `SSL_CERT_FILE=/etc/ssl/cert.pem python3 server.py`
-- ไฟล์ที่ได้เป็นภาษาอังกฤษเสมอ ดาวน์โหลดผ่านเบราว์เซอร์ และสร้างไฟล์ใหม่ทุกครั้ง ไม่เขียนทับของเดิม
-- **ยังไม่ได้ตรวจ:** Issue Security / rate limit และตัวกรองกับ Jira จริง, Excel desktop / Excel for the web, Firefox, Safari, Windows (Jira Cloud จริงลองครบทั้งสายแล้ว 1 รอบ: 1 Project, 1 Sprint, 10 Story บน Mac + Chrome)
+- **เปิดใช้:** `git clone` (หรือ `git pull` ถ้ามีแล้ว) → `python3 server.py` เบราว์เซอร์จะเปิด http://127.0.0.1:8080 ให้เอง terminal ใช้แค่เปิดโปรแกรม
+- **ครั้งต่อไปไม่ต้องใช้ terminal:** ดับเบิลคลิก **QA Workspace.command** (Mac) / **QA Workspace.bat** (Windows) ที่อยู่ข้าง server.py — ดึงเวอร์ชันล่าสุดแล้วเปิดโปรแกรมให้ ถ้าเปิดอยู่แล้วจะเปิดหน้าเว็บเดิม
+- **หน้าล็อกอิน:** กรอก Jira site, อีเมล, API token → **ล็อกอินและตรวจสิทธิ์** หน้าเว็บตรวจให้ว่า token ใช้ได้ บัญชียังใช้งานได้ และมีสิทธิ์ **Browse Projects** อ่าน Story ได้กี่ Project ถ้าไม่ผ่านจะบอกว่าต้องขออะไรจาก Jira admin (หรือทำต่อโดยไม่ใช้ Jira ด้วย CSV) token อยู่ในหน่วยความจำของโปรแกรมเท่านั้น — ติ๊ก **จำไว้ในเครื่องนี้** ได้ (Mac: เก็บใน Keychain · Windows: เข้ารหัสด้วยบัญชี Windows) กด **ออกจากระบบ** เพื่อลบ
+- **ดึงตาม:** Sprint หรือ Module (Epic / Component / Label) แต่ละ Project ใช้แบบของตัวเองได้ หน้าเว็บจำไว้ให้
+- **template ของทีม:** ขั้นที่ 5 → **เพิ่ม template ของทีม…** → เลือกไฟล์ .xlsx ของทีม → เลือก sheet test case หน้าเว็บหาคอลัมน์ Test case ID / ผลทดสอบ / แถวแรก–แถวสุดท้ายให้ → **บันทึก template** ใส่ `{{KEY}}` `{{SUMMARY}}` `{{EPIC}}` `{{STATUS}}` `{{GROUP}}` `{{PROJECT}}` `{{DATE}}` `{{LINK}}` ตรงที่ต้องการ แต่ละ Story ได้สำเนา sheet ของทีม Summary / Index ยังเป็นแบบมาตรฐานแต่นับตามคอลัมน์ของทีม จำไว้ทีละ Project (เก็บในเบราว์เซอร์นี้)
+- **อัปเดตไฟล์ที่เคย export:** ดาวน์โหลดไฟล์ของทีมเป็น .xlsx → เลือก **อัปเดตไฟล์ที่เคย export** ด้านบน → เลือกไฟล์ หน้าเว็บจะเลือก Project / Sprint และดึงจาก Jira ให้เอง → ขั้นที่ 4 แสดง **ใหม่ / ชื่อเปลี่ยน / ไม่เปลี่ยน** → กด **อัปเดตไฟล์**
+  - กด **อัปเดตไฟล์** เบราว์เซอร์จะเปิดหน้าต่าง Save ด้วยชื่อไฟล์ของทีม (เขียนทับไฟล์ที่ดาวน์โหลดไว้ได้) ถ้าเลือกสำเนาเก่าที่เคยอัปเดตไปแล้ว หน้าเว็บจะเตือนสีแดงก่อน
+  - ชื่อเปลี่ยน: หัว sheet ขึ้น `[Updated วันที่] ชื่อใหม่` (template ของทีม: เฉพาะช่องหัวเรื่องเหนือ test case ที่ยังเป็นชื่อเดิม) ชื่อเดิมเขียนใน Remark ของ Summary
+  - Story ใหม่: เพิ่ม sheet ใหม่ และต่อท้าย Summary / Index เป็นกลุ่มใหม่
+  - Story หายจาก Sprint / Module: sheet ยังอยู่ เขียนหมายเหตุไว้
+  - test case, ผลทดสอบ และ remark ของ tester ไม่ถูกแตะ ถ้า Jira ไม่เปลี่ยนจะไม่สร้างไฟล์
+- **เอาไฟล์กลับ (ตอนไม่มีใครแก้ไฟล์อยู่):** SharePoint / OneDrive → ⋯ → **Check out** → อัปโหลดลงโฟลเดอร์เดิม → **Replace** → **Check in** / Google Sheets → File → Import → Upload → **Replace spreadsheet** (บอกทีมให้หยุดแก้สักครู่)
+- **ตรวจอัตโนมัติ:** หลังล็อกอิน หน้าเว็บจะถาม Jira ให้ (ไฟล์ที่เพิ่งตรวจใน 10 นาทีใช้คำตอบเดิม) ว่าไฟล์ที่สร้างหรืออัปเดตจากเครื่องนี้มี Story ไหนเปลี่ยน แล้วขึ้นปุ่ม **อัปเดตไฟล์นี้** การเขียนลงไฟล์ยังต้องเลือกไฟล์เอง เพราะหน้าเว็บเขียนลง SharePoint / Google Drive เองไม่ได้
+- **ยังไม่ได้ตรวจ:** Jira จริงกับฟอร์มล็อกอินใหม่และการดึงตาม Epic / Component / Label, Excel desktop / Excel for the web และการแก้ไฟล์พร้อมกันใน SharePoint, Firefox, Safari, เครื่อง Windows จริง (DPAPI, ไฟล์ .bat) และหน้าต่างขออนุญาต Keychain จริงบน Mac — ลองอัปเดตสำเนาไฟล์ก่อน

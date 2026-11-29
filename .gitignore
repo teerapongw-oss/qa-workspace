@@ -10,3 +10,6 @@ tests/out/
 .env
 # generated workbooks may contain real project data
 *.xlsx
+# made on each computer by server.py
+QA Workspace.command
+QA Workspace.bat

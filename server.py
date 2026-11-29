@@ -1,34 +1,45 @@
 #!/usr/bin/env python3
 """QA Workspace - local server.
 
-Serves index.html on http://localhost:8080 and lets the page READ Jira with YOUR OWN
+Serves index.html on http://127.0.0.1:8080 and lets the page READ Jira with YOUR OWN
 Jira account. Standard library only - nothing to install.
 
     python3 server.py
 
-It asks for your Jira site, email and API token when it starts (or reads JIRA_BASE_URL,
-JIRA_EMAIL, JIRA_API_TOKEN from the environment). The token is kept in memory only: it is
-never written to a file, never sent to the browser page and never printed.
+The browser opens by itself. Sign in on the page (Jira site, email, API token). You can
+also give JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN in the environment, and the page is
+then signed in already. The token is kept in this program's memory: it is never written to a
+file, never sent back to the page and never printed. Closing the program forgets it - unless,
+on a Mac, you tick "Remember on this computer": then it is kept in your macOS login Keychain
+(nowhere else) until you click Sign out.
+
+The first run also puts a double-click launcher next to this file ("QA Workspace.command" on
+a Mac, "QA Workspace.bat" on Windows): it gets the latest version and starts the program.
 
 What it will and will not do
   * listens on 127.0.0.1 only (this computer), never on the network
-  * answers GET only, and only 4 fixed paths for Jira: sign-in check, Project list, issue
-    search, and the page itself - it is not a general proxy
+  * reads Jira through 3 fixed calls only (sign-in check, Project list, issue search) - it
+    is not a general proxy; the only other calls sign in / sign out on this program
   * talks only to the Jira site you gave, over https, and never follows a redirect
   * has no write call to Jira at all; Jira's own permissions and Issue Security decide what
     you see, and a 403 is shown as Access Denied (nothing tries to get around it)
   * refuses requests whose Host or Origin is not this server (DNS-rebinding / other websites)
 """
 import base64
-import getpass
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import ssl
+import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,13 +50,287 @@ FIELDS_RE = re.compile(r'^[A-Za-z0-9_*.,-]{1,400}$')
 PAGE_TOKEN_RE = re.compile(r'^[A-Za-z0-9+/=_.:~-]{1,2000}$')
 UPSTREAM_TIMEOUT = 40
 MAX_BODY = 20 * 1024 * 1024
+MAX_LOGIN_BODY = 8 * 1024
+ALLOW_HTTP_FOR_TESTS = False   # the test suite sets this in-process to talk to a mock Jira on http://127.0.0.1
+
+
+class LoginError(ValueError):
+    pass
+
+
+def site_base(raw):
+    """Keep only https://<host> of what was typed or pasted (a board or issue link is fine)."""
+    raw = (raw or '').strip()
+    if raw and '://' not in raw:
+        raw = 'https://' + raw
+    try:
+        u = urllib.parse.urlsplit(raw)
+        u.port  # raises ValueError for a port that is not a number
+        host = u.hostname
+    except ValueError:
+        raise LoginError('The Jira site must look like https://yourcompany.atlassian.net')
+    if host and not re.fullmatch(r'[A-Za-z0-9.-]+', host):
+        raise LoginError('The Jira site must look like https://yourcompany.atlassian.net')
+    ok_scheme = u.scheme == 'https' or (ALLOW_HTTP_FOR_TESTS and u.scheme == 'http')
+    if not ok_scheme or not u.hostname or u.username or u.password:
+        raise LoginError('The Jira site must look like https://yourcompany.atlassian.net')
+    if not ALLOW_HTTP_FOR_TESTS and not u.hostname.endswith(CLOUD_SUFFIXES) and os.environ.get('JIRA_ALLOW_ANY_HOST') != '1':
+        raise LoginError('This is not an Atlassian Cloud address (*.atlassian.net)')
+    return f'{u.scheme}://{u.netloc}'
+
+
+# ---------------- macOS Keychain (optional "Remember on this computer") ----------------
+KEY_SERVICE = 'qa-workspace'
+KEYCHAIN_TOOL = '/usr/bin/security' if sys.platform == 'darwin' else None   # the tests point this at a stand-in
+_SAFE_KEY_VALUE = re.compile(r'[^"\\\x00-\x1f]{1,2000}')
+
+
+def _keychain_run(args, stdin=None):
+    return subprocess.run([KEYCHAIN_TOOL] + args, input=stdin, capture_output=True, text=True, timeout=15)
+
+
+def keychain_available():
+    return bool(KEYCHAIN_TOOL) and os.path.exists(KEYCHAIN_TOOL)
+
+
+def keychain_load():
+    """The saved sign-in, or None. Nothing is sent anywhere here: it is checked against Jira when the page connects."""
+    if not keychain_available():
+        return None
+    try:
+        r = _keychain_run(['find-generic-password', '-s', KEY_SERVICE])
+        m = re.search(r'"acct"<blob>="([^"]*)"', r.stdout) if r.returncode == 0 else None
+        if not m or ' ' not in m.group(1):
+            return None
+        email, base = m.group(1).rsplit(' ', 1)
+        w = _keychain_run(['find-generic-password', '-s', KEY_SERVICE, '-a', m.group(1), '-w'])
+        token = w.stdout.strip() if w.returncode == 0 else ''
+        return Config(site_base(base), email, token, via='keychain') if token else None
+    except (OSError, subprocess.SubprocessError, LoginError, ValueError):
+        return None
+
+
+def keychain_delete():
+    if not keychain_available():
+        return
+    for _ in range(5):   # there should be one; never loop forever
+        try:
+            if _keychain_run(['delete-generic-password', '-s', KEY_SERVICE]).returncode != 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            return
+
+
+def keychain_save(cfg, token):
+    """The token goes to `security` through stdin (interactive mode), never on a command line other processes can read."""
+    if not keychain_available():
+        return False
+    acct = f'{cfg.email} {cfg.base}'
+    if not (_SAFE_KEY_VALUE.fullmatch(acct) and _SAFE_KEY_VALUE.fullmatch(token)):
+        return False
+    keychain_delete()
+    try:
+        _keychain_run(['-i'], stdin=f'add-generic-password -U -s {KEY_SERVICE} -a "{acct}" -l "QA Workspace (Jira API token)" -w "{token}"\nquit\n')
+    except (OSError, subprocess.SubprocessError):
+        return False
+    saved = keychain_load()
+    return bool(saved and saved.email == cfg.email and saved.base == cfg.base)
+
+
+# ---------------- Windows: the same "Remember on this computer", encrypted with the Windows account (DPAPI) ----------------
+def _dpapi_real():
+    """CryptProtectData / CryptUnprotectData through ctypes (standard library): only this Windows user can decrypt."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [('cbData', wintypes.DWORD), ('pbData', ctypes.POINTER(ctypes.c_char))]
+
+    def run(data, protect):
+        buf = ctypes.create_string_buffer(data, len(data))
+        src, out = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
+        fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+        if not fn(ctypes.byref(src), None, None, None, None, 0x01, ctypes.byref(out)):   # 0x01: never show a prompt
+            raise OSError('DPAPI refused')
+        try:
+            return ctypes.string_at(out.pbData, out.cbData)
+        finally:
+            ctypes.windll.kernel32.LocalFree(out.pbData)
+    return (lambda b: run(b, True)), (lambda b: run(b, False))
+
+
+DPAPI = _dpapi_real() if sys.platform.startswith('win') else None   # (protect, unprotect); the tests put a stand-in here
+DPAPI_DIR = None                                                      # the tests point this at a temporary folder
+
+
+def _dpapi_file():
+    base = DPAPI_DIR or Path(os.environ.get('APPDATA') or (Path.home() / 'AppData' / 'Roaming')) / 'qa-workspace'
+    return Path(base) / 'remember.json'
+
+
+def dpapi_available():
+    return DPAPI is not None
+
+
+def dpapi_load():
+    if not dpapi_available():
+        return None
+    try:
+        d = json.loads(_dpapi_file().read_text())
+        token = DPAPI[1](base64.b64decode(d['blob'])).decode('utf-8')
+        return Config(site_base(d['site']), d['email'], token, via='keychain') if token else None
+    except (OSError, ValueError, KeyError, TypeError, LoginError):
+        return None
+
+
+def dpapi_delete():
+    try:
+        _dpapi_file().unlink()
+    except OSError:
+        pass
+
+
+def dpapi_save(cfg, token):
+    if not dpapi_available():
+        return False
+    try:
+        f = _dpapi_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        blob = base64.b64encode(DPAPI[0](token.encode('utf-8'))).decode('ascii')
+        f.write_text(json.dumps({'site': cfg.base, 'email': cfg.email, 'blob': blob}))   # the token itself is never in the file
+    except (OSError, ValueError):
+        return False
+    saved = dpapi_load()
+    return bool(saved and saved.email == cfg.email and saved.base == cfg.base)
+
+
+# one place for "Remember on this computer": the Mac Keychain, or DPAPI on Windows
+def remember_where():
+    return 'keychain' if keychain_available() else 'windows' if dpapi_available() else ''
+
+
+def remember_load():
+    return keychain_load() if keychain_available() else dpapi_load()
+
+
+def remember_save(cfg, token):
+    return keychain_save(cfg, token) if keychain_available() else dpapi_save(cfg, token)
+
+
+def remember_delete():
+    if keychain_available():
+        keychain_delete()
+    if dpapi_available():
+        dpapi_delete()
+
+
+# ---------------- "already running?": only our own program, proved with a secret only it knows ----------------
+def _state_dir():
+    d = Path.home() / '.qa-workspace'
+    try:
+        d.mkdir(mode=0o700, exist_ok=True)
+        if hasattr(os, 'getuid') and d.stat().st_uid != os.getuid():
+            return None
+    except OSError:
+        return None
+    return d
+
+
+def instance_file(port):
+    d = _state_dir()
+    return d / f'instance-{port}' if d else None
+
+
+def _proof(secret, nonce):
+    return hmac.new(secret.encode(), nonce.encode(), hashlib.sha256).hexdigest()
+
+
+def our_instance_on(port):
+    """True only when the program answering on this port knows the secret this user's earlier run wrote down."""
+    f = instance_file(port)
+    try:
+        secret = f.read_text().strip() if f and f.exists() else ''
+    except OSError:
+        secret = ''
+    if not secret:
+        return False
+    nonce = secrets.token_hex(16)
+    try:
+        req = urllib.request.Request(f'http://127.0.0.1:{port}/api/whoami?nonce={nonce}', headers={'X-QAWS': '1'})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=3) as r:
+            got = json.loads(r.read(2000)).get('proof', '')
+        return hmac.compare_digest(str(got), _proof(secret, nonce))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+# ---------------- double-click launcher ----------------
+LAUNCHER_MARK = 'QA Workspace launcher (made by server.py; it is safe to delete - the next run makes it again)'
+MAC_LAUNCHER = """#!/bin/bash
+# {mark}
+cd "$(dirname "$0")" || exit 1
+if command -v git >/dev/null 2>&1 && [ -d .git ]; then
+  echo "Getting the latest version..."
+  git pull --ff-only || echo "Could not get the latest version - starting the one you have."
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Python 3 is not installed. Get it from https://www.python.org/downloads/ and double-click this file again."
+  echo "ยังไม่ได้ติดตั้ง Python 3 - ดาวน์โหลดจาก https://www.python.org/downloads/ แล้วดับเบิลคลิกไฟล์นี้อีกครั้ง"
+  read -r -p "Press Enter to close."
+  exit 1
+fi
+python3 server.py
+"""
+WIN_LAUNCHER = """@echo off\r
+chcp 65001 >nul\r
+rem {mark}\r
+cd /d "%~dp0"\r
+where git >nul 2>nul\r
+if not errorlevel 1 if exist .git (\r
+  echo Getting the latest version...\r
+  git pull --ff-only\r
+  if errorlevel 1 echo Could not get the latest version - starting the one you have.\r
+)\r
+where py >nul 2>nul\r
+if not errorlevel 1 (py server.py & goto end)\r
+where python >nul 2>nul\r
+if not errorlevel 1 (python server.py & goto end)\r
+echo Python 3 is not installed. Get it from https://www.python.org/downloads/ then double-click this file again.\r
+echo ยังไม่ได้ติดตั้ง Python 3 - ดาวน์โหลดจาก https://www.python.org/downloads/ แล้วดับเบิลคลิกไฟล์นี้อีกครั้ง\r
+:end\r
+pause\r
+"""
+
+
+def make_launcher(folder, platform=None):
+    """Write the launcher for this computer next to server.py; returns its path when it was created or brought up to date."""
+    platform = platform or sys.platform
+    if platform == 'darwin':
+        path, text = Path(folder) / 'QA Workspace.command', MAC_LAUNCHER.format(mark=LAUNCHER_MARK)
+    elif platform.startswith('win'):
+        path, text = Path(folder) / 'QA Workspace.bat', WIN_LAUNCHER.format(mark=LAUNCHER_MARK)
+    else:
+        return None
+    try:
+        if path.exists():
+            old = path.read_text(encoding='utf-8', errors='replace')
+            if LAUNCHER_MARK not in old or old == text:   # someone else's file, or already up to date
+                return None
+        path.write_text(text, encoding='utf-8', newline='')
+        if platform == 'darwin':
+            path.chmod(0o755)
+        return path
+    except OSError:
+        return None
 
 
 class Config:
     """base: https://<site>.atlassian.net   auth: value of the Authorization header (kept private)."""
 
-    def __init__(self, base, email, token):
+    def __init__(self, base, email, token, via='env'):
         self.base = base.rstrip('/')
+        self.email = email
+        self.via = via          # 'env' (given when the program started) or 'page' (signed in on the page)
         self.auth = 'Basic ' + base64.b64encode(f'{email}:{token}'.encode('utf-8')).decode('ascii')
         self.host = urllib.parse.urlsplit(self.base).hostname or ''
 
@@ -57,8 +342,23 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _ssl_context():
+    """Certificates are always verified. Python from python.org on macOS starts without any CA
+    certificates (CERTIFICATE_VERIFY_FAILED); then the system list is loaded instead."""
+    ctx = ssl.create_default_context()
+    if not ctx.get_ca_certs() and not os.environ.get('SSL_CERT_FILE'):
+        for path in ('/etc/ssl/cert.pem', '/etc/ssl/certs/ca-certificates.crt'):
+            if os.path.exists(path):
+                try:
+                    ctx.load_verify_locations(path)
+                    break
+                except (OSError, ssl.SSLError):
+                    pass
+    return ctx
+
+
 def _opener():
-    return urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    return urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=_ssl_context()))
 
 
 def _clamp(value, lo, hi, default):
@@ -94,7 +394,6 @@ def _upstream_error(status, data):
 class Handler(BaseHTTPRequestHandler):
     server_version = 'qaws'
     sys_version = ''
-    cfg = None            # set by make_server
     allowed_hosts = ()    # set by make_server (after the port is known)
     opener = None
 
@@ -123,6 +422,10 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, status, obj, extra=None):
         self._send(status, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8', extra)
 
+    @property
+    def cfg(self):
+        return self.server.cfg
+
     def _origin_ok(self):
         origin = self.headers.get('Origin')
         if origin is not None and origin not in {f'http://{h}' for h in self.allowed_hosts}:
@@ -141,6 +444,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self._json(*_err(500, 'no_index', 'index.html is missing next to server.py'))
             return self._send(200, body, 'text/html; charset=utf-8')
+        if u.path in ('/api/login', '/api/logout'):
+            return self._refuse_method()
         if u.path.startswith('/api/'):
             if self.headers.get('X-QAWS') != '1' or not self._origin_ok():
                 return self._json(*_err(403, 'forbidden_origin', 'Request refused'))
@@ -153,15 +458,87 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(*_err(404, 'not_found', 'Not found'))
 
     def _refuse_method(self):
-        self._json(*_err(405, 'method_not_allowed', 'Read-only server: GET only'), extra={'Allow': 'GET'})
+        post = urllib.parse.urlsplit(self.path).path in ('/api/login', '/api/logout')
+        self._json(*_err(405, 'method_not_allowed', 'POST only' if post else 'Read-only: GET only'), extra={'Allow': 'POST' if post else 'GET'})
 
-    do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_HEAD = _refuse_method
+    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_HEAD = _refuse_method
 
-    # ---- the four fixed Jira reads ----
-    def _jira(self, path, params):
-        url = self.cfg.base + path + ('?' + urllib.parse.urlencode(params) if params else '')
+    def do_POST(self):
+        """Only /api/login and /api/logout. Same checks as GET, plus JSON body and size limit."""
+        if (self.headers.get('Host') or '').lower() not in self.allowed_hosts:
+            return self._json(*_err(403, 'forbidden_host', 'This server only answers requests addressed to localhost'))
+        path = urllib.parse.urlsplit(self.path).path
+        if path not in ('/api/login', '/api/logout'):
+            return self._refuse_method()
+        if self.headers.get('X-QAWS') != '1' or not self._origin_ok():
+            return self._json(*_err(403, 'forbidden_origin', 'Request refused'))
+        if (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
+            return self._json(*_err(415, 'bad_request', 'JSON only'))
+        try:
+            n = int(self.headers.get('Content-Length') or '0')
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_LOGIN_BODY:
+            return self._json(*_err(413, 'bad_request', 'Request too large'))
+        try:
+            body = json.loads(self.rfile.read(n) or b'{}')
+        except ValueError:
+            return self._json(*_err(400, 'bad_request', 'Bad JSON'))
+        if not isinstance(body, dict):
+            return self._json(*_err(400, 'bad_request', 'Bad JSON'))
+        if path == '/api/logout':
+            self.server.cfg = None
+            remember_delete()   # Sign out also forgets a token remembered on this computer
+            return self._json(200, {'signedIn': False, 'via': '', 'canRemember': bool(remember_where()), 'rememberIn': remember_where()})
+        return self._json(*self._login(body))
+
+    def _login(self, body):
+        site, email, token = (body.get(k) for k in ('site', 'email', 'token'))
+        remember = body.get('remember') is True
+        if not all(isinstance(v, str) for v in (site, email, token)):
+            return _err(400, 'login_input', 'Jira site, email and API token are all required')
+        email, token = email.strip(), token.strip()
+        if not site.strip() or not email or not token:
+            return _err(400, 'login_input', 'Jira site, email and API token are all required')
+        if len(site) > 300 or len(email) > 200 or len(token) > 2000 or re.search(r'[\x00-\x1f]', email + token):
+            return _err(400, 'login_input', 'One of the values is too long or has characters that cannot be right')
+        if '@' not in email:
+            return _err(400, 'login_email', 'The email does not look like an email address')
+        try:
+            base = site_base(site)
+        except LoginError as e:
+            return _err(400, 'login_site', str(e))
+        cfg = Config(base, email, token, via='page')
+        status, data = self._jira('/rest/api/3/myself', None, cfg)
+        if status != 200:
+            if status == 401:
+                return _err(401, 'login_rejected', 'Jira rejected the email or API token')
+            return _upstream_error(status, data)
+        if remember and remember_save(cfg, token):
+            cfg.via = 'keychain'
+        self.server.cfg = cfg
+        out = self._status()
+        if remember and cfg.via != 'keychain':
+            out['rememberFailed'] = True
+        return 200, out
+
+    def _status(self):
+        """Signed in on the page: the page already knows the site and email (they were typed there).
+        Signed in from the environment: the page is told only that it is signed in."""
+        c, where = self.cfg, remember_where()
+        can = {'canRemember': bool(where), 'rememberIn': where}
+        if not c:
+            return {'signedIn': False, 'via': '', **can}
+        if c.via in ('page', 'keychain'):
+            return {'signedIn': True, 'via': c.via, 'site': c.host, 'email': c.email, **can}
+        return {'signedIn': True, 'via': 'env', **can}
+
+    # ---- the three fixed Jira reads ----
+    def _jira(self, path, params, cfg=None):
+        cfg = cfg or self.cfg
+        url = cfg.base + path + ('?' + urllib.parse.urlencode(params) if params else '')
         req = urllib.request.Request(url, method='GET', headers={
-            'Authorization': self.cfg.auth, 'Accept': 'application/json', 'User-Agent': 'qa-workspace-local'})
+            'Authorization': cfg.auth, 'Accept': 'application/json', 'User-Agent': 'qa-workspace-local'})
         try:
             with self.opener.open(req, timeout=UPSTREAM_TIMEOUT) as r:
                 body = r.read(MAX_BODY + 1)
@@ -180,12 +557,36 @@ class Handler(BaseHTTPRequestHandler):
         one = lambda k, d='': (q.get(k) or [d])[0]
         if path == '/api/ping':
             return 200, {'qaws': 1}
+        if path == '/api/status':
+            return 200, self._status()
+        if path == '/api/whoami':
+            nonce = one('nonce')
+            if not re.fullmatch(r'[0-9a-f]{32}', nonce) or not getattr(self.server, 'secret', ''):
+                return _err(400, 'bad_request', 'Bad nonce')
+            return 200, {'proof': _proof(self.server.secret, nonce)}
+        if not self.cfg:
+            return _err(401, 'local_login', 'Not signed in to Jira yet')
         if path == '/api/site':
             # checks the sign-in; nothing from Jira's answer is passed on
             status, data = self._jira('/rest/api/3/myself', None)
             if status != 200:
                 return _upstream_error(status, data)
             return 200, [{'id': 'local', 'name': self.cfg.host, 'url': self.cfg.base}]
+        if path == '/api/access':
+            # the sign-in page's check: is the account active, and how many Projects may it browse (= read Stories in)?
+            status, me = self._jira('/rest/api/3/myself', None)
+            if status != 200:
+                return _upstream_error(status, me)
+            me = me if isinstance(me, dict) else {}
+            name = re.sub(r'[\x00-\x1f\x7f]', '', str(me.get('displayName') or ''))[:80]
+            status, data = self._jira('/rest/api/3/project/search', {'maxResults': 1, 'action': 'browse'})
+            if status != 200:
+                return _upstream_error(status, data)
+            data = data if isinstance(data, dict) else {}
+            total = data.get('total')
+            if not isinstance(total, int) or total < 0:
+                total = len(data.get('values') or [])
+            return 200, {'name': name, 'active': me.get('active') is not False, 'projects': total}
         if path == '/api/projects':
             params = {'query': one('q')[:100], 'maxResults': _clamp(one('max'), 1, 100, 50), 'action': 'browse', 'orderBy': 'key'}
             status, data = self._jira('/rest/api/3/project/search', params)
@@ -214,55 +615,96 @@ class Handler(BaseHTTPRequestHandler):
         return _err(404, 'not_found', 'Not found')
 
 
-def make_server(cfg, port=8080):
-    """Bind 127.0.0.1 only. port=0 picks a free port (used by the tests)."""
-    handler = type('H', (Handler,), {'cfg': cfg, 'opener': _opener()})
+def make_server(cfg=None, port=8080):
+    """Bind 127.0.0.1 only. port=0 picks a free port (used by the tests). cfg=None: sign in on the page."""
+    handler = type('H', (Handler,), {'opener': _opener()})
     srv = ThreadingHTTPServer(('127.0.0.1', port), handler)
     srv.daemon_threads = True
+    srv.cfg = cfg
     p = srv.server_address[1]
     handler.allowed_hosts = (f'127.0.0.1:{p}', f'localhost:{p}')
     return srv
 
 
 def load_config():
-    interactive = sys.stdin.isatty()
+    """Signed in from the environment when all three values are set; otherwise sign in on the page."""
+    names = ('JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN')
+    vals = [os.environ.get(n, '').strip() for n in names]
+    if not any(vals):
+        return None
+    if not all(vals):
+        missing = ', '.join(n for n, v in zip(names, vals) if not v)
+        print(f'Note: {missing} is not set - sign in on the page instead.', flush=True)
+        return None
+    try:
+        base = site_base(vals[0])
+    except LoginError as e:
+        sys.exit(f'JIRA_BASE_URL: {e}')
+    return Config(base, vals[1], vals[2])
 
-    def need(name, prompt, secret=False):
-        v = os.environ.get(name, '').strip()
-        if v:
-            return v
-        if not interactive:
-            sys.exit(f'{name} is not set and there is no terminal to ask. Set it, or run this in a terminal.')
-        return (getpass.getpass(prompt) if secret else input(prompt)).strip()
 
-    base = need('JIRA_BASE_URL', 'Jira site (for example https://yourcompany.atlassian.net): ').rstrip('/')
-    u = urllib.parse.urlsplit(base)
-    if u.scheme != 'https' or not u.hostname or u.username or u.password:
-        sys.exit('JIRA_BASE_URL must look like https://yourcompany.atlassian.net (https, no login inside it)')
-    # a pasted board / issue link is fine: only the site part (scheme + host) is kept
-    if not u.hostname.endswith(CLOUD_SUFFIXES) and os.environ.get('JIRA_ALLOW_ANY_HOST') != '1':
-        sys.exit('JIRA_BASE_URL is not an Atlassian Cloud address (*.atlassian.net). If you are sure it is yours, set JIRA_ALLOW_ANY_HOST=1')
-    email = need('JIRA_EMAIL', 'Your Jira email: ')
-    token = need('JIRA_API_TOKEN', 'Your Jira API token (typing is hidden): ', secret=True)
-    if not email or not token:
-        sys.exit('Email and API token are both required')
-    return Config(f'{u.scheme}://{u.netloc}', email, token)
+def _open_browser(url):
+    if os.environ.get('QAWS_NO_BROWSER') == '1':
+        return
+    threading.Timer(0.6, lambda: webbrowser.open(url)).start()
 
 
 def main():
     port = _clamp(os.environ.get('PORT'), 1024, 65535, 8080)
     if not INDEX.exists():
         sys.exit('index.html must be in the same folder as server.py')
-    cfg = load_config()
     try:
-        srv = make_server(cfg, port)
-    except OSError as e:
-        sys.exit(f'Cannot listen on 127.0.0.1:{port} ({e.strerror}). Close the other program or set PORT=8081')
-    print(f'\nReady - open http://localhost:{port}/  (this computer only; Ctrl+C to stop)\nRead-only: the server never writes to Jira.\n', flush=True)
+        sys.stdout.reconfigure(errors='replace')   # a console that cannot show Thai prints "?" instead of stopping the program
+    except (AttributeError, ValueError):
+        pass
+    cfg = load_config() or remember_load()
+    srv = None
+    for p in range(port, port + 10):
+        try:
+            srv = make_server(cfg, p)
+            break
+        except OSError:
+            # already running? Open it - but only when it proves it is our own program (another program could be
+            # waiting on the port with a look-alike sign-in page)
+            if our_instance_on(p):
+                url = f'http://127.0.0.1:{p}/'
+                print(f'QA Workspace is already running - opening {url}\nQA Workspace เปิดอยู่แล้ว - กำลังเปิด {url}', flush=True)
+                _open_browser(url)
+                if os.environ.get('QAWS_NO_BROWSER') != '1':
+                    threading.Event().wait(1.5)
+                return
+            print(f'Port {p} is in use by another program - trying {p + 1}', flush=True)
+    if srv is None:
+        sys.exit(f'Ports {port}-{port + 9} are all in use. Close another program or set PORT=9000')
+    p = srv.server_address[1]
+    srv.secret = secrets.token_hex(16)
+    marker = instance_file(p)
+    try:
+        if marker:
+            fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'w') as fh:
+                fh.write(srv.secret)
+    except OSError:
+        marker = None
+    launcher = None if os.environ.get('QAWS_NO_LAUNCHER') == '1' else make_launcher(HERE)
+    # 127.0.0.1, not "localhost": localhost can resolve to ::1, where another program could listen
+    url = f'http://127.0.0.1:{p}/'
+    signed = {'env': f'Signed in to {cfg.host} from the environment.', 'keychain': f'Signed in to {cfg.host} with the token remembered on this computer.'}.get(cfg.via, '') if cfg else 'Sign in to Jira on the page.'
+    tip = f'\nNext time: double-click "{launcher.name}" in this folder (you can drag it to the Dock / desktop).' if launcher else ''
+    tip_th = f'\nครั้งหน้า: ดับเบิลคลิก "{launcher.name}" ในโฟลเดอร์นี้ได้เลย' if launcher else ''
+    print(f'\nReady - open {url}  (this computer only)\n{signed}\nRead-only: the server never writes to Jira. Keep this window open; Ctrl+C (or closing it) stops the program.{tip}'
+          f'\n\nพร้อมใช้งาน - เปิด {url} (เฉพาะเครื่องนี้) เปิดหน้าต่างนี้ค้างไว้ ปิดหน้าต่างหรือกด Ctrl+C เพื่อหยุดโปรแกรม{tip_th}\n', flush=True)
+    _open_browser(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         print('\nStopped.')
+    finally:
+        try:
+            if marker and marker.read_text().strip() == srv.secret:
+                marker.unlink()
+        except OSError:
+            pass
 
 
 if __name__ == '__main__':
