@@ -169,6 +169,12 @@ details.msel:not([open]) .msel-pop{display:none}
 .tile small{display:block;color:var(--mute);font-size:.86rem;margin-top:3px}
 .tile:has(input:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#fff}
 .tile:has(input:focus-visible){outline:3px solid var(--blue-ring);outline-offset:2px}
+.choose{display:grid;gap:10px;margin:20px 0 22px}
+.choice{display:block;width:100%;min-height:0;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8);color:var(--ink);font:inherit;line-height:1.4;cursor:pointer;transition:border-color .2s,background-color .2s}
+.choice:hover{background:#fff;border-color:rgba(0,0,0,.16)}
+.choice:focus-visible{outline:3px solid var(--blue-ring);outline-offset:2px}
+.choice b{display:block;font-weight:600;color:var(--ink)}
+.choice small{display:block;color:var(--mute);font-size:.86rem;margin-top:3px}
 #updBox{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 #updBox .hint{margin:6px 0 0}
 body.job-sum main.sheet,body.job-sum #fallback,body.job-sum #preview,body.job-merge main.sheet,body.job-merge #fallback,body.job-merge #preview{display:none}
@@ -425,6 +431,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <svg class="gate-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6.5" fill="#1D1D1F"/><rect x="5.5" y="5.5" width="13" height="13" rx="2.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M5.5 9.5h13M9.5 9.5v9" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/><path d="M11.7 14.4l1.6 1.6 3.3-3.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <h1 id="gateTitle">Sign in to Jira</h1>
     <p class="gate-sub" id="gateSub">Use your own Jira account. Before you start, the page checks what your account is allowed to read.</p>
+    <h1 id="gateChooseT" hidden>What do you want to do?</h1>
+    <p class="gate-sub" id="gateChooseS" hidden>You are signed in. Pick one — you can switch at the top of the next page.</p>
     <form id="loginForm" novalidate>
     <div class="login">
     <label for="lgSite" id="lgSiteLbl">Jira site</label><input id="lgSite" type="text" maxlength="300" placeholder="yourcompany.atlassian.net" autocomplete="url" spellcheck="false" autocapitalize="off">
@@ -436,8 +444,9 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <p class="hint" id="lgHelp">No token yet? Create one at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">id.atlassian.com → Security → API tokens</a>. The token stays in this program’s memory on your computer only — it is not saved, and closing the program forgets it.</p>
     </form>
     <div id="gateMsg"></div>
+    <div class="choose" id="gateChoose" role="group" aria-labelledby="gateChooseT" hidden><button type="button" class="choice" id="goNew" data-job="new"><b id="goNewT"></b><small id="goNewS"></small></button><button type="button" class="choice" id="goUpd" data-job="update"><b id="goUpdT"></b><small id="goUpdS"></small></button><button type="button" class="choice" id="goSum" data-job="sum"><b id="goSumT"></b><small id="goSumS"></small></button><button type="button" class="choice" id="goMerge" data-job="merge"><b id="goMergeT"></b><small id="goMergeS"></small></button></div>
     <ul class="checks" id="gateChecks" hidden aria-live="polite"></ul>
-    <div class="gate-actions" id="gateDone" hidden><button type="button" id="btnEnter" class="wide">Continue</button><button type="button" id="btnRetry" class="wide">Try again</button><button type="button" class="ghost wide" id="btnGateOut">Use another account</button></div>
+    <div class="gate-actions" id="gateDone" hidden><button type="button" id="btnRetry" class="wide">Try again</button><button type="button" class="ghost wide" id="btnGateOut">Use another account</button></div>
     <p class="hint gate-watch" id="gateWatch" hidden></p>
     <p class="gate-alt"><button type="button" class="link" id="btnNoJira">No Jira access? Continue without Jira — import a CSV or type the Stories in</button></p>
   </div>
@@ -454,7 +463,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <div class="tiles" role="radiogroup" aria-labelledby="jobsLbl">
       <label class="tile" id="jobNewTile"><input type="radio" name="job" value="new" id="jobNew" checked><span><b id="jobNewT">Create a new file</b><small id="jobNewS">Pull Stories from Jira and get a new test-case workbook (use it before testers start writing)</small></span></label>
       <label class="tile" id="jobUpdTile"><input type="radio" name="job" value="update" id="jobUpd"><span><b id="jobUpdT">Update a file you exported before</b><small id="jobUpdS">Testers already write in it: new Stories get a sheet, changed titles are marked, and nothing they wrote is touched</small></span></label>
-      <label class="tile" id="jobSumTile"><input type="radio" name="job" value="sum" id="jobSum"><span><b id="jobSumT">Add a Summary to a team’s own file</b><small id="jobSumS">Any layout, no Jira needed: the page finds the test-case sheets, adds a Test Result column where there is none, and adds a Summary sheet that counts the results</small></span></label>
+      <label class="tile" id="jobSumTile"><input type="radio" name="job" value="sum" id="jobSum"><span><b id="jobSumT">Add a Summary and Index to a team’s own file</b><small id="jobSumS">Any layout, no Jira needed: the page finds the test-case sheets, adds a Test Result column where there is none, and adds a Summary sheet that counts the results and an Index sheet that links to them</small></span></label>
       <label class="tile" id="jobMergeTile"><input type="radio" name="job" value="merge" id="jobMerge"><span><b id="jobMergeT">Merge testers’ files into the standard template</b><small id="jobMergeS">Each tester wrote in a file of their own: choose all the files and get one new workbook — Summary, Index and one sheet per Story, every test case in the standard columns</small></span></label>
     </div>
     <div id="updBox" hidden>
@@ -1159,7 +1168,7 @@ function StyleBook() {
 }
 function Sheet(name, tab) { this.name = name; this.tab = tab; this.freeze = 0; this.freezeX = 0; this.setup = ''; this.rows = new Map(); this.merges = []; this.cols = []; this.cf = []; this.dv = []; this.links = []; this.fx = 0; this.cells = 0; }
 /* internal link to cell A1 of another sheet (no relationship part needed) */
-Sheet.prototype.link = function (ref, sheet) { this.links.push('<hyperlink ref="' + ref + '" location="' + xe("'" + sheet + "'!A1") + '" display="' + xe(sheet) + '"/>'); };
+Sheet.prototype.link = function (ref, sheet) { this.links.push('<hyperlink ref="' + ref + '" location="' + xe("'" + String(sheet).replace(/'/g, "''") + "'!A1") + '" display="' + xe(sheet) + '"/>'); };
 /* list validation; strict=false keeps the drop-down but lets people type another value */
 const dvList = (sqref, items, strict, msg) => '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="' + (strict ? 1 : 0) + '"' + (strict ? ' errorTitle="' + xe('Value not in list') + '" error="' + xe(msg) + '"' : '') + ' sqref="' + sqref + '"><formula1>"' + xe(items.join(',')) + '"</formula1></dataValidation>';
 Sheet.prototype.set = function (r, c, cell) { if (!this.rows.has(r)) this.rows.set(r, { ht: 0, cells: new Map() }); this.rows.get(r).cells.set(c, cell); this.cells++; if (cell.f) this.fx++; };
@@ -1290,7 +1299,7 @@ function bookKit(sb, tc) {
   /* one Index group from row r; returns the next free row */
   const indexBlock = (ix, b, bi, r) => {
     ix.set(r, 0, { v: cleanText(b.name), s: text(b.name, { b: true, color: 'FFFFFF', fill: SLATE, wrap: false }) }); for (let c = 1; c < 8; c++) ix.set(r, c, { v: '', s: sb.get({ border: true, fill: SLATE }) }); ix.merges.push('A' + r + ':H' + r); ix.rows.get(r).ht = 20; r++;
-    IDX_HEAD(bi).forEach((t, c) => ix.set(r, c, { v: t, s: sb.get({ b: true, fill: CYAN, h: 'center', border: true }) })); ix.rows.get(r).ht = 24; r++;
+    (b.head || IDX_HEAD(bi)).forEach((t, c) => ix.set(r, c, { v: t, s: sb.get({ b: true, fill: CYAN, h: 'center', border: true }) })); ix.rows.get(r).ht = 24; r++;
     const first = r;
     b.rows.forEach((x) => { ix.set(r, 0, { v: cleanText(x.epic), s: text(x.epic) }); ix.set(r, 1, { v: cleanText(x.key), s: text(x.key, Object.assign({ h: 'center' }, LINK)) }); ix.link('B' + r, x.key); ix.set(r, 2, { v: cleanText(x.summary), s: text(x.summary) }); for (let c = 3; c < 8; c++) ix.set(r, c, { v: '', s: sb.get({ border: true, h: 'center' }) }); const hx = rowHt([[cleanText(x.epic), ix.cols[0]], [cleanText(x.summary), ix.cols[2]]]); if (hx) ix.rows.get(r).ht = hx; r++; });
     if (b.rows.length) ix.dv.push(dvList('D' + first + ':G' + (r - 1), IDX_STATUS, false));
@@ -1383,10 +1392,10 @@ function bookKit(sb, tc) {
   };
   const teamLegend = (sm, r, date) => {
     const note = sb.get({ color: '595959', wrap: false });
-    ['Not counted: a test case whose Test Result is none of the values in the header (or the words the team uses for them). Choose one from the drop-down, or run “Add a Summary” again and say what it counts as.',
+    ['Not counted: a test case whose Test Result is none of the values in the header (or the words the team uses for them). Choose one from the drop-down, or run “Add a Summary and Index” again and say what it counts as.',
       'Not Start includes test cases that have no Test Result yet.',
       'Row in red with “No sheet”: that sheet was deleted.',
-      'Made by QA Workspace on ' + date + '. After adding sheets, run “Add a Summary to a team’s own file” again: this Summary is made again (anything typed in it is replaced).'].forEach((t, i) => sm.set(r + i, 1, { v: t, s: note }));
+      'Made by QA Workspace on ' + date + '. After adding sheets, run “Add a Summary and Index to a team’s own file” again: this Summary and the Index are made again (anything typed in them is replaced).'].forEach((t, i) => sm.set(r + i, 1, { v: t, s: note }));
     return r + 5;
   };
   return { dxfs, indexSheet, summarySheet, indexBlock, summaryBlock, summaryGrand, summaryLegend, grandList, teamSheet, teamBlock, teamLegend };
@@ -2178,6 +2187,7 @@ async function inspectTeamFile(bytes) {
   const book = await openBook(bytes);
   if (sheetByName(book, META_SHEET)) throw syncErr('sum_ours');
   const meta = readSumMeta(book), skip = new Set([SUM_META.toUpperCase()]); if (meta && meta.summary && sheetByName(book, meta.summary)) skip.add(meta.summary.toUpperCase());
+  if (meta && meta.index && sheetByName(book, meta.index)) skip.add(meta.index.toUpperCase());
   const ws = book.sheets.filter((x) => isWorksheet(book, x) && !skip.has(x.name.toUpperCase())); if (!ws.length) throw syncErr('tpl_no_sheet');
   const sheets = ws.map((x) => {
     const a = teamAnalyze(book, x), prev = meta && meta.sheets.find((y) => y && y.name === x.name);
@@ -2188,7 +2198,9 @@ async function inspectTeamFile(bytes) {
   if (!sheets.some((a) => a.ok)) throw syncErr('sum_none');
   const taken = new Set(book.sheets.map((x) => x.name.toUpperCase())); let summary = meta && meta.summary && sheetByName(book, meta.summary) ? meta.summary : null;
   if (!summary) { summary = ['Summary', 'QA Summary'].find((n) => !taken.has(n.toUpperCase())); for (let i = 2; !summary; i++) if (!taken.has(('QA Summary ' + i).toUpperCase())) summary = 'QA Summary ' + i; }
-  return { book, meta, sheets, summary, map: (meta && meta.map) || {} };
+  const indexOwn = !!(meta && meta.index && sheetByName(book, meta.index)); let index = indexOwn ? meta.index : null;
+  if (!index) { index = ['Index', 'QA Index'].find((n) => !taken.has(n.toUpperCase())); for (let i = 2; !index; i++) if (!taken.has(('QA Index ' + i).toUpperCase())) index = 'QA Index ' + i; }
+  return { book, meta, sheets, summary, index, indexOwn, map: (meta && meta.map) || {} };
 }
 /* what each value counts as: the choice made on the page (or last time), else the page's guess */
 const effStatus = (map) => (v) => { const k = resNorm(v); return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : autoStatus(v); };
@@ -2222,17 +2234,22 @@ function addResultColumn(book, sh, x, styles) {
 async function buildTeamSummary(bytes, plan) {
   const book = await openBook(bytes);
   if (plan.replace) { const o = sheetByName(book, plan.replace); if (o) removeSheet(book, o); }
+  if (plan.replaceIndex) { const o = sheetByName(book, plan.replaceIndex); if (o) removeSheet(book, o); }
   { const o = sheetByName(book, SUM_META); if (o) removeSheet(book, o); }
-  const taken = new Set(book.sheets.map((x) => x.name.toUpperCase())); if (taken.has(plan.summary.toUpperCase())) throw syncErr('sum_name', plan.summary);
+  const taken = new Set(book.sheets.map((x) => x.name.toUpperCase())); if (taken.has(plan.summary.toUpperCase())) throw syncErr('sum_name', plan.summary); if (taken.has(plan.index.toUpperCase())) throw syncErr('sum_name', plan.index);
   plan.sheets.forEach((x) => { if (!sheetByName(book, x.name)) throw syncErr('sum_gone', x.name); });
   const sb = new StyleBook(), kit = bookKit(sb), sm = kit.teamSheet(plan.summary), date = ddmmyyyy(new Date());
   const o = kit.teamBlock(sm, plan.title, plan.sheets, 1, 1); kit.teamLegend(sm, o.r, date);
+  /* the Index: the standard Index layout, one group, one row per test-case sheet (the sheet name links to it) */
+  const ix = kit.indexSheet(true); ix.name = plan.index;
+  kit.indexBlock(ix, { name: plan.title, head: ['Epic', 'Sheet', 'Description', 'TCM status', 'TC status', 'Internal Review', 'BA Review', 'Status Report from Dev'], rows: plan.sheets.map((x) => ({ epic: '', key: x.name, summary: x.keys.join(', ') })) }, 0, 1);
   const styles = mergeStyles(book, sb, kit.dxfs), ser = new XMLSerializer();
   plan.sheets.filter((x) => x.add).forEach((x) => addResultColumn(book, sheetByName(book, x.name), x, styles));
   addSheet(book, plan.summary, ser.serializeToString(remapSheetXml(sm.xml(), styles)), false);
-  const meta = { app: 'qa-workspace', kind: 'team-summary', v: 1, summary: plan.summary, made: new Date().toISOString(), map: plan.map || {}, sheets: plan.sheets.map((x) => ({ name: x.name, idCol: x.idCol, resCol: x.resCol, first: x.first, last: x.last == null ? null : x.last, on: true, added: !!x.add })).concat((plan.off || []).map((n) => ({ name: n, on: false }))) };
+  addSheet(book, plan.index, ser.serializeToString(remapSheetXml(ix.xml(), styles)), false);
+  const meta = { app: 'qa-workspace', kind: 'team-summary', v: 1, summary: plan.summary, index: plan.index, made: new Date().toISOString(), map: plan.map || {}, sheets: plan.sheets.map((x) => ({ name: x.name, idCol: x.idCol, resCol: x.resCol, first: x.first, last: x.last == null ? null : x.last, on: true, added: !!x.add })).concat((plan.off || []).map((n) => ({ name: n, on: false }))) };
   addSheet(book, SUM_META, sumMetaSheet(meta).xml(), false, 'veryHidden');
-  orderSheets(book, [plan.summary]);
+  orderSheets(book, [plan.summary, plan.index]);
   /* only the Summary tab is selected (two selected tabs would open as a group, and typing would go into both) */
   book.sheets.forEach((x) => { if (x.name === plan.summary || !x.path || !isWorksheet(book, x)) return; const d = book.doc(x.path); if (!d) return; [...d.getElementsByTagNameNS(NS.main, 'sheetView')].forEach((v) => { if (v.getAttribute('tabSelected')) { v.removeAttribute('tabSelected'); book.dirty.add(x.path); } }); });
   const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath);
@@ -2243,8 +2260,9 @@ async function buildTeamSummary(bytes, plan) {
 async function checkTeamBuild(bytes, plan) {
   const bad = [], book = await openBook(bytes);
   book.files.forEach((v, k) => { if (/\.(xml|rels|vml)$/.test(k)) { const d = new DOMParser().parseFromString(new TextDecoder().decode(v), 'application/xml'); if (d.getElementsByTagName('parsererror').length) bad.push(k); } });
-  if (!book.sheets.length || book.sheets[0].name !== plan.summary) bad.push('order');
-  const m = readSumMeta(book); if (!m || m.summary !== plan.summary) bad.push('note');
+  if (book.sheets.length < 2 || book.sheets[0].name !== plan.summary || book.sheets[1].name !== plan.index) bad.push('order');
+  const m = readSumMeta(book); if (!m || m.summary !== plan.summary || m.index !== plan.index) bad.push('note');
+  { const ix = sheetByName(book, plan.index); if (!ix || !ix.path) bad.push('index'); else { const g = grid(book, ix), seen = new Set(); [...g.rows.keys()].forEach((r) => seen.add(g.get(r, 1))); plan.sheets.forEach((x) => { if (!seen.has(x.name)) bad.push('index ' + x.name); }); } }
   plan.sheets.forEach((x) => { const sh = sheetByName(book, x.name); if (!sh) { bad.push('missing ' + x.name); return; } if (x.add && grid(book, sh).get(x.head, x.resCol) !== SUM_RES) bad.push('heading ' + x.name); });
   return bad;
 }
@@ -2699,7 +2717,7 @@ function gateView(v) {
   S.gate = v; const on = v !== 'off';
   $('#gate').hidden = !on; $('#app').hidden = on;
   $('#loginForm').hidden = v !== 'form'; $('#gateChecks').hidden = v === 'form' || v === 'off';
-  $('#gateDone').hidden = !(v === 'pass' || v === 'fail'); $('#btnEnter').hidden = v !== 'pass'; $('#btnRetry').hidden = !(v === 'fail' && S.access && S.access.error);
+  $('#gateDone').hidden = !(v === 'pass' || v === 'fail'); $('#gateChoose').hidden = v !== 'pass'; $('#gateTitle').hidden = $('#gateSub').hidden = v === 'pass'; $('#gateChooseT').hidden = $('#gateChooseS').hidden = v !== 'pass'; $('#gate').setAttribute('aria-labelledby', v === 'pass' ? 'gateChooseT' : 'gateTitle'); $('#btnRetry').hidden = !(v === 'fail' && S.access && S.access.error);
   $('#btnNoJira').parentNode.hidden = v === 'pass' || v === 'checking'; renderGateWatch();
   if (v !== 'form') setMsg('#gateMsg', '');
   renderChecks();
@@ -2743,11 +2761,14 @@ async function checkAccess(auto) {
   }
   S.access = { name: str(a && a.name), active: !(a && a.active === false), projects: Math.max(0, +(a && a.projects) || 0) };
   const ok = S.access.active && S.access.projects > 0;
-  if (ok && auto) { enterApp(); return true; }
-  gateView(ok ? 'pass' : 'fail'); (ok ? $('#btnEnter') : $('#btnGateOut')).focus();
+  gateView(ok ? 'pass' : 'fail'); (ok ? $('#goNew') : $('#btnGateOut')).focus();
   return ok;
 }
-function enterApp() { S.entered = true; S.offline = false; S.focusProjects = true; gateView('off'); renderRemind(); jobLabels(); connect(); }
+function enterApp(job) {
+  const j = job === 'update' || job === 'sum' || job === 'merge' ? job : 'new';
+  S.entered = true; S.offline = false; S.focusProjects = j === 'new'; gateView('off'); setJob(j); renderRemind(); jobLabels(); connect();
+  const f = { update: '#updFile', sum: '#sumFile', merge: '#mrgFile' }[j]; if (f) $(f).focus();
+}
 async function gateSignIn() {
   if (S.gateBusy) return; S.gateBusy = true; $('#btnLogin').disabled = true;
   try { if (await signIn()) await checkAccess(false); } finally { S.gateBusy = false; $('#btnLogin').disabled = false; }
@@ -2789,7 +2810,7 @@ async function signOut() {
   connLabel(false); S.project = null; renderRemind(); showLogin(); setMsg('#gateMsg', 'ok', () => (was === 'keychain' ? L('Signed out — the token was removed from the program and from the Keychain', 'ออกจากระบบแล้ว — ลบ token ออกจากโปรแกรมและจาก Keychain แล้ว') : L('Signed out — the token is no longer in the program’s memory', 'ออกจากระบบแล้ว — token ไม่อยู่ในหน่วยความจำของโปรแกรมแล้ว'))); $('#lgSite').focus();
 }
 $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); gateSignIn(); });
-$('#btnEnter').addEventListener('click', enterApp);
+document.querySelectorAll('#gateChoose .choice').forEach((b) => b.addEventListener('click', () => enterApp(b.dataset.job)));
 $('#btnRetry').addEventListener('click', () => checkAccess(false));
 $('#skipTo5').addEventListener('click', (e) => { e.preventDefault(); $('#s5').scrollIntoView({ block: 'start' }); $('#fname').focus(); });
 $('#btnGateOut').addEventListener('click', gateOut);
@@ -2904,9 +2925,9 @@ function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx');
   $('#s5h').textContent = u ? L('Update the file you chose', 'อัปเดตไฟล์ที่เลือก') : L('Create test case & test coverage matrix', 'สร้าง Test case และ Test coverage matrix');
-  { const sub = $('#pageSub'); const tool = S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every sheet’s results. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
+  { const sub = $('#pageSub'); const tool = S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
     if (tool) { sub.textContent = tool[0]; sub.dataset.sum = '1'; } else if (sub.dataset.sum) { delete sub.dataset.sum; const e = STATIC.find((x) => x[0] === '.sub'); if (e && sub._en) sub.textContent = LANG === 'th' ? e[2] : sub._en.text; } }
-  $('#pageTitle').textContent = S.job === 'sum' ? L('Add a Summary to a team’s test-case file', 'เพิ่ม Summary ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create an Excel template from Jira', 'สร้าง Excel template จาก Jira');
+  $('#pageTitle').textContent = S.job === 'sum' ? L('Add a Summary and Index to a team’s test-case file', 'เพิ่ม Summary และ Index ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create an Excel template from Jira', 'สร้าง Excel template จาก Jira');
   $('#fChg').hidden = $('#fChgLbl').hidden = !updReady();
   $('#btnTsv').hidden = $('#tsvHint').hidden = u;
 }
@@ -2934,7 +2955,7 @@ function renderSum() {
   const info = s.info, ok = info.sheets.filter((a) => a.ok), other = info.sheets.filter((a) => !a.ok), on = ok.filter((a) => a.on), eff = effStatus(s.map);
   const facts = h('div', { class: 'facts', id: 'sumFacts' }, h('b', { text: s.name }), ' — ' + L(pl(ok.length, 'test-case sheet', 'test-case sheets') + ' found', 'พบ sheet test case ' + ok.length + ' sheet'));
   if (other.length) facts.append(h('br'), L('Left as they are (no test-case header row): ', 'ไม่แตะ (ไม่มีแถวหัวตาราง test case): ') + other.map((a) => a.name).join(', '));
-  if (info.meta) facts.append(h('br'), L('This file already has a Summary made here (“' + info.summary + '”). It is made again — anything typed in that sheet is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”) จะสร้างใหม่แทน — สิ่งที่พิมพ์ไว้ใน sheet นั้นจะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว'));
+  if (info.meta) facts.append(h('br'), (info.indexOwn ? L('This file already has a Summary and an Index made here (“' + info.summary + '”, “' + info.index + '”). Both are made again — anything typed in those sheets is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary และ Index ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”, “' + info.index + '”) จะสร้างใหม่ทั้งคู่ — สิ่งที่พิมพ์ไว้ใน sheet เหล่านั้นจะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว') : L('This file already has a Summary made here (“' + info.summary + '”). It is made again and an Index (“' + info.index + '”) is added — anything typed in the Summary is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”) จะสร้างใหม่ และเพิ่ม Index (“' + info.index + '”) — สิ่งที่พิมพ์ไว้ใน Summary จะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว')));
   v.append(facts);
   /* 1. the sheets */
   const colOpt = (a, c) => colName(c) + (a.heads.get(c) ? ' · ' + a.heads.get(c) : '');
@@ -2981,9 +3002,9 @@ function renderSum() {
   /* 3. save */
   const adds = on.filter((a) => a.add).map((a) => a.name + ' (' + colName(a.addCol) + ')');
   const fn = h('input', { type: 'text', id: 'sumFname', size: '38', maxlength: '160', value: s.fname, 'aria-describedby': 'sumFnameMsg', oninput: (e) => { s.fname = e.target.value; const r = fnameCheck(s.fname), m = $('#sumFnameMsg'); m.textContent = r.text; m.className = 'field-msg' + (r.ok ? '' : ' bad'); } });
-  const btn = h('button', { type: 'button', id: 'btnSum', disabled: !on.length, onclick: () => buildSum() }, L('Add Summary and save', 'เพิ่ม Summary แล้วบันทึก'));
+  const btn = h('button', { type: 'button', id: 'btnSum', disabled: !on.length, onclick: () => buildSum() }, L('Add Summary and Index, then save', 'เพิ่ม Summary และ Index แล้วบันทึก'));
   const sec3 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS3' }, h('h3', { id: 'sumS3', text: L('3. Save', '3. บันทึก') }),
-    h('p', { class: 'hint', id: 'sumWhat', text: on.length ? L('The “' + info.summary + '” sheet goes first and counts ' + pl(on.length, 'sheet', 'sheets') + ' (' + pl(on.reduce((n, a) => n + a.cases, 0), 'test case', 'test cases') + ')' + (adds.length ? '; a Test Result column is added to ' + adds.join(', ') : '') + '. Everything else in the file stays as it is. The file you chose is not changed: a new copy is saved.', 'sheet “' + info.summary + '” จะอยู่หน้าแรก นับ ' + on.length + ' sheet (' + on.reduce((n, a) => n + a.cases, 0) + ' test case)' + (adds.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + adds.join(', ') : '') + ' ส่วนอื่นของไฟล์คงเดิม ไฟล์ที่เลือกไม่ถูกแก้ — จะบันทึกเป็นสำเนาใหม่') : L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet') }),
+    h('p', { class: 'hint', id: 'sumWhat', text: on.length ? L('The “' + info.summary + '” sheet goes first and counts ' + pl(on.length, 'sheet', 'sheets') + ' (' + pl(on.reduce((n, a) => n + a.cases, 0), 'test case', 'test cases') + '); the “' + info.index + '” sheet after it lists them with links' + (adds.length ? '; a Test Result column is added to ' + adds.join(', ') : '') + '. Everything else in the file stays as it is. The file you chose is not changed: a new copy is saved.', 'sheet “' + info.summary + '” จะอยู่หน้าแรก นับ ' + on.length + ' sheet (' + on.reduce((n, a) => n + a.cases, 0) + ' test case) ตามด้วย sheet “' + info.index + '” ที่ลิงก์ไปแต่ละ sheet' + (adds.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + adds.join(', ') : '') + ' ส่วนอื่นของไฟล์คงเดิม ไฟล์ที่เลือกไม่ถูกแก้ — จะบันทึกเป็นสำเนาใหม่') : L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet') }),
     h('div', { class: 'row' }, h('label', { for: 'sumFname', text: L('File name', 'ชื่อไฟล์') }), fn, btn), h('div', { id: 'sumFnameMsg', class: 'field-msg', role: 'status', 'aria-live': 'polite' }));
   v.append(sec1, sec2, sec3);
   const f = S.sumFocus; S.sumFocus = null;
@@ -3000,7 +3021,7 @@ function sumPlan() {
       remark: 'ID in column ' + colName(a.idCol) + ', result in column ' + colName(resCol) + (a.add ? ' (added)' : '') + ', test cases from row ' + a.first + (a.last ? ' to ' + a.last : '') };
   });
   const map = {}; Object.keys(s.map).forEach((k) => { if (s.map[k] !== autoStatus(k)) map[k] = s.map[k]; });
-  return { title: 'Test cases by sheet — ' + s.name.replace(/\.xlsx$/i, ''), summary: info.summary, replace: info.meta ? info.summary : null, map, sheets, off: info.sheets.filter((a) => a.ok && !a.on).map((a) => a.name) };
+  return { title: 'Test cases by sheet — ' + s.name.replace(/\.xlsx$/i, ''), summary: info.summary, index: info.index, replaceIndex: info.indexOwn ? info.index : null, replace: info.meta ? info.summary : null, map, sheets, off: info.sheets.filter((a) => a.ok && !a.on).map((a) => a.name) };
 }
 async function buildSum() {
   const s = S.sum; if (!s) return;
@@ -3013,7 +3034,7 @@ async function buildSum() {
     try { handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); }
     catch (e) { if (e && e.name === 'AbortError') { setMsg('#sumMsg', 'warn', () => L('Cancelled — nothing was saved.', 'ยกเลิกแล้ว — ยังไม่ได้บันทึกอะไร')); return; } handle = null; }
   }
-  $('#btnSum').disabled = true; setMsg('#sumMsg', '', () => L('Adding the Summary…', 'กำลังเพิ่ม Summary…'));
+  $('#btnSum').disabled = true; setMsg('#sumMsg', '', () => L('Adding the Summary and Index…', 'กำลังเพิ่ม Summary และ Index…'));
   try {
     const plan = sumPlan(), out = await buildTeamSummary(s.bytes, plan), bad = await checkTeamBuild(out.bytes, plan);
     if (bad.length) { const d = bad.join(', '); setMsg('#sumMsg', 'bad', () => L('The file is incomplete (' + d + ') — it was not saved', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้บันทึก')); return; }
@@ -3021,13 +3042,13 @@ async function buildSum() {
     if (S.dl) { await S.dl.save({ filename, data: out.bytes.slice().buffer }); how = 'app'; }
     else if (handle) { const w = await handle.createWritable(); await w.write(out.bytes); await w.close(); saved = handle.name; how = 'picker'; }
     else browserSave(filename, out.bytes);
-    const st = out.stats, added = st.added, summary = plan.summary;
+    const st = out.stats, added = st.added, summary = plan.summary, index = plan.index;
     S.sum = { name: saved, bytes: out.bytes, info: await inspectTeamFile(out.bytes), map: s.map, fname: saved }; renderSum();
     const where = () => (how === 'picker' ? L('Saved as “' + saved + '”.', 'บันทึกเป็น “' + saved + '” แล้ว') : L('Passed to your browser to save (usually to Downloads).', 'ส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติอยู่ในโฟลเดอร์ Downloads)'));
-    setMsg('#sumMsg', 'ok', () => [where() + ' ' + L('The “' + summary + '” sheet counts ' + pl(st.sheets, 'sheet', 'sheets') + ' (' + pl(st.cases, 'test case', 'test cases') + ')' + (added.length ? '; a Test Result column was added to ' + added.join(', ') : '') + '. Nothing else in the file was changed.', 'sheet “' + summary + '” นับ ' + st.sheets + ' sheet (' + st.cases + ' test case)' + (added.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + added.join(', ') : '') + ' ส่วนอื่นของไฟล์ไม่ถูกแก้'),
+    setMsg('#sumMsg', 'ok', () => [where() + ' ' + L('The “' + summary + '” sheet counts ' + pl(st.sheets, 'sheet', 'sheets') + ' (' + pl(st.cases, 'test case', 'test cases') + ')' + (added.length ? '; a Test Result column was added to ' + added.join(', ') : '') + '. The “' + index + '” sheet lists them with links. Nothing else in the file was changed.', 'sheet “' + summary + '” นับ ' + st.sheets + ' sheet (' + st.cases + ' test case)' + (added.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + added.join(', ') : '') + ' sheet “' + index + '” เป็นรายการลิงก์ไปแต่ละ sheet ส่วนอื่นของไฟล์ไม่ถูกแก้'),
       L('Next: open it once in Excel or Google Sheets — the counts are formulas, worked out when the file opens.', 'ต่อไป: เปิดไฟล์ใน Excel หรือ Google Sheets 1 ครั้ง — ตัวเลขเป็นสูตร จะคำนวณตอนเปิดไฟล์'),
       L('Put it back where the team works, when nobody is editing it: SharePoint / OneDrive → ⋯ → Check out, upload this file into the same folder → “Replace”, then Check in. Google Sheets → File → Import → Upload → “Replace spreadsheet”.', 'เอาไฟล์กลับไปที่ที่ทีมใช้ ตอนที่ไม่มีใครแก้อยู่: SharePoint / OneDrive → ⋯ → Check out แล้วอัปโหลดไฟล์นี้ในโฟลเดอร์เดิม → “Replace” แล้ว Check in · Google Sheets → File → Import → Upload → “Replace spreadsheet”'),
-      L('Sheets added later? Choose the file here again: the Summary is made again with them.', 'เพิ่ม sheet ทีหลัง? เลือกไฟล์ที่นี่อีกครั้ง Summary จะสร้างใหม่รวม sheet ใหม่ให้')].join('\n'));
+      L('Sheets added later? Choose the file here again: the Summary and Index are made again with them.', 'เพิ่ม sheet ทีหลัง? เลือกไฟล์ที่นี่อีกครั้ง Summary และ Index จะสร้างใหม่รวม sheet ใหม่ให้')].join('\n'));
   } catch (e) { setMsg('#sumMsg', 'bad', () => (e && e.name === 'NotAllowedError' ? L('The browser did not allow saving there — try again and choose another folder.', 'เบราว์เซอร์ไม่อนุญาตให้บันทึกที่นั่น — ลองใหม่และเลือกโฟลเดอร์อื่น') : syncText(e))); }
   finally { const b = $('#btnSum'); if (b) b.disabled = !(S.sum && S.sum.info.sheets.some((a) => a.ok && a.on)); }
 }
@@ -3183,7 +3204,7 @@ async function buildMrg() {
 const SYNC_MSG = {
   protected: () => L('This file is protected (password or sensitivity label), so it cannot be read here. Remove the protection in Excel, or ask the file owner', 'ไฟล์นี้ถูกป้องกัน (รหัสผ่านหรือ sensitivity label) จึงอ่านที่นี่ไม่ได้ — เอาการป้องกันออกใน Excel หรือถามเจ้าของไฟล์'),
   not_xlsx: () => L('This is not an Excel workbook (.xlsx) — choose the .xlsx file you downloaded', 'ไฟล์นี้ไม่ใช่ Excel workbook (.xlsx) — เลือกไฟล์ .xlsx ที่ดาวน์โหลดมา'),
-  not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout, or count its results with “Add a Summary to a team’s own file” at the top.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น หรือนับผลเทสด้วย “เพิ่ม Summary ให้ไฟล์ของทีม” ด้านบน'),
+  not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout, or count its results with “Add a Summary and Index to a team’s own file” at the top.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น หรือนับผลเทสด้วย “เพิ่ม Summary และ Index ให้ไฟล์ของทีม” ด้านบน'),
   tpl_big: () => L('This template is larger than 15 MB — remove pictures or unused sheets and try again.', 'template นี้ใหญ่เกิน 15 MB — ลบรูปหรือ sheet ที่ไม่ใช้แล้วลองใหม่'),
   tpl_no_sheet: () => L('This workbook has no worksheet that can be used as the test-case sheet.', 'workbook นี้ไม่มี sheet ที่ใช้เป็น sheet test case ได้'),
   tpl_dep_name: (e) => L('The test-case sheet uses a sheet called “' + e.detail + '”, but Summary and Index are made by this page. Rename that sheet in the template and add it again.', 'sheet test case ใช้ sheet ชื่อ “' + e.detail + '” แต่ Summary และ Index สร้างโดยหน้านี้ — เปลี่ยนชื่อ sheet นั้นใน template แล้วเพิ่มใหม่'),
@@ -3495,7 +3516,8 @@ const STATIC = [
   ['#gateTitle', 'text', 'ล็อกอิน Jira'],
   ['#gateSub', 'text', 'ใช้บัญชี Jira ของคุณเอง ก่อนเริ่มงาน หน้านี้จะตรวจว่าบัญชีของคุณมีสิทธิ์อ่านอะไรได้บ้าง'],
   ['#btnLogin', 'text', 'ล็อกอินและตรวจสิทธิ์'],
-  ['#btnEnter', 'text', 'ไปต่อ'],
+  ['#gateChooseT', 'text', 'วันนี้จะทำอะไร'],
+  ['#gateChooseS', 'text', 'ล็อกอินแล้ว เลือกสิ่งที่จะทำ — เปลี่ยนได้ที่ด้านบนของหน้าถัดไป'],
   ['#btnRetry', 'text', 'ลองอีกครั้ง'],
   ['#skipTo5', 'text', 'ข้ามไปขั้นที่ 5'],
   ['#btnGateOut', 'text', 'ใช้บัญชีอื่น'],
@@ -3531,8 +3553,8 @@ const STATIC = [
   ['label[for=manualBlock]', 'text', 'ชื่อ Sprint / ชื่อกลุ่ม'],
   ['#manualBlockHint', 'text', 'ทุกบรรทัดข้างบนจะรวมเป็น 1 กลุ่ม และชื่อนี้จะเป็นหัวกลุ่มในหน้า Index — เหมือนชื่อ Sprint ตอนดึงจาก Jira'],
   ['#btnManual', 'text', 'ใช้รายการนี้'],
-  ['#jobSumT', 'text', 'เพิ่ม Summary ให้ไฟล์ของทีม'],
-  ['#jobSumS', 'text', 'ไฟล์หน้าตาแบบไหนก็ได้ ไม่ต้องใช้ Jira: หา sheet test case ให้เอง เพิ่มคอลัมน์ Test Result ให้ sheet ที่ยังไม่มี แล้วเพิ่ม sheet Summary ที่นับผลเทส'],
+  ['#jobSumT', 'text', 'เพิ่ม Summary และ Index ให้ไฟล์ของทีม'],
+  ['#jobSumS', 'text', 'ไฟล์หน้าตาแบบไหนก็ได้ ไม่ต้องใช้ Jira: หา sheet test case ให้เอง เพิ่มคอลัมน์ Test Result ให้ sheet ที่ยังไม่มี แล้วเพิ่ม sheet Summary ที่นับผลเทส และ sheet Index ที่ลิงก์ไปแต่ละ sheet'],
   ['#sumFileLbl', 'text', 'ไฟล์ test case ของทีม (.xlsx)'],
   ['#sumHelp', 'text', 'โหลดไฟล์ก่อน: Excel บนเว็บ → File → Create a Copy → Download a Copy · Google Sheets → File → Download → Microsoft Excel (.xlsx)'],
   ['#jobMergeT', 'text', 'รวมไฟล์ของ tester เข้า template มาตรฐาน'],
@@ -3545,7 +3567,10 @@ function getProp(el, k) { if (k === 'text') { const n = lastText(el); return n ?
 function setProp(el, k, v) { if (k === 'text') { const n = lastText(el); if (n) n.textContent = v; else el.textContent = v; } else if (k === 'html') el.innerHTML = v; /* trusted constant text from STATIC only */ else el.setAttribute(k, v); }
 function applyStatic() {
   STATIC.forEach(([sel, k, th]) => { const el = $(sel); if (!el) return; el._en = el._en || {}; if (!(k in el._en)) el._en[k] = getProp(el, k); setProp(el, k, LANG === 'th' ? th : el._en[k]); });
+  mirrorChoices();
 }
+/* the four choices after sign-in say the same as the four choices at the top of the workspace */
+function mirrorChoices() { ['New', 'Upd', 'Sum', 'Merge'].forEach((k) => ['T', 'S'].forEach((p) => { const a = $('#job' + k + p), b = $('#go' + k + p); if (a && b) b.textContent = a.textContent; })); }
 /* re-write everything on screen in the chosen language; nothing typed or chosen is lost, and a ✓ message stays */
 function relabel() {
   S.relabeling = true;
@@ -3584,7 +3609,7 @@ const connNote = () => (S.offline ? L('Working without Jira — import a CSV or 
   tx($('#connHint'), connNote);
   $('#btnConnect').disabled = !S.mcp;
   renderRemind();
-  if (S.local) { if (S.signedIn) checkAccess(true); /* already signed in (this session, the Keychain or the environment): check, then straight in */ }
+  if (S.local) { if (S.signedIn) checkAccess(true); /* already signed in (this session, the Keychain or the environment): check, then ask what to do */ }
   if (!S.mcp) { setMsg('#s1msg', 'warn', hasRuntime ? () => L('Jira cannot be connected in this view — open this page from claude.ai while signed in, or use “Import CSV / Type it in” below', 'เชื่อมต่อ Jira ในมุมมองนี้ไม่ได้ — เปิดหน้านี้จาก claude.ai ขณะลงชื่อเข้าใช้ หรือใช้ “นำเข้า CSV” / “พิมพ์เอง” ด้านล่าง') : () => L('Jira is not connected — to read Jira from this computer run python3 server.py and open http://localhost:8080 (see README), or use “Import CSV / Type it in” below', 'ยังไม่ได้เชื่อมต่อ Jira — ถ้าจะอ่าน Jira จากเครื่องนี้ให้รัน python3 server.py แล้วเปิด http://localhost:8080 (ดู README) หรือใช้ “นำเข้า CSV” / “พิมพ์เอง” ด้านล่าง')); $('#fallback').open = true; }
 })();
 </script>
