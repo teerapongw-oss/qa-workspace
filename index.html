@@ -966,15 +966,28 @@ function validate() {
   /* a key becomes a sheet name, so it must be a valid unique sheet name; one story = one sheet even when it sits in two Sprint blocks.
      The first INCLUDED row with a key owns the sheet; un-ticking it frees a later copy, and re-ticking it flags that copy again. */
   const used = new Map();
+  /* Update by Sprint: a Story that already has a sheet and is also in a Sprint the file does not have yet (carried over) moves
+     to that Sprint — not a duplicate; its row in the old Sprint says where it goes */
+  const U = updMode() && S.upd && S.upd.info && S.mode === 'sprint' ? S.upd.info : null, inFile = U ? new Set([...U.stories.keys()].map((k) => String(k).toUpperCase())) : null, known = U ? blockKnown(U) : null;
+  const homeOf = (K) => { const g = U && U.groups.find((x) => x.keys.includes(K)); return g ? g.name : ''; };
+  S.blocks.forEach((b) => b.rows.forEach((r) => { r.moveTo = ''; r.inGroup = ''; }));
   S.blocks.forEach((b, bi) => {
     b.rows.forEach((r) => {
-      const K = String(r.key).toUpperCase(); let err = '';
+      const K = String(r.key).toUpperCase(); let err = '', own = true;
       if (!KEY_RE.test(r.key)) err = L('Invalid Jira key format', 'รูปแบบ Jira key ไม่ถูกต้อง');
       else if (r.key.length > 31) err = L('Sheet name is longer than 31 characters', 'ชื่อ sheet ยาวเกิน 31 ตัวอักษร');
-      else if (used.has(K)) err = used.get(K).bi === bi ? L('Duplicate within the same Sprint', 'ซ้ำใน Sprint เดียวกัน') : L('Duplicate of group “' + used.get(K).name + '” (same Sheet)', 'ซ้ำกับกลุ่ม “' + used.get(K).name + '” (sheet เดียวกัน)');
+      else if (used.has(K)) {
+        const o = used.get(K);
+        const oK = U && known(S.blocks[o.bi]), bK = U && known(b), same = o.bi === bi;
+        if (U && !same && inFile.has(K) && oK && !bK) { o.row.moveTo = b.name.trim() || 'Sprint'; used.delete(K); }
+        else if (U && !same && inFile.has(K) && !oK && bK) { r.moveTo = o.name.trim() || 'Sprint'; own = false; }
+        /* in two Sprints the file already has: it stays in the group the file has it in (said on the other row), no new sheet, no error */
+        else if (U && !same && inFile.has(K) && oK && bK) { const home = homeOf(K) || o.name; if (home === b.name.trim()) { o.row.inGroup = home; used.delete(K); } else { r.inGroup = home; own = false; } }
+        else err = o.bi === bi ? L('Duplicate within the same Sprint', 'ซ้ำใน Sprint เดียวกัน') : L('Duplicate of group “' + o.name + '” (same Sheet)', 'ซ้ำกับกลุ่ม “' + o.name + '” (sheet เดียวกัน)');
+      }
       r.err = err;
       if (err) { if (r.inc) { r.inc = false; r.autoOff = true; } }
-      else { if (r.autoOff) { r.inc = true; r.autoOff = false; } if (r.inc && r.vis !== false) used.set(K, { bi, name: b.name || 'Sprint' }); }
+      else { if (r.autoOff) { r.inc = true; r.autoOff = false; } if (own && r.inc && r.vis !== false) used.set(K, { bi, name: b.name || 'Sprint', row: r }); }
     });
   });
 }
@@ -1034,7 +1047,7 @@ FILTERS.forEach(([k, sel]) => {
 document.addEventListener('click', (e) => { if (e.target.isConnected && !e.target.closest('details.msel')) closeFilters(null); });
 $('#btnClearFilter').addEventListener('click', () => { S.filter = NO_FILTER(); closeFilters(null); applyFilter(); refreshRows(); $('#fEpic summary').focus(); });
 function renderBlocks() {
-  if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = NO_FILTER(); if (updReady()) { const pres = ['new', 'changed'].filter((v) => S.blocks.some((b) => b.rows.some((r) => r.chg === v))); if (pres.length) S.filter.chg = pres; } } /* a new list starts unfiltered (when updating a file: only what changed); a language switch keeps the filter */
+  if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = NO_FILTER(); if (updReady()) { const pres = ['new', 'changed', 'moved'].filter((v) => S.blocks.some((b) => b.rows.some((r) => r.chg === v))); if (pres.length) S.filter.chg = pres; } } /* a new list starts unfiltered (when updating a file: only what changed); a language switch keeps the filter */
   applyFilter();
   validate(); const box = $('#blocks'); box.replaceChildren();
   S.blocks.forEach((b, bi) => {
@@ -1045,7 +1058,7 @@ function renderBlocks() {
       const cb = h('input', { type: 'checkbox', checked: r.inc, disabled: !!r.err, 'aria-label': L('Include ', 'เลือก ') + r.key, onchange: () => { r.inc = cb.checked; r.autoOff = false; refreshRows(); } });
       const ep = h('input', { type: 'text', value: r.epic, 'aria-label': L('Epic of ', 'Epic ของ ') + r.key, oninput: () => { r.epic = ep.value; r.edited = true; S.replaceOk = null; clearDone(); }, onchange: () => { r.epic = ep.value; r.edited = true; renderFilters(); updateS4Msg(); } });
       const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = true; updateS4Msg(); } });
-      const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : '') });
+      const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : r.moveTo ? ' — ' + L('moves to “' + r.moveTo + '”', 'ย้ายไป “' + r.moveTo + '”') : r.inGroup ? ' — ' + L('in “' + r.inGroup + '” in this file', 'อยู่ใน “' + r.inGroup + '” ในไฟล์นี้') : '') });
       const U = updReady(); if (U && CHG[r.chg]) { kd.dataset.chg = CHG[r.chg](); kd.dataset.kind = r.chg; }
       const dcell = h('td', {}, ds); if (U && r.chg === 'changed' && r.was) dcell.append(h('div', { class: 'was', text: L('was: ', 'เดิม: ') + r.was, title: r.was }));
       const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'), hidden: r.vis === false }, h('td', {}, cb), kd, h('td', {}, ep), dcell, h('td', { text: r.status }), ...(U ? [h('td', {}, h('span', { class: 'chg ' + (r.chg || ''), text: CHG[r.chg] ? CHG[r.chg]() : '' }))] : []));
@@ -1301,7 +1314,7 @@ function bookKit(sb, tc) {
     ix.set(r, 0, { v: cleanText(b.name), s: text(b.name, { b: true, color: 'FFFFFF', fill: SLATE, wrap: false }) }); for (let c = 1; c < 8; c++) ix.set(r, c, { v: '', s: sb.get({ border: true, fill: SLATE }) }); ix.merges.push('A' + r + ':H' + r); ix.rows.get(r).ht = 20; r++;
     (b.head || IDX_HEAD(bi)).forEach((t, c) => ix.set(r, c, { v: t, s: sb.get({ b: true, fill: CYAN, h: 'center', border: true }) })); ix.rows.get(r).ht = 24; r++;
     const first = r;
-    b.rows.forEach((x) => { ix.set(r, 0, { v: cleanText(x.epic), s: text(x.epic) }); ix.set(r, 1, { v: cleanText(x.key), s: text(x.key, Object.assign({ h: 'center' }, LINK)) }); ix.link('B' + r, x.key); ix.set(r, 2, { v: cleanText(x.summary), s: text(x.summary) }); for (let c = 3; c < 8; c++) ix.set(r, c, { v: '', s: sb.get({ border: true, h: 'center' }) }); const hx = rowHt([[cleanText(x.epic), ix.cols[0]], [cleanText(x.summary), ix.cols[2]]]); if (hx) ix.rows.get(r).ht = hx; r++; });
+    b.rows.forEach((x) => { ix.set(r, 0, { v: cleanText(x.epic), s: text(x.epic) }); ix.set(r, 1, { v: cleanText(x.key), s: text(x.key, Object.assign({ h: 'center' }, LINK)) }); ix.link('B' + r, x.key); ix.set(r, 2, { v: cleanText(x.summary), s: text(x.summary) }); for (let c = 3; c < 8; c++) ix.set(r, c, { v: x.ixVals && x.ixVals[c - 3] ? cleanText(x.ixVals[c - 3]) : '', s: sb.get({ border: true, h: 'center' }) }); const hx = rowHt([[cleanText(x.epic), ix.cols[0]], [cleanText(x.summary), ix.cols[2]]]); if (hx) ix.rows.get(r).ht = hx; r++; });
     if (b.rows.length) ix.dv.push(dvList('D' + first + ':G' + (r - 1), IDX_STATUS, false));
     return r + 1;
   };
@@ -1704,8 +1717,8 @@ function setRemark(g, r, col, line, kind) {
 async function applyUpdate(info, plan) {
   const book = info.book, rep = { titles: 0, remarks: 0, sheets: 0, groups: 0, missing: [], skipped: [], formulas: [], layoutChanged: false };
   const T = (plan.meta && plan.meta.tpl) || (info.meta && info.meta.tpl) || null;
-  const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index'), sg = grid(book, sm), ig = grid(book, ix);
-  const SL = summaryLayout(sg), IL = indexLayout(ig); rep.layoutChanged = !SL.standard || !IL.standard;
+  const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index'); let sg = grid(book, sm), ig = grid(book, ix);
+  let SL = summaryLayout(sg), IL = indexLayout(ig); rep.layoutChanged = !SL.standard || !IL.standard;
   const remark = (r, h, line, kind) => { const o = setRemark(sg, r, h.remark, line, kind); if (o === 'changed') rep.remarks++; else if (o === 'skipped' && h.remark != null) rep.formulas.push('Summary!' + colName(h.remark) + r); };
   /* 1. titles that changed in Jira */
   plan.changed.forEach((x) => {
@@ -1722,14 +1735,41 @@ async function applyUpdate(info, plan) {
   /* 2. back in the Sprint / Module: our "Not in …" line goes away; no longer in it: the sheet stays, the Remark says so */
   (plan.back || []).forEach((key) => SL.rowsOf(key).forEach(({ r, h }) => remark(r, h, null, REMARK_GONE)));
   plan.gone.forEach((x) => { const rs = SL.rowsOf(x.key); rs.forEach(({ r, h }) => remark(r, h, 'Not in ' + x.where + ' on Jira (checked ' + plan.date + ') — sheet kept', REMARK_GONE)); if (!rs.length) rep.skipped.push(x.key); });
-  /* 3. new stories: own sheet + one new group at the end of Index and Summary, below everything that is already there */
-  const added = plan.added.map((b) => ({ name: b.name, rows: b.rows.filter((x) => !sheetByName(book, x.key)) })).filter((b) => b.rows.length);
+  /* 3a. Stories carried over to a new Sprint: their row leaves its old group in Summary and Index (the Remark and the Index
+     statuses go with it to the new group); a group with no Story left is removed */
+  const tcT = T ? tplTc(T) : null, movedKeys = new Set(plan.added.flatMap((b) => b.rows.filter((x) => x.moved).map((x) => x.key.toUpperCase()))), carried = new Map();
+  if (movedKeys.size) {
+    const sDel = new Set(), iDel = new Set(); let gone = 0;
+    movedKeys.forEach((k) => {
+      const c = { remark: '', ix: null };
+      SL.rowsOf(k).forEach(({ r, h }, i) => { if (i === 0 && h.remark != null) c.remark = sg.get(r, h.remark); sDel.add(r); });
+      IL.rowsOf(k).forEach(({ r }, i) => { if (i === 0 && IL.standard) c.ix = [3, 4, 5, 6, 7].map((col) => ig.get(r, col)); iDel.add(r); });
+      carried.set(k, c);
+    });
+    const blank = (g, r) => !g.rows.has(r) || ![...g.rows.get(r).cells.values()].some(hasValue);
+    if (SL.standard) SL.heads.forEach((h, i) => {
+      const next = SL.heads[i + 1] ? SL.heads[i + 1].r : Infinity, rows = [...sg.rows.keys()].filter((r) => r > h.r && r < next).sort((a, b) => a - b), tot = rows.find((r) => sg.get(r, 1).trim() === TOTAL_LABEL);
+      if (tot == null) return; const st = rows.filter((r) => r < tot && sg.get(r, h.key).trim() !== '');
+      if (st.length && st.every((r) => sDel.has(r))) { for (let r = h.r - 1; r <= tot; r++) sDel.add(r); if (blank(sg, tot + 1) && tot + 1 < next - 1) sDel.add(tot + 1); gone++; }
+    });
+    if (IL.standard) IL.heads.forEach((h, i) => {
+      if (!h.rows.length || !h.rows.every((r) => iDel.has(r))) return; const last = Math.max(...h.rows), next = IL.heads[i + 1] ? IL.heads[i + 1].r - 1 : Infinity;
+      for (let r = h.r - 1; r <= last; r++) iDel.add(r); if (blank(ig, last + 1) && last + 1 < next) iDel.add(last + 1);
+    });
+    const users = (sh) => book.sheets.filter((s) => s !== sh && s.path && isWorksheet(book, s) && usesSheet(xmlUn(partText(book, s.path) || ''), sh.name));
+    { const u = users(sm); [...sDel].sort((a, b) => b - a).forEach((r) => deleteRow(book, sm, r, u)); }
+    { const u = users(ix); [...iDel].sort((a, b) => b - a).forEach((r) => deleteRow(book, ix, r, u)); }
+    sg = grid(book, sm); ig = grid(book, ix); SL = summaryLayout(sg); IL = indexLayout(ig); rep.moved = movedKeys.size; rep.groupsGone = gone;
+  }
+  /* 3. new stories: own sheet + one new group at the end of Index and Summary, below everything that is already there
+     (a moved Story keeps its sheet and gets its row here, with today's counts as the cached values) */
+  const added = plan.added.map((b) => ({ name: b.name, rows: b.rows.filter((x) => x.moved || !sheetByName(book, x.key)).map((x) => { if (!x.moved) return x; const c = carried.get(x.key.toUpperCase()) || {}, n = storyCounts(book, x.key, tcT); return Object.assign({}, x, { remark: c.remark || '', ixVals: c.ix || null }, n || {}); }) })).filter((b) => b.rows.length);
   const newSheets = [];
   if (added.length) {
     const sb = new StyleBook(), kit = bookKit(sb, T ? tplTc(T) : null);
     const model = T ? sheetByName(book, TPL_MODEL) : null; if (T && (!model || !model.path)) throw syncErr('tpl_model_gone');
-    if (!T) added.forEach((b) => b.rows.forEach((x) => newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2))));
-    const ixTmp = kit.indexSheet(false); let r = occupiedBottom(book, ix, ig) + 2; const groupsBefore = info.groups.length;
+    if (!T) added.forEach((b) => b.rows.forEach((x) => { if (!x.moved && !sheetByName(book, x.key)) newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2)); }));
+    const ixTmp = kit.indexSheet(false); let r = occupiedBottom(book, ix, ig) + 2; const groupsBefore = IL.heads.length;
     added.forEach((b, i) => { r = kit.indexBlock(ixTmp, b, groupsBefore + i, r); });
     /* conditional-format priorities after the existing ones */
     const pr0 = Math.max(0, ...[...sg.doc.getElementsByTagNameNS(NS.main, 'cfRule')].map((c) => +c.getAttribute('priority') || 0)) + 1;
@@ -1753,7 +1793,7 @@ async function applyUpdate(info, plan) {
     newSheets.forEach((t) => addSheet(book, t.name, new XMLSerializer().serializeToString(remapSheetXml(t.xml(), map)), true));
     if (T) { /* the team's own sheet, from the hidden copy kept in the file */
       const base = modelBase(book, model), ctx = { project: plan.meta.project.key, site: plan.meta.site, date: plan.date };
-      added.forEach((b) => b.rows.forEach((x) => { cloneModel(book, model, x.key, fillModel(base, storyVals(x, b.name, ctx)), null); copyLocalNames(book, model, sheetByName(book, x.key)); newSheets.push(x); }));
+      added.forEach((b) => b.rows.forEach((x) => { if (x.moved || sheetByName(book, x.key)) return; cloneModel(book, model, x.key, fillModel(base, storyVals(x, b.name, ctx)), null); copyLocalNames(book, model, sheetByName(book, x.key)); newSheets.push(x); }));
     }
     rep.sheets = newSheets.length; rep.groups = added.length;
   }
@@ -2171,7 +2211,9 @@ function teamAnalyze(book, sh) {
   /* a sign-off block or note under the test cases ("Prepared by", "หมายเหตุ") is not a test case */
   let last = null;
   for (const r of rows) { if (r < first) continue; const o = g.rows.get(r); const lead = [...o.cells.keys()].sort((x, y) => x - y).map((c) => cellNorm(g.get(r, c))).find(Boolean) || ''; if (lead && SIGNOFF_RE.test(lead)) { last = Math.max(first - 1, r - 1); break; } }
-  Object.assign(a, { ok: true, g, head: best.r, first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name) });
+  /* the team's Remark column: a new Test Result column goes in front of it */
+  const rem = [...heads.entries()].filter(([c, t]) => c > best.id && REMARK_HEAD_RE.test(t)).map(([c]) => c).sort((x, y) => x - y)[0];
+  Object.assign(a, { ok: true, g, head: best.r, first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name), remCol: rem == null ? null : rem, insBlock: rem == null ? '' : insertBlocker(book, sh, rem) });
   a.cols = []; for (let c = 0; c <= Math.max(lastHead, 7) && c < 200; c++) a.cols.push({ c, text: heads.get(c) || '' });
   teamCount(a); a.on = !a.hidden && a.cases > 0;
   return a;
@@ -2181,7 +2223,8 @@ function teamCount(a) {
   const g = a.g, end = a.last == null ? Infinity : a.last, rows = [...g.rows.keys()].sort((x, y) => x - y);
   a.caseRows = rows.filter((r) => r >= a.first && r <= end && cellNorm(g.get(r, a.idCol)));
   a.cases = a.caseRows.length; a.lastCase = a.cases ? a.caseRows[a.cases - 1] : a.first - 1;
-  let c = Math.max(a.lastHead, a.idCol) + 1; while (c < a.lastHead + 60 && a.caseRows.some((r) => cellNorm(g.get(r, c)))) c++; a.addCol = c;
+  a.ins = a.remCol != null && !a.insBlock && a.remCol > a.idCol; /* in front of Remark (Remark and what follows move right) */
+  if (a.ins) a.addCol = a.remCol; else { let c = Math.max(a.lastHead, a.idCol) + 1; while (c < a.lastHead + 60 && a.caseRows.some((r) => cellNorm(g.get(r, c)))) c++; a.addCol = c; }
   a.vals = new Map(); a.blank = 0;
   if (!a.add && a.resCol != null) a.caseRows.forEach((r) => { const v = String(g.get(r, a.resCol)); if (v === '') { a.blank++; return; } a.vals.set(v, (a.vals.get(v) || 0) + 1); });
   else a.blank = a.cases;
@@ -2227,10 +2270,233 @@ function teamTerms(sheets, eff) {
   const terms = {}; all.forEach((v) => { const st = eff(v); if (st) (terms[st] = terms[st] || []).push(v); });
   return terms;
 }
-/* a new "Test Result" column: the header looks like the heading to its left (merged over the same rows), test-case rows
-   get the same borders, plus the standard drop-down and colours. Values already in the sheet are never touched. */
+/* ---------------- inserting a column (the new Test Result goes in front of the team's Remark) ----------------
+   Like Excel's Insert → Sheet Columns: everything from column K on moves one to the right — cells, widths, merges, formulas in
+   every sheet that point at the moved cells, named ranges, print titles, drop-downs, colours, links, the filter, comments,
+   pictures. What cannot be moved safely here (an Excel table across that column, a PivotTable, a chart on the data, sparklines,
+   form controls, an array formula across it) keeps the old way: the new column goes after the table. */
+const REMARK_HEAD_RE = /^(remarks?|notes?|comments?|หมายเหตุ|ความเห็น)$/i;
+const NAME_CH = /[A-Za-z0-9_.À-￿\\]/;
+/* every cell / column / row reference in formula text: fn(ref) returns the new text, or null to keep it.
+   ref = { sheet: name or null, ext: external workbook, d3: Sheet1:Sheet3!, kind: 'cell' | 'col' | 'row', a, b } with a/b = { c, r, ac, ar } */
+function mapRefs(text, fn) {
+  const s = String(text), n = s.length; let out = '', i = 0;
+  const CELL = /\$?([A-Za-z]{1,3})\$?(\d+)(?::\$?([A-Za-z]{1,3})\$?(\d+))?/y, COLS = /\$?([A-Za-z]{1,3}):\$?([A-Za-z]{1,3})/y, ROWS = /\$?(\d+):\$?(\d+)/y;
+  const colIx = (t) => { let c = 0; for (const ch of t.toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  const endOk = (p) => p >= n || !/[A-Za-z0-9_.(\[!À-￿]/.test(s[p]);
+  const part = (raw) => ({ ac: raw[0] === '$', ar: /\$\d/.test(raw) });
+  while (i < n) {
+    const ch = s[i];
+    if (ch === '"') { let j = i + 1; while (j < n) { if (s[j] === '"') { if (s[j + 1] === '"') { j += 2; continue; } break; } j++; } out += s.slice(i, j + 1); i = j + 1; continue; }
+    if (ch === '#') { const m = /#[A-Za-z\/0-9]+[!?]?/y; m.lastIndex = i; const x = m.exec(s); const t = x ? x[0] : '#'; out += t; i += t.length; continue; }
+    if (!(NAME_CH.test(ch) || ch === '$' || ch === "'" || ch === '[')) { out += ch; i++; continue; }
+    /* sheet prefix */
+    let p = i, sheet = null, ext = false, d3 = false;
+    if (ch === "'") { let j = i + 1; while (j < n) { if (s[j] === "'") { if (s[j + 1] === "'") { j += 2; continue; } break; } j++; } if (s[j + 1] === '!') { sheet = s.slice(i + 1, j).replace(/''/g, "'"); p = j + 2; if (/^\[/.test(sheet)) ext = true; if (/[^\]]:/.test(sheet.replace(/^\[[^\]]*\]/, ''))) d3 = true; } else { out += s.slice(i, j + 1); i = j + 1; continue; } }
+    else if (ch === '[') {
+      const m = /\[\d+\]([A-Za-z0-9_.À-￿]+(?::[A-Za-z0-9_.À-￿]+)?)!/y; m.lastIndex = i; const x = m.exec(s);
+      if (x) { sheet = x[1]; ext = true; p = i + x[0].length; }
+      else { let dep = 0, j = i; for (; j < n; j++) { if (s[j] === '[') dep++; else if (s[j] === ']') { dep--; if (!dep) break; } } out += s.slice(i, j + 1); i = j + 1; continue; } /* structured reference Table1[...] */
+    } else { const m = /([A-Za-z0-9_.À-￿\\]+)(?::([A-Za-z0-9_.À-￿\\]+))?!/y; m.lastIndex = i; const x = m.exec(s); if (x) { sheet = x[2] ? x[1] + ':' + x[2] : x[1]; d3 = !!x[2]; p = i + x[0].length; } }
+    let ref = null, end = p;
+    CELL.lastIndex = p; let x = CELL.exec(s);
+    if (x && endOk(CELL.lastIndex)) { const t = x[0].split(':'); ref = { kind: 'cell', a: { c: colIx(x[1]), r: +x[2], ...part(t[0]) }, b: x[3] ? { c: colIx(x[3]), r: +x[4], ...part(t[1]) } : null }; end = CELL.lastIndex; }
+    if (!ref) { COLS.lastIndex = p; x = COLS.exec(s); if (x && endOk(COLS.lastIndex)) { const t = x[0].split(':'); ref = { kind: 'col', a: { c: colIx(x[1]), ac: t[0][0] === '$' }, b: { c: colIx(x[2]), ac: t[1][0] === '$' } }; end = COLS.lastIndex; } }
+    if (!ref) { ROWS.lastIndex = p; x = ROWS.exec(s); if (x && endOk(ROWS.lastIndex)) { const t = x[0].split(':'); ref = { kind: 'row', a: { r: +x[1], ar: t[0][0] === '$' }, b: { r: +x[2], ar: t[1][0] === '$' } }; end = ROWS.lastIndex; } }
+    if (ref && (ref.kind !== 'cell' || (ref.a.c <= 16383 && ref.a.r >= 1 && ref.a.r <= 1048576 && (!ref.b || (ref.b.c <= 16383 && ref.b.r >= 1 && ref.b.r <= 1048576))))) {
+      Object.assign(ref, { sheet, ext, d3 }); const t = fn(ref); out += s.slice(i, p) + (t == null ? s.slice(p, end) : t); i = end; continue;
+    }
+    if (p > i) { out += s.slice(i, p); i = p; continue; } /* Sheet1!MyName: the name follows */
+    let j = i; while (j < n && (NAME_CH.test(s[j]) || s[j] === '$')) j++; if (j === i) j = i + 1; out += s.slice(i, j); i = j; /* a function, a name, a number */
+  }
+  return out;
+}
+const refText = (ref) => {
+  const one = (q) => ref.kind === 'row' ? (q.ar ? '$' : '') + q.r : (q.ac ? '$' : '') + colName(q.c) + (ref.kind === 'cell' ? (q.ar ? '$' : '') + q.r : '');
+  return one(ref.a) + (ref.b ? ':' + one(ref.b) : '');
+};
+/* columns from K on move one to the right, in references to one sheet (on(name or null) says which) */
+function shiftColsText(text, K, on) {
+  return mapRefs(text, (ref) => {
+    if (ref.ext || ref.d3 || ref.kind === 'row' || !on(ref.sheet)) return null;
+    const a = { ...ref.a }, b = ref.b ? { ...ref.b } : null; if (a.c >= K) a.c++; if (b && b.c >= K) b.c++;
+    if (a.c > 16383 || (b && b.c > 16383)) return '#REF!';
+    return refText({ ...ref, a, b });
+  });
+}
+/* a shared formula written out for one of its cells: relative parts move by (dr, dc) */
+function offsetText(text, dr, dc) {
+  return mapRefs(text, (ref) => {
+    const mv = (q) => { const o = { ...q }; if (ref.kind !== 'row' && !q.ac) o.c += dc; if (ref.kind !== 'col' && !q.ar) o.r += dr; return o; };
+    const a = mv(ref.a), b = ref.b ? mv(ref.b) : null, bad = (q) => (ref.kind !== 'row' && (q.c < 0 || q.c > 16383)) || (ref.kind !== 'col' && (q.r < 1 || q.r > 1048576));
+    if (bad(a) || (b && bad(b))) return '#REF!';
+    return refText({ ...ref, a, b });
+  });
+}
+const FORMULA_EL = new Set(['f', 'formula', 'formula1', 'formula2']);
+const formulaEls = (doc) => [...doc.getElementsByTagName('*')].filter((e) => FORMULA_EL.has(e.localName));
+/* shared formulas → one formula per cell (their text is relative to the first cell, which no longer holds once columns move) */
+function unshare(doc, only) {
+  const groups = new Map();
+  [...doc.getElementsByTagNameNS(NS.main, 'f')].forEach((f) => { if (f.getAttribute('t') !== 'shared') return; const si = f.getAttribute('si'); if (!groups.has(si)) groups.set(si, []); groups.get(si).push(f); });
+  let n = 0;
+  groups.forEach((fs) => {
+    const m = fs.find((f) => f.getAttribute('ref') && f.textContent !== ''); if (!m) return;
+    const text = m.textContent; if (only && !only(text)) return; const mc = refRC(m.parentNode.getAttribute('r')); if (!mc) return;
+    fs.forEach((f) => { const rc = refRC(f.parentNode.getAttribute('r')); if (!rc) return; if (f !== m) f.textContent = offsetText(text, rc.r - mc.r, rc.c - mc.c); ['t', 'si', 'ref'].forEach((a) => f.removeAttribute(a)); n++; });
+  });
+  return n;
+}
+const rangeOf = (ref) => { const [a, b] = String(ref || '').split(':'); const p = refRC(a), q = refRC(b || a); return p && q ? { r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c) } : null; };
+/* why columns cannot be moved in this sheet ('' = they can) */
+function insertBlocker(book, sh, K) {
+  const d = book.doc(sh.path); if (!d) return 'other'; const root = d.documentElement, rels = book.rels(sh.path).list, nm = sh.name;
+  for (const r of rels) {
+    const k = relKind(r.type);
+    if (k === 'table') { const t = book.doc(r.target), g = t && rangeOf(t.documentElement.getAttribute('ref')); if (g && g.c1 < K && g.c2 >= K) return 'table'; }
+    if (k === 'pivotTable') return 'pivot';
+    if (/^(slicer|timeline)$/.test(k)) return 'slicer';
+    if (k === 'drawing') { const x = partText(book, r.target) || ''; if (/<(\w+:)?chart\b|\/chart"/.test(x) || relEls(book, r.target).some((e) => /\/chart(Ex)?$/.test(e.getAttribute('Type') || ''))) return 'chart'; }
+    if (k === 'vmlDrawing') { const x = partText(book, r.target) || ''; const types = [...x.matchAll(/ObjectType="([^"]+)"/g)].map((m) => m[1]); if (types.some((t) => t !== 'Note')) return 'control'; }
+  }
+  if (kid(root, 'controls') || kid(root, 'oleObjects')) return 'control';
+  const sx = partText(book, sh.path) || '';
+  if (/sparklineGroup/.test(sx)) return 'sparkline';
+  if (/slicerList|timelineRefs/.test(sx)) return 'slicer';
+  for (const f of d.getElementsByTagNameNS(NS.main, 'f')) { const t = f.getAttribute('t'); if (t === 'dataTable') return 'datatable'; if (t === 'array') { const g = rangeOf(f.getAttribute('ref')); if (g && g.c1 < K && g.c2 >= K) return 'array'; } }
+  for (const [path] of book.files) {
+    if (/(^|\/)charts\/chart(Ex)?\d*\.xml$/i.test(path) && usesSheet(xmlUn(partText(book, path) || ''), nm)) return 'chart';
+    if (/pivotCacheDefinition\d*\.xml$/i.test(path)) { const x = xmlUn(partText(book, path) || ''); if (x.includes('sheet="' + nm + '"')) return 'pivot'; }
+  }
+  return '';
+}
+const INS_WHY = {
+  table: ['an Excel table over the Remark column', 'Excel Table คลุมคอลัมน์ Remark'], pivot: ['a PivotTable', 'PivotTable'], chart: ['a chart that uses this sheet', 'Chart ที่ใช้ข้อมูล sheet นี้'],
+  sparkline: ['sparklines', 'Sparkline'], slicer: ['a slicer or timeline', 'Slicer หรือ Timeline'], control: ['buttons or form controls', 'ปุ่มหรือ form control'],
+  array: ['an array formula across the Remark column', 'สูตร array คร่อมคอลัมน์ Remark'], datatable: ['a what-if data table', 'What-if data table'], other: ['parts this page cannot move', 'ส่วนที่หน้านี้เลื่อนให้ไม่ได้'] };
+const insWhy = (a) => { const w = INS_WHY[a.insBlock] || INS_WHY.other; return L('Added after the table, not in front of Remark: this sheet has ' + w[0] + ', which would break if columns moved.', 'เพิ่มท้ายตาราง ไม่แทรกก่อน Remark เพราะ sheet นี้มี ' + w[1] + ' ถ้าเลื่อนคอลัมน์อาจทำให้ไฟล์เสีย'); };
+function insertColumn(book, sh, K) {
+  const nm = sh.name.toLowerCase(), here = (s) => s == null || s.toLowerCase() === nm, there = (s) => s != null && s.toLowerCase() === nm;
+  const P = K + 1; /* 1-based */
+  grid(book, sh); /* every row and cell gets its r= */
+  const d = book.doc(sh.path), root = d.documentElement; book.dirty.add(sh.path);
+  const sx = (t) => shiftColsText(t, K, here), ox = (t) => shiftColsText(t, K, there);
+  const sq = (v) => shiftColsText(v, K, () => true);
+  /* 1. shared formulas that point at the moved cells: one formula per cell */
+  unshare(d, null);
+  book.sheets.forEach((s) => { if (s === sh || !s.path || !isWorksheet(book, s)) return; const t = partText(book, s.path); if (t == null || !usesSheet(xmlUn(t), sh.name)) return; const od = book.doc(s.path); if (unshare(od, (x) => usesSheet(x, sh.name))) book.dirty.add(s.path); });
+  /* 2. the filter's column numbers count from the filter's first column */
+  const af = kid(root, 'autoFilter'); if (af) { const g = rangeOf(af.getAttribute('ref')); if (g) kids(af, 'filterColumn').forEach((fc) => { const id = +fc.getAttribute('colId'); if (g.c1 + id >= K) fc.setAttribute('colId', String(id + 1)); }); }
+  /* 3. cells, row spans */
+  kids(kid(root, 'sheetData'), 'row').forEach((row) => {
+    kids(row, 'c').forEach((c) => { const rc = refRC(c.getAttribute('r')); if (rc && rc.c >= K) c.setAttribute('r', colName(rc.c + 1) + rc.r); });
+    const sp = /^(\d+):(\d+)$/.exec(row.getAttribute('spans') || ''); if (sp) row.setAttribute('spans', (+sp[1] >= P ? +sp[1] + 1 : +sp[1]) + ':' + (+sp[2] >= P ? +sp[2] + 1 : +sp[2]));
+  });
+  /* 4. widths: a definition over the new column is split around it */
+  const cols = kid(root, 'cols');
+  if (cols) kids(cols, 'col').forEach((e) => {
+    const mn = +e.getAttribute('min'), mx = +e.getAttribute('max');
+    if (mn >= P) { if (mn + 1 > 16384) { cols.removeChild(e); return; } e.setAttribute('min', String(mn + 1)); e.setAttribute('max', String(Math.min(16384, mx + 1))); }
+    else if (mx >= P) { e.setAttribute('max', String(P - 1)); if (P + 1 <= 16384) { const r = e.cloneNode(true); r.setAttribute('min', String(P + 1)); r.setAttribute('max', String(Math.min(16384, mx + 1))); cols.insertBefore(r, e.nextSibling); } }
+  });
+  /* 5. formulas, drop-down and colour rules, and every reference attribute in this sheet */
+  formulaEls(d).forEach((f) => { const t = f.textContent; if (t) f.textContent = sx(t); });
+  [...d.getElementsByTagName('*')].forEach((el) => {
+    if (el.localName === 'c' || el.localName === 'row') return;
+    ['ref', 'sqref', 'topLeftCell', 'activeCell', 'r'].forEach((a) => { const v = el.getAttribute(a); if (v && /[A-Za-z]/.test(v)) el.setAttribute(a, sq(v)); });
+    if (el.localName === 'sqref') el.textContent = sq(el.textContent); /* x14 drop-downs and colours */
+    if (el.localName === 'hyperlink' && el.getAttribute('location')) el.setAttribute('location', sx(el.getAttribute('location')));
+    if (el.localName === 'brk' && el.parentNode && el.parentNode.localName === 'colBreaks') { const id = +el.getAttribute('id'); if (id >= K) el.setAttribute('id', String(id + 1)); }
+    if (el.localName === 'pane' && el.getAttribute('xSplit') && /frozen/.test(el.getAttribute('state') || '') && +el.getAttribute('xSplit') > K) el.setAttribute('xSplit', String(+el.getAttribute('xSplit') + 1));
+  });
+  /* 6. pictures, comments, tables to the right */
+  book.rels(sh.path).list.forEach((r) => {
+    const k = relKind(r.type);
+    if (k === 'drawing') { const dd = book.doc(r.target); if (!dd) return; let ch = false; [...dd.getElementsByTagName('*')].forEach((e) => { if (e.localName === 'col' && e.parentNode && /^(from|to)$/.test(e.parentNode.localName)) { const c = +e.textContent; if (c >= K) { e.textContent = String(c + 1); ch = true; } } }); if (ch) book.dirty.add(r.target); }
+    if (k === 'vmlDrawing') { const x = partText(book, r.target); if (x == null) return; const y = x.replace(/(<x:Column>\s*)(\d+)(\s*<\/x:Column>)/g, (m, a, c, z) => a + (+c >= K ? +c + 1 : c) + z).replace(/(<x:Anchor>\s*)([^<]*)(<\/x:Anchor>)/g, (m, a, v, z) => { const p = v.split(',').map((q) => q.trim()); if (p.length === 8) { [0, 4].forEach((i) => { if (+p[i] >= K) p[i] = String(+p[i] + 1); }); return a + p.join(', ') + z; } return m; }); if (y !== x) setPartText(book, r.target, y); }
+    if (k === 'comments' || k === 'threadedComment') { const cd = book.doc(r.target); if (!cd) return; [...cd.getElementsByTagName('*')].forEach((e) => { if (/^(comment|threadedComment)$/.test(e.localName) && e.getAttribute('ref')) e.setAttribute('ref', sq(e.getAttribute('ref'))); }); book.dirty.add(r.target); }
+    if (k === 'table') { const td = book.doc(r.target); if (!td) return; const g = rangeOf(td.documentElement.getAttribute('ref')); if (!g || g.c1 < K) return; [td.documentElement, ...td.getElementsByTagName('*')].forEach((e) => { const v = e.getAttribute && e.getAttribute('ref'); if (v) e.setAttribute('ref', sq(v)); }); book.dirty.add(r.target); }
+  });
+  /* 7. formulas and links in the other sheets that point at this sheet, and named ranges / print titles */
+  book.sheets.forEach((s) => {
+    if (s === sh || !s.path || !isWorksheet(book, s)) return; const t = partText(book, s.path); if (t == null || !usesSheet(xmlUn(t), sh.name)) return;
+    const od = book.doc(s.path); formulaEls(od).forEach((f) => { const v = f.textContent; if (v) f.textContent = ox(v); });
+    [...od.getElementsByTagNameNS(NS.main, 'hyperlink')].forEach((h) => { const l = h.getAttribute('location'); if (l) h.setAttribute('location', ox(l)); });
+    book.dirty.add(s.path);
+  });
+  kids(kid(book.wb.documentElement, 'definedNames'), 'definedName').forEach((n) => { const v = n.textContent; const w = ox(v); if (w !== v) { n.textContent = w; book.dirty.add(book.wbPath); } });
+}
+/* ---------------- deleting a row (a Story's row leaves its old Sprint group in Summary / Index) ----------------
+   Like Excel's Delete → Sheet Rows: rows below move up one; formulas, merges, drop-downs, colours, links, comments and
+   pictures follow; a range that covered the row gets one row shorter; anything only on that row goes. */
+function shiftRowsText(text, R, on, soft) {
+  return mapRefs(text, (ref) => {
+    if (ref.ext || ref.d3 || ref.kind === 'col' || !on(ref.sheet)) return null;
+    const a = { ...ref.a }, b = ref.b ? { ...ref.b } : null;
+    if (!b) { if (a.r === R && !soft) return '#REF!'; if (a.r > R) a.r--; return refText({ ...ref, a, b }); }
+    const lo = Math.min(a.r, b.r), hi = Math.max(a.r, b.r);
+    if (lo === R && hi === R) return soft ? null : '#REF!';
+    const nlo = lo > R ? lo - 1 : lo, nhi = hi >= R ? hi - 1 : hi;
+    if (a.r <= b.r) { a.r = nlo; b.r = nhi; } else { a.r = nhi; b.r = nlo; }
+    return refText({ ...ref, a, b });
+  });
+}
+const sqrefDel = (v, R) => String(v).split(/\s+/).filter(Boolean).map((p) => shiftRowsText(p, R, () => true)).filter((p) => !p.includes('#REF!')).join(' ');
+/* a Story sheet's numbers as the Summary formulas will count them (the cached values of a moved row, before the file is opened) */
+function storyCounts(book, key, tc) {
+  const sh = sheetByName(book, key); if (!sh || !sh.path) return null; let g; try { g = grid(book, sh); } catch (e) { return null; }
+  const first = (tc && tc.first) || TC_FIRST, last = (tc && tc.last) || TC_LAST, idc = tc && tc.idCol != null ? tc.idCol : 0, rc = tc && tc.resCol != null ? tc.resCol : TC_RESULT_COL;
+  let total = 0; const counts = STAT.map(() => 0);
+  g.rows.forEach((o, r) => { if (r < first || r > last || String(g.get(r, idc)) === '') return; total++; const v = String(g.get(r, rc)).toLowerCase(), i = STAT.findIndex((x) => x[0].toLowerCase() === v); if (i >= 0) counts[i]++; });
+  return { total, counts };
+}
+function deleteRow(book, sh, R, users) {
+  const nm = sh.name.toLowerCase(), here = (s) => s == null || s.toLowerCase() === nm, there = (s) => s != null && s.toLowerCase() === nm;
+  grid(book, sh); const d = book.doc(sh.path), root = d.documentElement; book.dirty.add(sh.path);
+  /* users = the other sheets whose formulas point at this sheet (worked out once when several rows go) */
+  const others = users || book.sheets.filter((s) => s !== sh && s.path && isWorksheet(book, s) && usesSheet(xmlUn(partText(book, s.path) || ''), sh.name));
+  unshare(d, null);
+  others.forEach((s) => { const od = book.doc(s.path); if (unshare(od, (x) => usesSheet(x, sh.name))) book.dirty.add(s.path); });
+  const sdEl = kid(root, 'sheetData');
+  kids(sdEl, 'row').forEach((row) => {
+    const r = +row.getAttribute('r'); if (r === R) { sdEl.removeChild(row); return; } if (r < R) return;
+    row.setAttribute('r', String(r - 1)); kids(row, 'c').forEach((c) => { const rc = refRC(c.getAttribute('r')); if (rc) c.setAttribute('r', colName(rc.c) + (rc.r - 1)); });
+  });
+  /* a colour rule's or drop-down's formula is written for the first cell of its range: when that row goes, the row moving up
+     takes its place, so the reference keeps its address (Excel does the same) */
+  const ruleF = (f) => { for (let e = f.parentNode; e && e.nodeType === 1; e = e.parentNode) if (e.localName === 'cfRule' || e.localName === 'dataValidation') return true; return false; };
+  formulaEls(d).forEach((f) => { const t = f.textContent; if (t) f.textContent = shiftRowsText(t, R, here, ruleF(f)); });
+  const gone = [];
+  [...d.getElementsByTagName('*')].forEach((el) => {
+    if (el.localName === 'c' || el.localName === 'row') return;
+    ['ref', 'sqref'].forEach((a) => { const v = el.getAttribute(a); if (!v || !/[A-Za-z]/.test(v)) return; const w = sqrefDel(v, R); if (w) el.setAttribute(a, w); else gone.push(el); });
+    ['topLeftCell', 'activeCell'].forEach((a) => { const v = el.getAttribute(a); if (v && /[A-Za-z]/.test(v)) el.setAttribute(a, shiftRowsText(v, R, () => true, true)); });
+    if (el.localName === 'sqref') { const w = sqrefDel(el.textContent, R); if (w) el.textContent = w; else gone.push(el.parentNode); }
+    if (el.localName === 'hyperlink' && el.getAttribute('location')) el.setAttribute('location', shiftRowsText(el.getAttribute('location'), R, here, true));
+    if (el.localName === 'brk' && el.parentNode && el.parentNode.localName === 'rowBreaks') { const id = +el.getAttribute('id'); if (id === R) gone.push(el); else if (id > R) el.setAttribute('id', String(id - 1)); }
+    if (el.localName === 'pane' && el.getAttribute('ySplit') && /frozen/.test(el.getAttribute('state') || '') && +el.getAttribute('ySplit') >= R) el.setAttribute('ySplit', String(+el.getAttribute('ySplit') - 1));
+  });
+  gone.forEach((el) => { if (!el || !el.parentNode) return; const box = el.parentNode; if (el.localName === 'selection') { el.setAttribute('sqref', 'A1'); el.setAttribute('activeCell', 'A1'); return; } if (el.localName === 'dimension' || el.localName === 'autoFilter' || el.localName === 'f') return; box.removeChild(el); if (box.getAttribute('count') != null) box.setAttribute('count', String(kids(box).length)); if (!kids(box).length && /^(mergeCells|hyperlinks|dataValidations|rowBreaks)$/.test(box.localName)) box.parentNode.removeChild(box); });
+  book.rels(sh.path).list.forEach((r) => {
+    const k = relKind(r.type);
+    if (k === 'drawing') { const dd = book.doc(r.target); if (!dd) return; [...dd.getElementsByTagName('*')].forEach((e) => { if (e.localName === 'row' && e.parentNode && /^(from|to)$/.test(e.parentNode.localName)) { const x = +e.textContent; if (x > R - 1) e.textContent = String(x - 1); } }); book.dirty.add(r.target); }
+    if (k === 'comments' || k === 'threadedComment') { const cd = book.doc(r.target); if (!cd) return; [...cd.getElementsByTagName('*')].forEach((e) => { if (!/^(comment|threadedComment)$/.test(e.localName)) return; const rc = refRC(e.getAttribute('ref')); if (!rc) return; if (rc.r === R) e.parentNode.removeChild(e); else if (rc.r > R) e.setAttribute('ref', colName(rc.c) + (rc.r - 1)); }); book.dirty.add(r.target); }
+    if (k === 'vmlDrawing') { const x = partText(book, r.target); if (x == null) return; const y = x.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g, (sh0) => { const m = /<x:Row>\s*(\d+)\s*<\/x:Row>/.exec(sh0); if (m && +m[1] === R - 1 && /ObjectType="Note"/.test(sh0)) return ''; return sh0.replace(/(<x:Row>\s*)(\d+)(\s*<\/x:Row>)/g, (q, a, n, z) => a + (+n > R - 1 ? +n - 1 : n) + z).replace(/(<x:Anchor>\s*)([^<]*)(<\/x:Anchor>)/g, (q, a, v, z) => { const p = v.split(',').map((t) => t.trim()); if (p.length === 8) { [2, 6].forEach((i) => { if (+p[i] > R - 1) p[i] = String(+p[i] - 1); }); return a + p.join(', ') + z; } return q; }); }); if (y !== x) setPartText(book, r.target, y); }
+  });
+  others.forEach((s) => {
+    const od = book.doc(s.path); formulaEls(od).forEach((f) => { const v = f.textContent; if (v) f.textContent = shiftRowsText(v, R, there); });
+    [...od.getElementsByTagNameNS(NS.main, 'hyperlink')].forEach((h) => { const l = h.getAttribute('location'); if (l) h.setAttribute('location', shiftRowsText(l, R, there, true)); });
+    book.dirty.add(s.path);
+  });
+  kids(kid(book.wb.documentElement, 'definedNames'), 'definedName').forEach((n) => { const v = n.textContent, w = shiftRowsText(v, R, there); if (w !== v) { n.textContent = w; book.dirty.add(book.wbPath); } });
+}
+/* a new "Test Result" column: the header looks like the team's Remark heading when it was put in front of Remark, else like
+   the table's last heading (merged over the same rows), test-case rows
+   get the same borders, plus the standard drop-down and colours. Values already in the sheet are never touched.
+   The look comes from the last column of the table, not from the column just to the left: when that column has no heading
+   but something in a test-case row (a link, a note), the new column goes one further and that column is not part of the table. */
 function addResultColumn(book, sh, x, styles) {
-  const g = grid(book, sh), d = g.doc, root = d.documentElement, c = x.resCol, src = c - 1, col = colName(c); g.touch();
+  const g = grid(book, sh), d = g.doc, root = d.documentElement, c = x.resCol, src = x.ins ? c + 1 : Number.isInteger(x.lastHead) && x.lastHead >= 0 && x.lastHead < c ? x.lastHead : c - 1, col = colName(c); g.touch();
   for (let r = x.head; r < x.first; r++) { const st = g.styleOf(r, src); if (r === x.head) g.setText(r, c, SUM_RES, st); else if (st != null) g.cellEl(r, c, st); }
   const mc = kid(root, 'mergeCells'), merges = kids(mc, 'mergeCell').map((m) => { const [a, b] = String(m.getAttribute('ref')).split(':'); const p = refRC(a), q = refRC(b || a); return p && q ? { r1: p.r, c1: p.c, r2: q.r, c2: q.c } : null; }).filter(Boolean);
   const hm = merges.find((m) => m.c1 === src && m.c2 === src && m.r1 === x.head && m.r2 > m.r1 && m.r2 < x.first);
@@ -2260,6 +2526,7 @@ async function buildTeamSummary(bytes, plan) {
   const ix = kit.indexSheet(true); ix.name = plan.index;
   kit.indexBlock(ix, { name: plan.title, head: ['Epic', 'Sheet', 'Description', 'TCM status', 'TC status', 'Internal Review', 'BA Review', 'Status Report from Dev'], rows: plan.sheets.map((x) => ({ epic: '', key: x.name, summary: x.keys.join(', ') })) }, 0, 1);
   const styles = mergeStyles(book, sb, kit.dxfs), ser = new XMLSerializer();
+  plan.sheets.filter((x) => x.add && x.ins).forEach((x) => insertColumn(book, sheetByName(book, x.name), x.resCol));
   plan.sheets.filter((x) => x.add).forEach((x) => addResultColumn(book, sheetByName(book, x.name), x, styles));
   addSheet(book, plan.summary, ser.serializeToString(remapSheetXml(sm.xml(), styles)), false);
   addSheet(book, plan.index, ser.serializeToString(remapSheetXml(ix.xml(), styles)), false);
@@ -2270,7 +2537,7 @@ async function buildTeamSummary(bytes, plan) {
   book.sheets.forEach((x) => { if (x.name === plan.summary || !x.path || !isWorksheet(book, x)) return; const d = book.doc(x.path); if (!d) return; [...d.getElementsByTagNameNS(NS.main, 'sheetView')].forEach((v) => { if (v.getAttribute('tabSelected')) { v.removeAttribute('tabSelected'); book.dirty.add(x.path); } }); });
   const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath); dropCalcChain(book);
   tidyStyles(book);
-  return { bytes: await bookBytes(book), stats: { sheets: plan.sheets.length, added: plan.sheets.filter((x) => x.add).map((x) => x.name), cases: plan.sheets.reduce((n, x) => n + x.cv.total, 0) } };
+  return { bytes: await bookBytes(book), stats: { sheets: plan.sheets.length, added: plan.sheets.filter((x) => x.add).map((x) => x.name), moved: plan.sheets.filter((x) => x.ins).map((x) => x.name), cases: plan.sheets.reduce((n, x) => n + x.cv.total, 0) } };
 }
 /* read the result back before it is handed over: every part parses, Summary first, the note, every counted sheet, every new heading */
 async function checkTeamBuild(bytes, plan) {
@@ -2983,7 +3250,7 @@ function renderSum() {
     const idSel = h('select', { 'data-k': 'id', 'aria-label': L('Test case ID column of “' + a.name + '”', 'คอลัมน์รหัส test case ของ “' + a.name + '”'), onchange: (e) => { a.idCol = +e.target.value; if (!a.add && a.resCol === a.idCol) { a.add = true; a.resCol = null; } keep(a, 'id'); re(); } },
       ...a.cols.map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: x.c === a.idCol })));
     const resSel = h('select', { 'data-k': 'res', 'aria-label': L('Test Result column of “' + a.name + '”', 'คอลัมน์ผลเทสของ “' + a.name + '”'), onchange: (e) => { if (e.target.value === 'add') { a.add = true; a.resCol = null; } else { a.add = false; a.resCol = +e.target.value; } keep(a, 'res'); re(); } },
-      h('option', { value: 'add', text: L('New column ' + colName(a.addCol) + ' · Test Result', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result'), selected: a.add }),
+      h('option', { value: 'add', text: a.ins ? L('New column ' + colName(a.addCol) + ' · Test Result (before ' + (a.heads.get(a.remCol) || 'Remark') + ')', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result (แทรกก่อน ' + (a.heads.get(a.remCol) || 'Remark') + ')') : L('New column ' + colName(a.addCol) + ' · Test Result', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result'), selected: a.add }),
       ...a.cols.filter((x) => x.c !== a.idCol).map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: !a.add && x.c === a.resCol })));
     const fi = h('input', { type: 'number', 'data-k': 'first', min: String(a.head + 1), max: '1048575', value: String(a.first), 'aria-label': L('First test-case row of “' + a.name + '”', 'แถวแรกของ test case ใน “' + a.name + '”'),
       onchange: (e) => { const n = Math.floor(+e.target.value); if (n > a.head && n < 1048576) { a.first = n; if (a.last != null && a.last < n) a.last = null; } keep(a, 'first'); re(); } });
@@ -2994,7 +3261,7 @@ function renderSum() {
       h('td', { 'data-l': 'Sheet' }, h('b', { text: a.name }), a.hidden ? h('span', { class: 'hint', text: ' ' + L('(hidden)', '(ซ่อนอยู่)') }) : null),
       h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(a.cases) }),
       h('td', { 'data-l': L('Test case ID', 'รหัส test case') }, idSel),
-      h('td', { 'data-l': 'Test Result' }, resSel),
+      h('td', { 'data-l': 'Test Result' }, resSel, a.add && a.remCol != null && !a.ins && a.insBlock ? h('div', { class: 'hint', 'data-k': 'insblock', text: insWhy(a) }) : null),
       h('td', { 'data-l': L('Rows', 'แถว') }, h('span', { class: 'sumrows' }, fi, '–', la))));
   });
   const sec1 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS1' }, h('h3', { id: 'sumS1', text: L('1. Sheets to count', '1. Sheet ที่จะนับ') }),
@@ -3016,11 +3283,11 @@ function renderSum() {
   }
   sec2.append(h('p', { class: 'hint', id: 'sumBlank', text: !vals.size ? L('No results written yet — every test case counts as Not Start until a result is chosen.', 'ยังไม่มีผลเทส — ทุก test case นับเป็น Not Start จนกว่าจะเลือกผล') : blank ? L(pl(blank, 'test case has', 'test cases have') + ' no result yet — counted as Not Start.', 'test case ที่ยังไม่มีผล ' + blank + ' รายการ — นับเป็น Not Start') : '' }));
   /* 3. save */
-  const adds = on.filter((a) => a.add).map((a) => a.name + ' (' + colName(a.addCol) + ')');
+  const adds = on.filter((a) => a.add).map((a) => a.name + ' (' + colName(a.addCol) + ')'), moves = on.filter((a) => a.add && a.ins).map((a) => a.name);
   const fn = h('input', { type: 'text', id: 'sumFname', size: '38', maxlength: '160', value: s.fname, 'aria-describedby': 'sumFnameMsg', oninput: (e) => { s.fname = e.target.value; const r = fnameCheck(s.fname), m = $('#sumFnameMsg'); m.textContent = r.text; m.className = 'field-msg' + (r.ok ? '' : ' bad'); } });
   const btn = h('button', { type: 'button', id: 'btnSum', disabled: !on.length, onclick: () => buildSum() }, L('Add Summary and Index, then save', 'เพิ่ม Summary และ Index แล้วบันทึก'));
   const sec3 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS3' }, h('h3', { id: 'sumS3', text: L('3. Save', '3. บันทึก') }),
-    h('p', { class: 'hint', id: 'sumWhat', text: on.length ? L('The “' + info.summary + '” sheet goes first and counts ' + pl(on.length, 'sheet', 'sheets') + ' (' + pl(on.reduce((n, a) => n + a.cases, 0), 'test case', 'test cases') + '); the “' + info.index + '” sheet after it lists them with links' + (adds.length ? '; a Test Result column is added to ' + adds.join(', ') : '') + '. Everything else in the file stays as it is. The file you chose is not changed: a new copy is saved.', 'sheet “' + info.summary + '” จะอยู่หน้าแรก นับ ' + on.length + ' sheet (' + on.reduce((n, a) => n + a.cases, 0) + ' test case) ตามด้วย sheet “' + info.index + '” ที่ลิงก์ไปแต่ละ sheet' + (adds.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + adds.join(', ') : '') + ' ส่วนอื่นของไฟล์คงเดิม ไฟล์ที่เลือกไม่ถูกแก้ — จะบันทึกเป็นสำเนาใหม่') : L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet') }),
+    h('p', { class: 'hint', id: 'sumWhat', text: on.length ? L('The “' + info.summary + '” sheet goes first and counts ' + pl(on.length, 'sheet', 'sheets') + ' (' + pl(on.reduce((n, a) => n + a.cases, 0), 'test case', 'test cases') + '); the “' + info.index + '” sheet after it lists them with links' + (adds.length ? '; a Test Result column is added to ' + adds.join(', ') : '') + (moves.length ? ' (in front of Remark in ' + moves.join(', ') + ': Remark and the columns after it move one to the right, with the formulas that use them)' : '') + '. Everything else in the file stays as it is. The file you chose is not changed: a new copy is saved.', 'sheet “' + info.summary + '” จะอยู่หน้าแรก นับ ' + on.length + ' sheet (' + on.reduce((n, a) => n + a.cases, 0) + ' test case) ตามด้วย sheet “' + info.index + '” ที่ลิงก์ไปแต่ละ sheet' + (adds.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + adds.join(', ') : '') + (moves.length ? ' (แทรกก่อน Remark ใน ' + moves.join(', ') + ': Remark และคอลัมน์ถัดไปเลื่อนไปทางขวา 1 คอลัมน์ สูตรที่อ้างถึงเลื่อนตามให้)' : '') + ' ส่วนอื่นของไฟล์คงเดิม ไฟล์ที่เลือกไม่ถูกแก้ — จะบันทึกเป็นสำเนาใหม่') : L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet') }),
     h('div', { class: 'row' }, h('label', { for: 'sumFname', text: L('File name', 'ชื่อไฟล์') }), fn, btn), h('div', { id: 'sumFnameMsg', class: 'field-msg', role: 'status', 'aria-live': 'polite' }));
   v.append(sec1, sec2, sec3);
   const f = S.sumFocus; S.sumFocus = null;
@@ -3033,8 +3300,8 @@ function sumPlan() {
     const counts = new Array(9).fill(0); let other = 0; counts[NS_I] += a.blank;
     a.vals.forEach((n, x) => { const i = STAT.findIndex((y) => y[0] === eff(x)); if (i >= 0) counts[i] += n; else other += n; });
     const resCol = a.add ? a.addCol : a.resCol;
-    return { name: a.name, head: a.head, first: a.first, last: a.last, idCol: a.idCol, resCol, add: a.add, lastCase: a.lastCase, keys: a.keys, terms, cv: { total: a.cases, counts, other },
-      remark: 'ID in column ' + colName(a.idCol) + ', result in column ' + colName(resCol) + (a.add ? ' (added)' : '') + ', test cases from row ' + a.first + (a.last ? ' to ' + a.last : '') };
+    return { name: a.name, head: a.head, first: a.first, last: a.last, idCol: a.idCol, resCol, add: a.add, ins: !!(a.add && a.ins), lastHead: a.lastHead, lastCase: a.lastCase, keys: a.keys, terms, cv: { total: a.cases, counts, other },
+      remark: 'ID in column ' + colName(a.idCol) + ', result in column ' + colName(resCol) + (a.add ? (a.ins ? ' (added before ' + (a.heads.get(a.remCol) || 'Remark') + ')' : ' (added)') : '') + ', test cases from row ' + a.first + (a.last ? ' to ' + a.last : '') };
   });
   const map = {}; Object.keys(s.map).forEach((k) => { if (s.map[k] !== autoStatus(k)) map[k] = s.map[k]; });
   return { title: 'Test cases by sheet — ' + s.name.replace(/\.xlsx$/i, ''), summary: info.summary, index: info.index, replaceIndex: info.indexOwn ? info.index : null, replace: info.meta ? info.summary : null, map, sheets, off: info.sheets.filter((a) => a.ok && !a.on).map((a) => a.name) };
@@ -3058,10 +3325,10 @@ async function buildSum() {
     if (S.dl) { await S.dl.save({ filename, data: out.bytes.slice().buffer }); how = 'app'; }
     else if (handle) { const w = await handle.createWritable(); await w.write(out.bytes); await w.close(); saved = handle.name; how = 'picker'; }
     else browserSave(filename, out.bytes);
-    const st = out.stats, added = st.added, summary = plan.summary, index = plan.index;
+    const st = out.stats, added = st.added, moved = st.moved || [], summary = plan.summary, index = plan.index;
     S.sum = { name: saved, bytes: out.bytes, info: await inspectTeamFile(out.bytes), map: s.map, fname: saved }; renderSum();
     const where = () => (how === 'picker' ? L('Saved as “' + saved + '”.', 'บันทึกเป็น “' + saved + '” แล้ว') : L('Passed to your browser to save (usually to Downloads).', 'ส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติอยู่ในโฟลเดอร์ Downloads)'));
-    setMsg('#sumMsg', 'ok', () => [where() + ' ' + L('The “' + summary + '” sheet counts ' + pl(st.sheets, 'sheet', 'sheets') + ' (' + pl(st.cases, 'test case', 'test cases') + ')' + (added.length ? '; a Test Result column was added to ' + added.join(', ') : '') + '. The “' + index + '” sheet lists them with links. Nothing else in the file was changed.', 'sheet “' + summary + '” นับ ' + st.sheets + ' sheet (' + st.cases + ' test case)' + (added.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + added.join(', ') : '') + ' sheet “' + index + '” เป็นรายการลิงก์ไปแต่ละ sheet ส่วนอื่นของไฟล์ไม่ถูกแก้'),
+    setMsg('#sumMsg', 'ok', () => [where() + ' ' + L('The “' + summary + '” sheet counts ' + pl(st.sheets, 'sheet', 'sheets') + ' (' + pl(st.cases, 'test case', 'test cases') + ')' + (added.length ? '; a Test Result column was added to ' + added.join(', ') : '') + (moved.length ? ' (in front of Remark in ' + moved.join(', ') + ': Remark and the columns after it moved one to the right, with the formulas that use them)' : '') + '. The “' + index + '” sheet lists them with links. Nothing else in the file was changed.', 'sheet “' + summary + '” นับ ' + st.sheets + ' sheet (' + st.cases + ' test case)' + (added.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + added.join(', ') : '') + (moved.length ? ' (แทรกก่อน Remark ใน ' + moved.join(', ') + ': Remark และคอลัมน์ถัดไปเลื่อนไปทางขวา 1 คอลัมน์ สูตรที่อ้างถึงเลื่อนตามให้)' : '') + ' sheet “' + index + '” เป็นรายการลิงก์ไปแต่ละ sheet ส่วนอื่นของไฟล์ไม่ถูกแก้'),
       L('Next: open it once in Excel or Google Sheets — the counts are formulas, worked out when the file opens.', 'ต่อไป: เปิดไฟล์ใน Excel หรือ Google Sheets 1 ครั้ง — ตัวเลขเป็นสูตร จะคำนวณตอนเปิดไฟล์'),
       L('Put it back where the team works, when nobody is editing it: SharePoint / OneDrive → ⋯ → Check out, upload this file into the same folder → “Replace”, then Check in. Google Sheets → File → Import → Upload → “Replace spreadsheet”.', 'เอาไฟล์กลับไปที่ที่ทีมใช้ ตอนที่ไม่มีใครแก้อยู่: SharePoint / OneDrive → ⋯ → Check out แล้วอัปโหลดไฟล์นี้ในโฟลเดอร์เดิม → “Replace” แล้ว Check in · Google Sheets → File → Import → Upload → “Replace spreadsheet”'),
       L('Sheets added later? Choose the file here again: the Summary and Index are made again with them.', 'เพิ่ม sheet ทีหลัง? เลือกไฟล์ที่นี่อีกครั้ง Summary และ Index จะสร้างใหม่รวม sheet ใหม่ให้')].join('\n'));
@@ -3302,19 +3569,22 @@ async function autoScope() {
   if (items.length) { await fetchStories(); if (S.blocks.length && updReady()) $('#s4').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
 }
 /* compare what Jira has now with what the file has */
+/* the groups this file already has (by Sprint id from the note, or by name) */
+const blockKnown = (info) => { const m = info.meta, ids = new Set(((m && m.scope) || []).map((x) => String(x.id))), names = new Set(info.groups.map((g) => g.name)); return (b) => !!((b.scope && ids.has(String(b.scope.id))) || names.has(b.name.trim())); };
 function knownOf(info) {
   const m = info.meta, k = new Map();
   info.stories.forEach((v, K) => k.set(K, { s: normTitle(v.title), g: null }));
   if (m) Object.entries(m.stories).forEach(([key, v]) => { const K = key.toUpperCase(); k.set(K, { s: normTitle(v.s), g: v.g == null ? null : String(v.g), meta: true }); });
   return k;
 }
-const CHG = { new: () => L('New', 'ใหม่'), changed: () => L('Title changed', 'ชื่อเปลี่ยน'), same: () => L('No change', 'ไม่เปลี่ยน'), skip: () => L('Left out before', 'เคยไม่ใส่ในไฟล์'), deleted: () => L('Sheet removed from file', 'sheet ถูกลบออกจากไฟล์') };
+const CHG = { new: () => L('New', 'ใหม่'), changed: () => L('Title changed', 'ชื่อเปลี่ยน'), same: () => L('No change', 'ไม่เปลี่ยน'), moved: () => L('Moves to this Sprint', 'ย้ายมา Sprint นี้'), skip: () => L('Left out before', 'เคยไม่ใส่ในไฟล์'), deleted: () => L('Sheet removed from file', 'sheet ถูกลบออกจากไฟล์') };
 function annotate() {
   const u = S.upd, info = u.info, m = info.meta, known = knownOf(info), excl = new Set(((m && m.excluded) || []).map((x) => x.toUpperCase()));
-  const pulled = new Set();
+  const pulled = new Set(), isKnown = blockKnown(info), newSprint = (b) => S.mode === 'sprint' && !isKnown(b);
   S.blocks.forEach((b) => b.rows.forEach((r) => {
     const K = r.key.toUpperCase(); pulled.add(K); const k = known.get(K), sheet = info.stories.has(K), j = normTitle(r.jsum != null ? r.jsum : r.summary);
     r.chg = !k ? (excl.has(K) ? 'skip' : 'new') : !sheet ? 'deleted' : k.s === j ? 'same' : 'changed'; r.was = k ? k.s : '';
+    if (r.chg === 'same' && newSprint(b)) r.chg = 'moved'; /* carried over into a Sprint the file does not have yet: its row moves there */
     if (r.chg === 'skip' || r.chg === 'deleted') { if (!r.chgSeen) r.inc = false; } r.chgSeen = true;
   }));
   /* stories in the file that are no longer in a pulled Sprint / Module */
@@ -3348,14 +3618,17 @@ function setReminder(fid, result, asOf) {
 function updPlan() {
   const u = S.upd, info = u.info, m = info.meta, known = knownOf(info), d = new Date(), date = ddmmyyyy(d), short = date.slice(0, 5);
   const rows = S.blocks.flatMap((b) => b.rows.map((r) => ({ r, b }))), act = rows.filter(({ r }) => r.inc && !r.err && r.vis !== false);
-  const changed = act.filter(({ r }) => r.chg === 'changed').map(({ r }) => ({ key: r.key, summary: r.summary, old: (known.get(r.key.toUpperCase()) || {}).s || '' }));
+  const chSeen = new Set(), changed = act.filter(({ r }) => r.chg === 'changed' && !chSeen.has(r.key.toUpperCase()) && chSeen.add(r.key.toUpperCase())).map(({ r }) => ({ key: r.key, summary: r.summary, old: (known.get(r.key.toUpperCase()) || {}).s || '' })); /* a carried-over Story is in two Sprints: one title change */
   const fileGroups = new Set(info.groups.map((g) => g.name)), fileIds = new Set(((m && m.scope) || []).map((x) => String(x.id)));
   const added = []; const seen = new Set();
   S.blocks.forEach((b) => {
-    const rs = b.rows.filter((r) => r.inc && !r.err && r.vis !== false && ['new', 'skip', 'deleted'].includes(r.chg) && !seen.has(r.key.toUpperCase()));
-    rs.forEach((r) => seen.add(r.key.toUpperCase())); if (!rs.length) return;
     const known1 = (b.scope && fileIds.has(String(b.scope.id))) || fileGroups.has(b.name.trim());
-    added.push({ name: (b.name.trim() || 'Sprint') + (known1 ? ' (added ' + short + ')' : ''), rows: rs.map((r) => ({ key: r.key, summary: r.summary, epic: r.epic, status: r.status })), scope: b.scope });
+    /* a Sprint the file does not have yet: Stories that already have a sheet (carried over from an earlier Sprint) move into its
+       group — their row leaves the old group, so each Story is counted once, in its latest Sprint */
+    const carry = S.mode === 'sprint' && !known1, old = (r) => ['same', 'changed', 'moved'].includes(r.chg);
+    const rs = b.rows.filter((r) => r.inc && !r.err && r.vis !== false && (['new', 'skip', 'deleted'].includes(r.chg) || (carry && old(r))) && !seen.has(r.key.toUpperCase()));
+    rs.forEach((r) => seen.add(r.key.toUpperCase())); if (!rs.length) return;
+    added.push({ name: (b.name.trim() || 'Sprint') + (known1 ? ' (added ' + short + ')' : ''), rows: rs.map((r) => ({ key: r.key, summary: r.summary, epic: r.epic, status: r.status, moved: old(r) })), scope: b.scope });
   });
   const gone = (u.gone || []).filter((x) => !x.noted).map((x) => ({ key: x.key, where: x.where }));
   const back = u.back || [];
@@ -3365,6 +3638,7 @@ function updPlan() {
   const findKey = (key) => Object.keys(stories).find((k) => k.toUpperCase() === key.toUpperCase());
   const put = (r, b) => { const k = findKey(r.key) || r.key; stories[k] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: b && b.scope ? String(b.scope.id) : (stories[k] && stories[k].g) || null }; };
   act.forEach(({ r, b }) => { if (r.chg === 'changed' || ['new', 'skip', 'deleted'].includes(r.chg)) put(r, b); else if (r.chg === 'same' && b.scope) { const k = findKey(r.key); if (k && !stories[k].g) stories[k].g = String(b.scope.id); } });
+  added.forEach((blk) => { if (blk.scope) blk.rows.forEach((x) => { if (!x.moved) return; const k = findKey(x.key); if (k) stories[k].g = String(blk.scope.id); }); }); /* a moved Story belongs to its new Sprint */
   /* legacy file: link every story to the group it was pulled in, so "no longer in the Sprint" works next time */
   if (!m) rows.forEach(({ r, b }) => { const k = findKey(r.key); if (k && b.scope && !stories[k].g) stories[k].g = String(b.scope.id); });
   const inFile = new Set(Object.keys(stories).map((k) => k.toUpperCase()));
@@ -3378,7 +3652,7 @@ function updPlan() {
 }
 const keyList = (ks, n) => ks.slice(0, n || 8).join(', ') + (ks.length > (n || 8) ? ', …' : '');
 function renderUpdPlan() {
-  const p = updPlan(), nNew = p.added.reduce((a, b) => a + b.rows.length, 0);
+  const p = updPlan(), nNew = p.added.reduce((a, b) => a + b.rows.filter((r) => !r.moved).length, 0), mv = p.added.flatMap((b) => b.rows.filter((r) => r.moved).map((r) => r.key)), mvTo = p.added.filter((b) => b.rows.some((r) => r.moved)).map((b) => b.name);
   const dd = (t, v) => [h('dt', { text: t }), h('dd', { text: v })];
   if (!p.any) {
     $('#plan').replaceChildren(...dd(L('File', 'ไฟล์'), cleanDownloadName(S.upd.name)), ...dd(L('Result', 'ผล'), p.legacy ? L('Nothing changed in Jira. Updating once adds the hidden note, so this file is recognised automatically next time.', 'Jira ไม่มีอะไรเปลี่ยน — อัปเดต 1 ครั้งเพื่อใส่ข้อมูลซ่อนไว้ในไฟล์ ครั้งหน้าหน้าเว็บจะรู้จักไฟล์นี้เอง') : L('✓ The file already matches Jira — nothing to update (' + p.same + ' Stories checked)', '✓ ไฟล์ตรงกับ Jira แล้ว — ไม่มีอะไรต้องอัปเดต (ตรวจ ' + p.same + ' Story)')));
@@ -3386,7 +3660,8 @@ function renderUpdPlan() {
   }
   $('#plan').replaceChildren(...dd(L('File', 'ไฟล์'), cleanDownloadName(S.upd.name)),
     ...dd(L('Titles changed in Jira', 'ชื่อ Story ที่เปลี่ยนใน Jira'), p.changed.length ? L(p.changed.length + ' (' + keyList(p.changed.map((x) => x.key)) + ') — title bar of the sheet reads “[Updated ' + p.date + ']”, the old title goes in the Summary Remark', p.changed.length + ' (' + keyList(p.changed.map((x) => x.key)) + ') — หัว sheet จะขึ้น “[Updated ' + p.date + ']” และชื่อเดิมเขียนไว้ใน Remark ของ Summary') : '0'),
-    ...dd(L('New Stories', 'Story ใหม่'), nNew ? L(nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.map((r) => r.key))) + ') — a new sheet each, in ' + pl(p.added.length, 'new group', 'new groups') + ' at the end of Summary and Index: ' + p.added.map((b) => b.name).join(', '), nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.map((r) => r.key))) + ') — สร้าง sheet ใหม่ให้ อยู่ใน ' + p.added.length + ' กลุ่มใหม่ท้าย Summary และ Index: ' + p.added.map((b) => b.name).join(', ')) : '0'),
+    ...(mv.length ? dd(L('Moved to the new ' + modeWord(S.mode), 'ย้ายไป ' + modeWord(S.mode) + ' ใหม่'), L(mv.length + ' (' + keyList(mv) + ') — already have a sheet (carried over); in Summary and Index their row moves from the old group to ' + mvTo.join(', ') + ', with its Remark and Index statuses; a group left with no Story is removed. Test cases are not touched.', mv.length + ' (' + keyList(mv) + ') — มี sheet อยู่แล้ว (ยกมาจาก ' + modeWord(S.mode) + ' ก่อน) ใน Summary และ Index แถวจะย้ายจากกลุ่มเดิมไป ' + mvTo.join(', ') + ' พร้อม Remark และสถานะใน Index กลุ่มที่ไม่เหลือ Story จะถูกลบ test case ไม่ถูกแตะ')) : []),
+    ...dd(L('New Stories', 'Story ใหม่'), nNew ? L(nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — a new sheet each, in ' + pl(p.added.length, 'new group', 'new groups') + ' at the end of Summary and Index: ' + p.added.map((b) => b.name).join(', '), nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — สร้าง sheet ใหม่ให้ อยู่ใน ' + p.added.length + ' กลุ่มใหม่ท้าย Summary และ Index: ' + p.added.map((b) => b.name).join(', ')) : '0'),
     ...dd(L('No longer in the ' + modeWord(S.mode), 'ไม่อยู่ใน ' + modeWord(S.mode) + ' แล้ว'), p.gone.length ? L(p.gone.length + ' — the sheet is kept; the Summary Remark says so: ' + p.gone.map((x) => x.key).join(', '), p.gone.length + ' — sheet ยังอยู่ เขียนไว้ใน Remark ของ Summary: ' + p.gone.map((x) => x.key).join(', ')) : '0'),
     ...dd(L('Not touched', 'ไม่แตะ'), L('test cases, results, testers’ remarks and everything else in the file', 'test case ผลทดสอบ remark ของ tester และทุกอย่างที่เหลือในไฟล์')));
 }
