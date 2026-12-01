@@ -1452,9 +1452,14 @@ const syncErr = (code, detail) => Object.assign(new Error(code + (detail ? ': ' 
 
 /* ---- zip: read (stored + deflate) and write (deflate when the browser can, otherwise stored) ---- */
 async function pipeBytes(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+function hasUtf16(u8, word) { /* the OLE directory writes stream names as UTF-16LE */
+  const pat = []; for (const ch of word) { pat.push(ch.charCodeAt(0), 0); }
+  outer: for (let i = 0, n = u8.length - pat.length; i <= n; i++) { if (u8[i] !== pat[0]) continue; for (let k = 1; k < pat.length; k++) if (u8[i + k] !== pat[k]) continue outer; return true; }
+  return false;
+}
 async function unzip(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (u8.length >= 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) throw syncErr('protected'); /* password / sensitivity label: an encrypted container, not a zip */
+  if (u8.length >= 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) throw syncErr(hasUtf16(u8, 'EncryptedPackage') ? 'protected' : 'old_xls'); /* an OLE container, not a zip: an encrypted workbook (password / sensitivity label) has an "EncryptedPackage" stream, an old .xls / .doc does not */
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let e = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
   if (e < 0) throw syncErr('not_xlsx');
@@ -1528,6 +1533,8 @@ async function openBook(bytes) {
   const rels = (path) => { const rp = path.replace(/([^/]*)$/, '_rels/$1.rels'); const d = doc(rp); return { path: rp, doc: d, list: d ? kids(d.documentElement, 'Relationship').filter((x) => x.getAttribute('TargetMode') !== 'External').map((x) => ({ el: x, id: x.getAttribute('Id'), type: x.getAttribute('Type') || '', target: partPath(path, x.getAttribute('Target') || '') })) : [] }; };
   const root = rels(''); const off = root.list.find((x) => /\/officeDocument$/.test(x.type)); if (!off) throw syncErr('not_xlsx', 'no workbook');
   const wbPath = off.target, wb = doc(wbPath); if (!wb || wb.documentElement.localName !== 'workbook') throw syncErr('not_xlsx', 'no workbook');
+  { const ctd = doc('[Content_Types].xml'), ov = ctd ? kids(ctd.documentElement, 'Override').find((o) => o.getAttribute('PartName') === '/' + wbPath) : null, wt = ov ? ov.getAttribute('ContentType') || '' : '';
+    if (/macroEnabled|\.template\.main/i.test(wt) || [...files.keys()].some((k) => /(^|\/)vbaProject\.bin$/i.test(k))) throw syncErr('macro'); } /* .xlsm / .xltx kept under the name .xlsx: Excel would say the format and the extension do not match */
   const wbRels = rels(wbPath);
   const sheetsEl = kid(wb.documentElement, 'sheets');
   const sheets = kids(sheetsEl, 'sheet').map((el) => { const rid = el.getAttributeNS(NS.rel, 'id') || el.getAttribute('r:id'); const rel = wbRels.list.find((x) => x.id === rid); return { el, name: el.getAttribute('name') || '', state: el.getAttribute('state') || 'visible', rid, path: rel ? rel.target : null }; });
@@ -1758,8 +1765,7 @@ async function applyUpdate(info, plan) {
   else addSheet(book, META_SHEET, mxml, false, 'veryHidden');
   /* 5. Excel recalculates everything on open; the old calculation chain would list cells that no longer exist */
   const wbr = book.wb.documentElement, calc = ensure(book.wb, wbr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath);
-  const cc = book.wbRels.list.find((x) => /\/calcChain$/.test(x.type));
-  if (cc) { book.files.delete(cc.target); book.dirty.add(book.wbRels.path); book.dirty.add('[Content_Types].xml'); cc.el.parentNode.removeChild(cc.el); const ct = book.doc('[Content_Types].xml'); kids(ct.documentElement, 'Override').filter((o) => o.getAttribute('PartName') === '/' + cc.target).forEach((o) => o.parentNode.removeChild(o)); }
+  dropCalcChain(book);
   [sg, ig].forEach(fixDimension); tidyStyles(book);
   return { bytes: await bookBytes(book), report: rep };
 }
@@ -1852,6 +1858,14 @@ function prunePackage(book) {
     const d = book.doc(rp); kids(d.documentElement, 'Relationship').forEach((x) => { if (x.getAttribute('TargetMode') === 'External') return; const t = partPath(p, x.getAttribute('Target') || ''); if (!keep.has(t)) { keep.add(t); todo.push(t); } });
   }
   [...book.files.keys()].forEach((f) => { if (!keep.has(f)) dropPart(book, f); });
+}
+/* Excel keeps a calculation chain (xl/calcChain.xml) with every formula cell. When sheets are removed or made again it lists cells that
+   are no longer formulas and Excel opens the file with "We found a problem with some content … repair?". Excel builds the chain again
+   by itself (fullCalcOnLoad), so the old one is simply dropped. */
+function dropCalcChain(book) {
+  const cc = book.wbRels.list.find((x) => /\/calcChain$/.test(x.type)); if (!cc) return;
+  book.files.delete(cc.target); book.dirty.add(book.wbRels.path); book.dirty.add('[Content_Types].xml'); cc.el.parentNode.removeChild(cc.el); book.wbRels.list.splice(book.wbRels.list.indexOf(cc), 1);
+  const ct = book.doc('[Content_Types].xml'); kids(ct.documentElement, 'Override').filter((o) => o.getAttribute('PartName') === '/' + cc.target).forEach((o) => o.parentNode.removeChild(o));
 }
 function sheetIndex(book, sh) { return kids(kid(book.wb.documentElement, 'sheets'), 'sheet').indexOf(sh.el); }
 function removeSheet(book, sh) {
@@ -2203,7 +2217,9 @@ async function inspectTeamFile(bytes) {
   return { book, meta, sheets, summary, index, indexOwn, map: (meta && meta.map) || {} };
 }
 /* what each value counts as: the choice made on the page (or last time), else the page's guess */
-const effStatus = (map) => (v) => { const k = resNorm(v); return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : autoStatus(v); };
+/* a word whose COUNTIFS criterion is longer than 255 characters cannot be counted: Excel answers #VALUE! (and refuses text longer than 255 in a formula), which would make the whole column count 0 */
+const CRIT_MAX = 250;
+const effStatus = (map) => (v) => { if (critEq(v).length > CRIT_MAX) return ''; const k = resNorm(v); return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : autoStatus(v); };
 /* every word a sheet's formulas count, by status: the standard values, the usual words, and every value found in the file */
 function teamTerms(sheets, eff) {
   const all = new Map(), add = (v) => { const k = String(v).toLowerCase(); if (v !== '' && !all.has(k)) all.set(k, String(v)); };
@@ -2252,7 +2268,7 @@ async function buildTeamSummary(bytes, plan) {
   orderSheets(book, [plan.summary, plan.index]);
   /* only the Summary tab is selected (two selected tabs would open as a group, and typing would go into both) */
   book.sheets.forEach((x) => { if (x.name === plan.summary || !x.path || !isWorksheet(book, x)) return; const d = book.doc(x.path); if (!d) return; [...d.getElementsByTagNameNS(NS.main, 'sheetView')].forEach((v) => { if (v.getAttribute('tabSelected')) { v.removeAttribute('tabSelected'); book.dirty.add(x.path); } }); });
-  const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath);
+  const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath); dropCalcChain(book);
   tidyStyles(book);
   return { bytes: await bookBytes(book), stats: { sheets: plan.sheets.length, added: plan.sheets.filter((x) => x.add).map((x) => x.name), cases: plan.sheets.reduce((n, x) => n + x.cv.total, 0) } };
 }
@@ -3203,6 +3219,8 @@ async function buildMrg() {
 }
 const SYNC_MSG = {
   protected: () => L('This file is protected (password or sensitivity label), so it cannot be read here. Remove the protection in Excel, or ask the file owner', 'ไฟล์นี้ถูกป้องกัน (รหัสผ่านหรือ sensitivity label) จึงอ่านที่นี่ไม่ได้ — เอาการป้องกันออกใน Excel หรือถามเจ้าของไฟล์'),
+  old_xls: () => L('This is an old Excel file (.xls) or another kind of Office file, not .xlsx — open it in Excel, choose Save As → Excel Workbook (.xlsx), and use that copy', 'นี่คือไฟล์ Excel รุ่นเก่า (.xls) หรือไฟล์ Office ชนิดอื่น ไม่ใช่ .xlsx — เปิดใน Excel แล้ว Save As → Excel Workbook (.xlsx) แล้วใช้ไฟล์ที่ได้'),
+  macro: () => L('This workbook has macros (.xlsm) or is a template (.xltx) with its extension changed to .xlsx, so Excel would not open the result — in Excel choose Save As → Excel Workbook (.xlsx) and use that copy', 'workbook นี้มี macro (.xlsm) หรือเป็น template (.xltx) ที่เปลี่ยนนามสกุลเป็น .xlsx ผลลัพธ์จะเปิดใน Excel ไม่ได้ — ใน Excel เลือก Save As → Excel Workbook (.xlsx) แล้วใช้ไฟล์ที่ได้'),
   not_xlsx: () => L('This is not an Excel workbook (.xlsx) — choose the .xlsx file you downloaded', 'ไฟล์นี้ไม่ใช่ Excel workbook (.xlsx) — เลือกไฟล์ .xlsx ที่ดาวน์โหลดมา'),
   not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout, or count its results with “Add a Summary and Index to a team’s own file” at the top.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น หรือนับผลเทสด้วย “เพิ่ม Summary และ Index ให้ไฟล์ของทีม” ด้านบน'),
   tpl_big: () => L('This template is larger than 15 MB — remove pictures or unused sheets and try again.', 'template นี้ใหญ่เกิน 15 MB — ลบรูปหรือ sheet ที่ไม่ใช้แล้วลองใหม่'),
