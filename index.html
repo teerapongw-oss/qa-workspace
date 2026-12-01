@@ -1179,9 +1179,12 @@ function StyleBook() {
   this.parts = () => ({ fonts, fills, borders, xfs, pct: PCT_FMT });
   this.xml = (dxfs) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="' + xe(PCT_FMT) + '"/></numFmts><fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + fills.length + '">' + fills.join('') + '</fills><borders count="' + borders.length + '">' + borders.join('') + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="' + dxfs.length + '">' + dxfs.map(dxfXml).join('') + '</dxfs></styleSheet>';
 }
-function Sheet(name, tab) { this.name = name; this.tab = tab; this.freeze = 0; this.freezeX = 0; this.setup = ''; this.rows = new Map(); this.merges = []; this.cols = []; this.cf = []; this.dv = []; this.links = []; this.fx = 0; this.cells = 0; }
+function Sheet(name, tab) { this.name = name; this.tab = tab; this.freeze = 0; this.freezeX = 0; this.setup = ''; this.rows = new Map(); this.merges = []; this.cols = []; this.cf = []; this.dv = []; this.links = []; this.urls = []; this.fx = 0; this.cells = 0; }
 /* internal link to cell A1 of another sheet (no relationship part needed) */
 Sheet.prototype.link = function (ref, sheet) { this.links.push('<hyperlink ref="' + ref + '" location="' + xe("'" + String(sheet).replace(/'/g, "''") + "'!A1") + '" display="' + xe(sheet) + '"/>'); };
+/* link to a web address (needs one relationship per link in the sheet's .rels part) */
+Sheet.prototype.url = function (ref, url) { this.urls.push({ ref, url }); };
+Sheet.prototype.relsXml = function () { return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + this.urls.map((u, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xe(u.url) + '" TargetMode="External"/>').join('') + '</Relationships>'; };
 /* list validation; strict=false keeps the drop-down but lets people type another value */
 const dvList = (sqref, items, strict, msg) => '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="' + (strict ? 1 : 0) + '"' + (strict ? ' errorTitle="' + xe('Value not in list') + '" error="' + xe(msg) + '"' : '') + ' sqref="' + sqref + '"><formula1>"' + xe(items.join(',')) + '"</formula1></dataValidation>';
 Sheet.prototype.set = function (r, c, cell) { if (!this.rows.has(r)) this.rows.set(r, { ht: 0, cells: new Map() }); this.rows.get(r).cells.set(c, cell); this.cells++; if (cell.f) this.fx++; };
@@ -1200,7 +1203,7 @@ Sheet.prototype.xml = function () {
   const pane = fx || fy ? '><pane' + (fx ? ' xSplit="' + fx + '"' : '') + (fy ? ' ySplit="' + fy + '"' : '') + ' topLeftCell="' + tl + '" activePane="' + ap + '" state="frozen"/><selection pane="' + ap + '" activeCell="' + tl + '" sqref="' + tl + '"/></sheetView>' : '/>';
   /* printing: A4 landscape; Summary and Index fit one page wide, story sheets repeat their header rows (workbook-level Print_Titles) */
   const setup = this.setup ? '<pageSetup paperSize="9" orientation="landscape"' + (this.setup === 'fit' ? ' fitToWidth="1" fitToHeight="0"' : '') + '/>' : '';
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><tabColor rgb="FF' + this.tab + '"/>' + (this.setup === 'fit' ? '<pageSetUpPr fitToPage="1"/>' : '') + '</sheetPr><sheetViews><sheetView workbookViewId="0"' + (this.sel ? ' tabSelected="1"' : '') + pane + '</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' + this.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows + '</sheetData>' + (this.merges.length ? '<mergeCells count="' + this.merges.length + '">' + this.merges.map((m) => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + this.cf.join('') + (this.dv.length ? '<dataValidations count="' + this.dv.length + '">' + this.dv.join('') + '</dataValidations>' : '') + (this.links.length ? '<hyperlinks>' + this.links.join('') + '</hyperlinks>' : '') + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup + '</worksheet>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' + (this.urls.length ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' : '') + '><sheetPr><tabColor rgb="FF' + this.tab + '"/>' + (this.setup === 'fit' ? '<pageSetUpPr fitToPage="1"/>' : '') + '</sheetPr><sheetViews><sheetView workbookViewId="0"' + (this.sel ? ' tabSelected="1"' : '') + pane + '</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' + this.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows + '</sheetData>' + (this.merges.length ? '<mergeCells count="' + this.merges.length + '">' + this.merges.map((m) => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + this.cf.join('') + (this.dv.length ? '<dataValidations count="' + this.dv.length + '">' + this.dv.join('') + '</dataValidations>' : '') + (this.links.length || this.urls.length ? '<hyperlinks>' + this.links.join('') + this.urls.map((u, i) => '<hyperlink ref="' + u.ref + '" r:id="rId' + (i + 1) + '"/>').join('') + '</hyperlinks>' : '') + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup + '</worksheet>';
 };
 
 /* colours: values read from the template tooling (Generator v1.0.2); fills of the original were only eyeballed */
@@ -1267,12 +1270,12 @@ function ticketSheet(sb, key, summary, pad, o) {
   }
   /* one default case per story: TC_<KEY>_01 (the tester adds more rows below) */
   /* the first case is filled; the next rows are only formatted (no Test case no., no status), so Summary does not count them until the tester fills them */
-  const cell = (c, q) => sb.get(Object.assign({ border: true, h: c >= 7 && c <= 14 ? 'center' : 'left', v: c >= 7 && c <= 14 ? 'center' : 'top' }, c >= 7 && c <= 14 ? {} : { ind: 1 }, q ? { quote: true } : {}));
+  const cell = (c, q, lk) => sb.get(Object.assign({ border: true, h: c >= 7 && c <= 14 ? 'center' : 'left', v: c >= 7 && c <= 14 ? 'center' : 'top' }, c >= 7 && c <= 14 ? {} : { ind: 1 }, q ? { quote: true } : {}, lk ? { color: '0563C1', u: true } : {}));
   /* merged files: the real test cases (text only), then the usual ready-formatted rows for the testers to carry on */
   const cases = o && o.cases && o.cases.length ? o.cases : null, wide = [0, 1, 2, 3, 4, 6, 15, 16, 17];
   for (let r = TC_FIRST; r < TC_FIRST + (cases ? cases.length + TC_READY : TC_READY); r++) {
     const k = cases ? cases[r - TC_FIRST] : null;
-    for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : r === TC_FIRST ? (c === 0 ? tcId(key, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true) : cell(c) }); }
+    for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : r === TC_FIRST ? (c === 0 ? tcId(key, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : '', lk = k && k.links && k.links.get(c) && val !== ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true, lk) : cell(c, false, lk) }); if (lk) t.url(colName(c) + r, k.links.get(c)); }
     for (let c = COV_FIRST; c <= COV_LAST; c++) { const val = (k && k.cov && k.cov.get(c)) || ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cv(c, { quote: true }) : cv(c) }); }
     if (k) { const ht = rowHt(wide.map((c) => [k.v[c], TC_COLS[c][1]])); if (ht) t.rows.get(r).ht = ht; }
   }
@@ -1443,7 +1446,7 @@ function buildWorkbook(blocks, opt) {
     { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + sheets.map((s, i) => '<sheet name="' + xe(s.name) + '" sheetId="' + (i + 1) + '"' + (s === meta ? ' state="veryHidden"' : '') + ' r:id="rId' + (i + 1) + '"/>').join('') + '</sheets>' + (tickets.length ? '<definedNames>' + tickets.map((s, i) => '<definedName name="_xlnm.Print_Titles" localSheetId="' + (i + 2) + '">' + xe("'" + s.name + "'!$1:$" + TC_HEAD) + '</definedName>').join('') + '</definedNames>' : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
     { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' }
   ];
-  sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: s.xml() }));
+  sheets.forEach((s, i) => { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: s.xml() }); if (s.urls.length) files.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: s.relsXml() }); });
   files.push({ name: 'xl/styles.xml', data: sb.xml(kit.dxfs) });
   return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, firstId: tickets.length ? tcId(tickets[0].name, 1, opt.pad) : '' } };
 }
@@ -1554,7 +1557,87 @@ async function openBook(bytes) {
   const sstRel = wbRels.list.find((x) => /\/sharedStrings$/.test(x.type)), stRel = wbRels.list.find((x) => /\/styles$/.test(x.type));
   const textOf = (el) => (el ? [...el.getElementsByTagNameNS(NS.main, 't')].filter((t) => !(t.parentNode && t.parentNode.localName === 'rPh')).map((t) => t.textContent).join('') : '');
   const sstEls = sstRel && doc(sstRel.target) ? kids(doc(sstRel.target).documentElement, 'si') : [];
-  return { files, docs, dirty, doc, rels, wbPath, wb, wbRels, sheets, sst: sstEls.map(textOf), sstEls, textOf, stylesPath: stRel ? stRel.target : null };
+  let nfs = null; /* number format of every cell style, read once */
+  const numFmts = () => { if (nfs) return nfs; const o = { xf: [], code: new Map(), d1904: false }, sd = stRel ? doc(stRel.target) : null; if (sd) { const r = sd.documentElement; kids(kid(r, 'numFmts'), 'numFmt').forEach((n) => o.code.set(+n.getAttribute('numFmtId'), n.getAttribute('formatCode') || '')); o.xf = kids(kid(r, 'cellXfs'), 'xf').map((x) => +x.getAttribute('numFmtId') || 0); } const pr = kid(wb.documentElement, 'workbookPr'); o.d1904 = !!pr && /^(1|true)$/i.test(pr.getAttribute('date1904') || ''); return (nfs = o); };
+  return { files, docs, dirty, doc, rels, wbPath, wb, wbRels, sheets, sst: sstEls.map(textOf), sstEls, textOf, numFmts, stylesPath: stRel ? stRel.target : null };
+}
+/* ---- how Excel shows a number: dates, times, percentages, decimals, leading zeros ("TC-"000). A tester's file says 21/11/2026,
+   85% or 007; the raw value in the XML is 46347, 0.85 or 7. Anything this does not understand comes back as null (use the raw value). ---- */
+const BUILTIN_FMT = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 14: 'dd/mm/yyyy', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'h:mm', 21: 'h:mm:ss', 22: 'dd/mm/yyyy h:mm', 37: '#,##0 ;(#,##0)', 38: '#,##0 ;(#,##0)', 39: '#,##0.00;(#,##0.00)', 40: '#,##0.00;(#,##0.00)', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss.0' };
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'], DAYS_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+function fmtTokens(code) { /* the format's pieces: literals, [h] / [m] / [s], locale, and the letters that mean date or time */
+  const toks = []; let loc = '', i = 0; const s = code;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '"') { const j = s.indexOf('"', i + 1); toks.push({ lit: s.slice(i + 1, j < 0 ? s.length : j) }); i = j < 0 ? s.length : j + 1; continue; }
+    if (ch === '\\') { toks.push({ lit: s[i + 1] || '' }); i += 2; continue; }
+    if (ch === '_') { toks.push({ lit: ' ' }); i += 2; continue; }
+    if (ch === '*') { i += 2; continue; }
+    if (ch === '[') { const j = s.indexOf(']', i), inner = s.slice(i + 1, j < 0 ? s.length : j); if (/^(h+|m+|s+)$/i.test(inner)) toks.push({ el: inner[0].toLowerCase(), n: inner.length }); else if (/^\$[^-]*-/.test(inner)) loc = inner.replace(/^\$[^-]*-/, ''); i = j < 0 ? s.length : j + 1; continue; }
+    const m = /^(y+|m+|d+|h+|s+|AM\/PM|A\/P)/i.exec(s.slice(i));
+    if (m) { toks.push({ t: m[1] }); i += m[1].length; } else { toks.push({ lit: ch }); i++; }
+  }
+  return { toks, loc };
+}
+const isDateFmt = (code) => { const t = fmtTokens(code).toks; return t.some((x) => x.el || (x.t && /^(y|m|d|h|s|am\/pm|a\/p)/i.test(x.t))); };
+function fmtSerial(x, code, d1904) {
+  const { toks, loc } = fmtTokens(code.split(';')[0]); let days = Math.floor(x), ms = Math.round((x - days) * 86400000); if (ms >= 86400000) { days++; ms -= 86400000; }
+  const dt = new Date((d1904 ? Date.UTC(1904, 0, 1) : days < 61 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30)) + days * 86400000);
+  const Y = dt.getUTCFullYear(), Mo = dt.getUTCMonth(), D = dt.getUTCDate(), W = dt.getUTCDay(), H = Math.floor(ms / 3600000), Mi = Math.floor(ms / 60000) % 60, Se = Math.floor(ms / 1000) % 60;
+  const th = /41E$/i.test(loc), buddhist = th && /^107/i.test(loc), yr = buddhist ? Y + 543 : Y, p2 = (n) => String(n).padStart(2, '0'), ampm = toks.some((t) => t.t && /^(am\/pm|a\/p)$/i.test(t.t));
+  const real = toks.map((t, i) => (t.lit != null ? -1 : i)).filter((i) => i >= 0);
+  return toks.map((t, i) => {
+    if (t.lit != null) return t.lit;
+    if (t.el) { const tot = t.el === 'h' ? days * 24 + H : t.el === 'm' ? (days * 24 + H) * 60 + Mi : ((days * 24 + H) * 60 + Mi) * 60 + Se; return String(tot).padStart(t.n, '0'); }
+    const k = t.t, c = k[0].toLowerCase(), n = k.length;
+    if (c === 'y') return n >= 3 ? String(yr) : p2(yr % 100);
+    if (c === 'd') return n >= 4 ? (th ? DAYS_TH : DAYS_EN)[W] : n === 3 ? (th ? DAYS_TH : DAYS_EN)[W].slice(0, th ? 99 : 3) : n === 2 ? p2(D) : String(D);
+    if (c === 'h') { const h = ampm ? (H % 12 || 12) : H; return n >= 2 ? p2(h) : String(h); }
+    if (c === 's') return n >= 2 ? p2(Se) : String(Se);
+    if (c === 'a') return H < 12 ? (n > 3 ? 'AM' : 'A') : (n > 3 ? 'PM' : 'P');
+    /* m: minutes after an hour or before seconds, otherwise the month */
+    const at = real.indexOf(i), prev = toks[real[at - 1]], next = toks[real[at + 1]];
+    const isMin = (prev && ((prev.t && /^h/i.test(prev.t)) || (prev.el === 'h'))) || (next && ((next.t && /^s/i.test(next.t)) || next.el === 's'));
+    if (isMin) return n >= 2 ? p2(Mi) : String(Mi);
+    const name = (th ? MONTHS_TH : MONTHS_EN)[Mo]; return n >= 5 ? name[0] : n === 4 ? name : n === 3 ? (th ? name : name.slice(0, 3)) : n === 2 ? p2(Mo + 1) : String(Mo + 1);
+  }).join('');
+}
+function fmtPlain(x, code) { /* 0 0.00 #,##0 0% 0.0 "h" 000 "TC-"000 (0) … */
+  const secs = []; { let cur = '', q = false; for (const ch of code) { if (ch === '"') q = !q; if (ch === ';' && !q) { secs.push(cur); cur = ''; } else cur += ch; } secs.push(cur); }
+  let sec = secs[0], v = x, neg = false;
+  if (x < 0) { if (secs.length > 1) { sec = secs[1]; v = -x; } else { neg = true; v = -x; } } else if (x === 0 && secs.length > 2) sec = secs[2];
+  const toks = []; let i = 0, pct = 0, scale = 0, seenDigit = false, dot = false;
+  while (i < sec.length) {
+    const ch = sec[i];
+    if (ch === '"') { const j = sec.indexOf('"', i + 1); toks.push({ lit: sec.slice(i + 1, j < 0 ? sec.length : j) }); i = j < 0 ? sec.length : j + 1; continue; }
+    if (ch === '\\') { toks.push({ lit: sec[i + 1] || '' }); i += 2; continue; }
+    if (ch === '_') { toks.push({ lit: ' ' }); i += 2; continue; }
+    if (ch === '*') { i += 2; continue; }
+    if (ch === '[') { const j = sec.indexOf(']', i); i = j < 0 ? sec.length : j + 1; continue; }
+    if (/[eE]/.test(ch) && /^[eE][+-]/.test(sec.slice(i))) return null; /* scientific */
+    if (ch === '/' && seenDigit && /^\/[?#0\d]/.test(sec.slice(i))) return null; /* fractions */
+    if (ch === '@' || ch === '?') return null;
+    if (ch === '0' || ch === '#') { seenDigit = true; toks.push({ d: ch, dot }); i++; continue; }
+    if (ch === '.' && /[0#?]/.test(sec[i + 1] || '') && !dot) { dot = true; toks.push({ pt: true }); i++; continue; }
+    if (ch === ',') { const after = sec.slice(i + 1).replace(/^[^0#]*/, ''); if (seenDigit && !/^[0#]/.test(sec.slice(i + 1)) && !after.length) scale++; else toks.push({ th: true }); i++; continue; }
+    if (ch === '%') { pct++; toks.push({ lit: '%' }); i++; continue; }
+    toks.push({ lit: ch }); i++;
+  }
+  if (!seenDigit) return toks.length && toks.every((t) => t.lit != null) ? toks.map((t) => t.lit).join('') : null; /* a section that only holds text, like the zero section "-" */
+  const ints = toks.filter((t) => t.d && !t.dot), decs = toks.filter((t) => t.d && t.dot), minInt = ints.filter((t) => t.d === '0').length, minDec = decs.filter((t) => t.d === '0').length, thou = toks.some((t) => t.th);
+  v = v * Math.pow(100, pct) / Math.pow(1000, scale);
+  let body = Math.abs(v).toFixed(decs.length); let [ip, dp = ''] = body.split('.');
+  while (dp.length > minDec && dp.endsWith('0')) dp = dp.slice(0, -1);
+  if (ip === '0' && minInt === 0) ip = ''; ip = ip.padStart(minInt, '0'); if (thou) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const num = ip + (dp ? '.' + dp : ''); let out = '', placed = false;
+  toks.forEach((t) => { if (t.lit != null) out += t.lit; else if (!placed) { out += num; placed = true; } });
+  const isZero = !/[1-9]/.test(num); return (neg && !isZero ? '-' : '') + out;
+}
+function fmtNumber(raw, code, d1904) {
+  const x = Number(raw); if (!isFinite(x)) return null; code = code == null ? 'General' : String(code);
+  if (code === 'General' || code === '') return String(+x.toPrecision(15));
+  try { return isDateFmt(code) ? fmtSerial(x, code, d1904) : fmtPlain(x, code); } catch (e) { return null; }
 }
 const hasValue = (c) => !!(kid(c, 'f') || kid(c, 'is') || (kid(c, 'v') && kid(c, 'v').textContent !== ''));
 const sheetByName = (book, name) => book.sheets.find((s) => s.name.toUpperCase() === String(name).toUpperCase()) || null;
@@ -1566,6 +1649,14 @@ function grid(book, sh) {
   const val = (c) => { if (!c) return ''; const t = c.getAttribute('t'); if (t === 'inlineStr') return book.textOf(kid(c, 'is')); const v = kid(c, 'v'); const x = v ? v.textContent : ''; if (t === 's') return book.sst[+x] || ''; return x; };
   const cellAt = (r, ci) => { const row = rows.get(r); return row ? row.cells.get(ci) || null : null; };
   const get = (r, ci) => val(cellAt(r, ci));
+  /* the text a person sees in the cell: a date as a date, 0.85 as 85% (get() gives the value as it is stored) */
+  const show = (r, ci) => {
+    const c = cellAt(r, ci); if (!c) return ''; const t = c.getAttribute('t'), v = kid(c, 'v');
+    if (t === 'b') return v ? (v.textContent === '1' ? 'TRUE' : 'FALSE') : '';
+    if ((t && t !== 'n') || !v || v.textContent === '') return val(c);
+    const nf = book.numFmts(), id = nf.xf[+c.getAttribute('s') || 0] || 0, code = nf.code.has(id) ? nf.code.get(id) : BUILTIN_FMT[id];
+    const out = fmtNumber(v.textContent, code, nf.d1904); return out == null ? v.textContent : out;
+  };
   const hasF = (r, ci) => { const c = cellAt(r, ci); return !!(c && kid(c, 'f')); };
   const rowEl = (r) => {
     if (rows.has(r)) return rows.get(r);
@@ -1606,7 +1697,7 @@ function grid(book, sh) {
   /* last row with a value: Google Sheets and Excel also save formatted empty rows (Google: down to row 1000) */
   const lastUsed = () => Math.max(0, ...[...rows.entries()].filter(([, o]) => [...o.cells.values()].some(hasValue)).map(([r]) => r));
   const lift = (r, need) => { const o = rows.get(r); if (!o || !need) return; touch(); const cur = +o.el.getAttribute('ht') || 0; if (o.el.getAttribute('customHeight') === '1' || o.el.getAttribute('customHeight') === 'true') { if (need > cur) o.el.setAttribute('ht', String(need)); } };
-  return { doc: d, sd, rows, get, val, hasF, runs, setRuns, setText, setFormula, styleOf, maxRow, lastUsed, cellEl, lift, touch, shared: (r, ci) => { const c = cellAt(r, ci), f = c && kid(c, 'f'); return f && f.getAttribute('t') === 'shared' ? f : null; } };
+  return { doc: d, sd, rows, get, show, val, hasF, runs, setRuns, setText, setFormula, styleOf, maxRow, lastUsed, cellEl, lift, touch, shared: (r, ci) => { const c = cellAt(r, ci), f = c && kid(c, 'f'); return f && f.getAttribute('t') === 'shared' ? f : null; } };
 }
 /* the lowest row anything sits on: a value, a merged block, a link, an Excel table, a comment, a picture.
    New rows go below it, so they can never land inside something that is already there. */
@@ -1877,12 +1968,15 @@ const quoteSheet = (n) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) && !/^[A-Za-z]{1,
 function renameRefs(text, from, to) {
   const rep = to ? quoteSheet(to) + '!' : '';
   let t = String(text).split("'" + from.replace(/'/g, "''") + "'!").join(rep);
-  if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(from)) t = t.replace(new RegExp('(^|[^A-Za-z0-9_.\'!\\]])' + escRe(from) + '!', 'g'), (m, a) => a + rep);
+  if (UNQUOTED_SHEET.test(from)) t = t.replace(unquotedSheetRe(from, 'g'), (m, a) => a + rep);
   return t;
 }
 const FORMULA_TAGS = /(<((?:\w+:)?(?:f|formula|formula1|formula2))\b[^>]*>)([^<]*)(<\/\2>)/g;
 const mapFormulas = (xml, fn) => String(xml).replace(FORMULA_TAGS, (m, a, tag, body, z) => a + xe(fn(xmlUn(body))) + z);
-const usesSheet = (text, name) => text.includes("'" + name.replace(/'/g, "''") + "'!") || (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && new RegExp('(^|[^A-Za-z0-9_.\'!\\]])' + escRe(name) + '!').test(text));
+/* Excel writes a sheet name that is only letters, digits, "_" and "." without quotes — any letter, Thai and Cyrillic included (รายงาน!D3, Лист1!A1) */
+const UNQUOTED_SHEET = /^[A-Za-z_\u00C0-\uFFFF][A-Za-z0-9_.\u00C0-\uFFFF]*$/;
+const unquotedSheetRe = (name, flags) => new RegExp('(^|[^A-Za-z0-9_.\\u00C0-\\uFFFF\'!\\]])' + escRe(name) + '!', flags);
+const usesSheet = (text, name) => text.includes("'" + name.replace(/'/g, "''") + "'!") || (UNQUOTED_SHEET.test(name) && unquotedSheetRe(name).test(text));
 
 function partText(book, path) { const d = book.docs.get(path); if (d) return new XMLSerializer().serializeToString(d); const b = book.files.get(path); return b ? new TextDecoder().decode(b).replace(/^﻿/, '') : null; }
 function setPartText(book, path, xml) { book.docs.delete(path); book.dirty.delete(path); book.files.set(path, new TextEncoder().encode(xml)); }
@@ -2603,7 +2697,21 @@ function mergeSheet(book, sh) {
   a.story = a.std ? sh.name : (a.keys[0] || sh.name);
   a.storyCol = null; if (!a.std) a.heads.forEach((t, c) => { if (a.storyCol == null && c !== a.idCol && c !== a.resCol && STORY_COL_RE.test(t)) a.storyCol = c; });
   mergeCols(a); if (a.storyCol != null) a.tgt.set(a.storyCol, 'skip');
+  a.urls = sheetUrls(book, sh);
   return a;
+}
+/* the web addresses a tester put behind cells (Insert → Link, or =HYPERLINK("…","text")): Map "row:col" → address.
+   Only web and mail addresses are carried over: a link to a file on that tester's computer, or to a place inside their workbook, means nothing in the merged file. */
+const SAFE_URL = /^(https?:\/\/|mailto:)/i;
+function sheetUrls(book, sh) {
+  const out = new Map(), d = book.doc(sh.path); if (!d) return out; const ext = new Map(), rd = book.rels(sh.path).doc;
+  if (rd) kids(rd.documentElement, 'Relationship').forEach((x) => { if (x.getAttribute('TargetMode') === 'External') ext.set(x.getAttribute('Id'), x.getAttribute('Target') || ''); });
+  kids(kid(d.documentElement, 'hyperlinks'), 'hyperlink').forEach((h) => {
+    const id = h.getAttributeNS(NS.rel, 'id') || h.getAttribute('r:id'), url = id ? ext.get(id) : ''; if (!url || url.length > 2000 || !SAFE_URL.test(url)) return;
+    const g = rangeOf(h.getAttribute('ref')); if (!g) return; for (let r = g.r1; r <= Math.min(g.r2, g.r1 + 2000); r++) for (let c = g.c1; c <= Math.min(g.c2, g.c1 + 50); c++) out.set(r + ':' + c, url);
+  });
+  [...d.getElementsByTagNameNS(NS.main, 'f')].forEach((f) => { const m = /^\s*HYPERLINK\(\s*"((?:[^"]|"")*)"/i.exec(f.textContent || ''); if (!m) return; const url = m[1].replace(/""/g, '"'), rc = f.parentNode && refRC(f.parentNode.getAttribute('r')); if (rc && url.length <= 2000 && SAFE_URL.test(url)) out.set(rc.r + ':' + rc.c, url); });
+  return out;
 }
 /* open one tester's file: every sheet with the page's best reading of it */
 async function mergeInspect(bytes) {
@@ -2614,31 +2722,40 @@ async function mergeInspect(bytes) {
 }
 /* one test case of a source sheet, in the 18 standard columns (+ the coverage matrix of a file made by this page) */
 function mergeRow(a, r, eff, tester) {
-  const g = a.g, v = new Array(TC_COLS.length).fill(''), cov = new Map(), fold = [], put = (i, t) => { v[i] = v[i] ? v[i] + '\n' + t : t; };
+  const g = a.g, v = new Array(TC_COLS.length).fill(''), cov = new Map(), fold = [], parts = v.map(() => []), links = new Map(), put = (i, t, url) => parts[i].push({ t, url });
   a.mcols.forEach((c) => {
     if (c === a.idCol || c === a.storyCol || (!a.add && c === a.resCol)) return;
     const t = a.tgt.get(c); if (!t || t === 'skip') return;
-    const x = cleanText(String(g.get(r, c)).replace(/\r\n?/g, '\n')).trim(); if (x === '') return;
-    if (t === 'fold') fold.push((a.heads.get(c) || 'Column ' + colName(c)) + ': ' + x); else put(+t.slice(1), x);
+    const url = a.urls && a.urls.get(r + ':' + c);
+    const x = cleanText(String(g.show(r, c)).replace(/\r\n?/g, '\n')).trim() || (url || ''); if (x === '') return; /* a link whose cell shows nothing (no stored value): the address is the text, as Excel shows it */
+    if (t === 'fold') fold.push({ t: (a.heads.get(c) || 'Column ' + colName(c)) + ': ' + x, url }); else put(+t.slice(1), x, url);
   });
-  if (fold.length) put(16, fold.join('\n'));
-  v[0] = cleanText(g.get(r, a.idCol)).trim();
-  const raw = a.add || a.resCol == null ? '' : cleanText(g.get(r, a.resCol)).trim(); v[7] = raw === '' ? 'Not Start' : (eff(raw) || raw);
+  fold.forEach((x) => put(16, x.t, x.url));
+  /* a cell holds one link: with one address in it the cell links there; with several, each address is written after its text */
+  let cut = 0, fit = (t) => { if (t.length <= TEXT_MAX) return t; cut++; return t.slice(0, TEXT_MAX - 1) + '…'; }; /* Excel holds 32,767 characters in a cell; several long columns folded into one would pass that and Excel would repair the file */
+  parts.forEach((ps, i) => {
+    v[i] = ps.map((p) => p.t).join('\n'); const urls = [...new Set(ps.map((p) => p.url).filter(Boolean))];
+    if (urls.length === 1) links.set(i, urls[0]); else if (urls.length > 1) v[i] = ps.map((p) => (p.url && !p.t.includes(p.url) ? p.t + ' ' + p.url : p.t)).join('\n');
+    v[i] = fit(v[i]);
+  });
+  v[0] = cleanText(g.show(r, a.idCol)).trim();
+  const raw = a.add || a.resCol == null ? '' : cleanText(g.show(r, a.resCol)).trim(); v[7] = raw === '' ? 'Not Start' : (eff(raw) || raw);
   if (a.cov) for (let c = COV_FIRST; c <= COV_LAST; c++) { const x = cleanText(g.get(r, c)).trim(); if (x) cov.set(c, x); }
   /* the first row a file made by this page starts with (TC_KEY_01, Not Start, nothing else): not a test case yet */
   const bare = a.std && /^TC_.+_\d+$/i.test(v[0]) && v.every((x, i) => i === 0 || i === 7 || x === '') && !cov.size && v[7] === 'Not Start';
   if (!v[8] && tester) v[8] = cleanText(tester).trim();
-  return { v, cov, bare };
+  links.delete(0); links.delete(7); links.delete(8); /* the case number, result and tester stay plain text */
+  return { v, cov, bare, links, cut };
 }
 /* every chosen sheet of every file → the Stories of the new workbook */
 function mergeCollect(m) {
-  const eff = effStatus(m.map), map = new Map(), notes = { bare: 0, noId: 0 }; let total = 0;
+  const eff = effStatus(m.map), map = new Map(), notes = { bare: 0, noId: 0, cut: 0 }; let total = 0;
   const story = (key, a, f) => { const nm = storyName(key), id = (sheetSafe(nm) || 'Sheet').toUpperCase(); let s = map.get(id); if (!s) { s = { id, key: nm, name: '', title: '', src: '', cases: [], files: new Set() }; map.set(id, s); } if (!s.src && a.title && a.storyCol == null && a.title !== a.story) s.src = a.title; s.files.add(f.name); return s; }; /* a sheet that holds several Stories has no title for each of them */
   m.files.forEach((f) => f.sheets.forEach((a) => {
     if (!a.ok || !a.on) return; notes.noId += a.noId || 0;
     if (a.storyCol == null) story(a.story, a, f);
     a.caseRows.forEach((r) => {
-      const c = mergeRow(a, r, eff, f.tester); if (c.bare) { notes.bare++; return; }
+      const c = mergeRow(a, r, eff, f.tester); if (c.bare) { notes.bare++; return; } notes.cut += c.cut;
       let key = a.story; if (a.storyCol != null) { const q = String(a.g.get(r, a.storyCol)).match(JIRA_KEY_ONE); if (q) key = q[0]; }
       story(key, a, f).cases.push(c); total++;
     });
@@ -2649,7 +2766,7 @@ function mergeCollect(m) {
     taken.add(nm.toUpperCase()); s.name = nm; s.title = m.titles && Object.prototype.hasOwnProperty.call(m.titles, s.id) ? m.titles[s.id] : s.src;
     const seen = new Map(); s.cases.forEach((c) => { const k = c.v[0].toLowerCase(); seen.set(k, (seen.get(k) || 0) + 1); });
     seen.forEach((n, k) => { if (n > 1) dups.push({ story: s.name, id: s.cases.find((c) => c.v[0].toLowerCase() === k).v[0], n }); });
-    if (m.renum) { const pad = Math.max(2, String(s.cases.length).length); s.cases.forEach((c, i) => { const old = c.v[0], nid = tcId(s.name, i + 1, pad); c.v[0] = nid; c.v[16] = ('Original ID: ' + old) + (c.v[16] ? '\n' + c.v[16] : ''); }); }
+    if (m.renum) { const pad = Math.max(2, String(s.cases.length).length); s.cases.forEach((c, i) => { const old = c.v[0], nid = tcId(s.name, i + 1, pad); c.v[0] = nid; c.v[16] = clipText(('Original ID: ' + old) + (c.v[16] ? '\n' + c.v[16] : ''), TEXT_MAX); }); }
     s.counts = new Array(STAT.length).fill(0); s.other = 0; s.cases.forEach((c) => { const i = STAT.findIndex((y) => y[0] === c.v[7]); if (i >= 0) s.counts[i]++; else s.other++; });
     if (!s.cases.length) { s.counts[STAT.findIndex((y) => y[0] === 'Not Start')] = 1; }
   });
@@ -3020,7 +3137,7 @@ function renderChecks() {
     li('info', L('Read-only', 'อ่านอย่างเดียว'), L('This program only reads Jira. It never creates, changes or deletes anything there.', 'โปรแกรมนี้อ่าน Jira อย่างเดียว ไม่สร้าง ไม่แก้ และไม่ลบอะไรใน Jira')));
 }
 function renderGateWatch() {
-  const box = $('#gateWatch'); if (!box) return; const n = store.get(FILES_KEY, []).filter((e) => e && e.meta && !e.muted).length;
+  const box = $('#gateWatch'); if (!box) return; const n = filesGet().filter((e) => e && e.meta && !e.muted).length;
   box.hidden = !n || S.gate !== 'form'; box.textContent = n ? L('After you sign in, the page checks Jira for the ' + pl(n, 'file', 'files') + ' made on this computer.', 'หลังล็อกอิน หน้าเว็บจะตรวจ Jira ให้ ' + n + ' ไฟล์ที่สร้างจากเครื่องนี้') : '';
 }
 async function localGet(path) {
@@ -3188,8 +3305,9 @@ function makeMeta(c) {
 function blockScopeId(r, b) { const src = S.blocks.find((x) => x.rows.includes(r)) || b; return src && src.scope ? String(src.scope.id) : ''; }
 /* files made or updated on this computer: the daily check in Jira uses this list (titles only, no test data) */
 const FILES_KEY = 'qaws.files';
+const filesGet = () => { const v = store.get(FILES_KEY, []); return Array.isArray(v) ? v : []; }; /* a value some other tool left there is not a list: start empty, do not stop the page */
 function remember(meta, fname) {
-  const list = store.get(FILES_KEY, []).filter((e) => e && e.meta && e.meta.fid !== meta.fid);
+  const list = filesGet().filter((e) => e && e.meta && e.meta.fid !== meta.fid);
   list.unshift({ fname, meta, checked: null, result: null }); /* not compared with Jira yet: the next time the page opens it checks this file */
   if (!store.set(FILES_KEY, list.slice(0, 20))) store.set(FILES_KEY, list.slice(0, 5));
   renderRemind();
@@ -3430,6 +3548,7 @@ function renderMrg() {
   const warn = h('ul', { class: 'mrgwarn', id: 'mrgWarn' }), w = (t) => warn.append(h('li', { text: t }));
   if (plan.notes.bare) w(L(pl(plan.notes.bare, 'untouched first row', 'untouched first rows') + ' (a test case no. made by this page with Not Start and nothing else) not copied.', 'แถวแรกที่ยังไม่ได้แตะ ' + plan.notes.bare + ' แถว (test case no. ที่หน้านี้สร้างให้ มีแค่ Not Start) ไม่ได้คัดลอก'));
   if (plan.notes.noId) w(L(pl(plan.notes.noId, 'row has', 'rows have') + ' text but no test case no. — not copied. Fill in the number in the source file, or change the test-case rows above.', 'มี ' + plan.notes.noId + ' แถวที่มีข้อความแต่ไม่มี test case no. — ไม่ได้คัดลอก · ใส่เลขในไฟล์ต้นฉบับ หรือแก้แถว test case ด้านบน'));
+  if (plan.notes.cut) w(L(pl(plan.notes.cut, 'cell is', 'cells are') + ' longer than ' + TEXT_MAX.toLocaleString('en-US') + ' characters (Excel’s limit is 32,767) — cut at the end, marked with “…”. The source file is not changed.', plan.notes.cut + ' เซลล์ยาวเกิน ' + TEXT_MAX.toLocaleString('en-US') + ' ตัวอักษร (ขีดจำกัดของ Excel คือ 32,767) — ตัดท้ายและใส่ “…” · ไฟล์ต้นฉบับไม่ถูกแก้'));
   const odd = plan.stories.reduce((n, s) => n + s.other, 0); if (odd) w(L(pl(odd, 'test case has', 'test cases have') + ' a result that is none of the 9 values — kept as typed, the Summary shows it in amber.', 'test case ' + odd + ' รายการมีผลที่ไม่ใช่ 1 ใน 9 ค่า — คงตามที่พิมพ์ และ Summary แสดงเป็นสีเหลือง'));
   if (plan.dups.length) w(L('The same test case no. appears more than once in one Story: ' + plan.dups.slice(0, 6).map((d) => d.story + ' · ' + d.id + ' (' + d.n + '×)').join(', ') + (plan.dups.length > 6 ? ', …' : '') + '. Both are kept and marked amber in the new file; tick “Give every test case a new number” to tell them apart.', 'test case no. ซ้ำกันใน Story เดียวกัน: ' + plan.dups.slice(0, 6).map((d) => d.story + ' · ' + d.id + ' (' + d.n + ' ครั้ง)').join(', ') + (plan.dups.length > 6 ? ', …' : '') + ' · เก็บไว้ทั้งสองและระบายสีเหลืองในไฟล์ใหม่ — ติ๊ก “ให้ test case ทุกรายการได้เลขใหม่” เพื่อแยกให้ชัด'));
   const sec4 = h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS4' }, h('h3', { id: 'mrgS4', text: L('4. Stories in the new file', '4. Story ในไฟล์ใหม่') }),
@@ -3516,7 +3635,7 @@ async function pickUpdFile(f) {
   try {
     const bytes = new Uint8Array(await f.arrayBuffer()); const info = await readExisting(bytes);
     /* this computer updated the same file later than this copy: it is an old copy (Downloads keeps them) */
-    const prev = info.meta && store.get(FILES_KEY, []).find((e) => e && e.meta && e.meta.fid === info.meta.fid);
+    const prev = info.meta && filesGet().find((e) => e && e.meta && e.meta.fid === info.meta.fid);
     const stale = prev && Date.parse(prev.meta.synced) - Date.parse(info.meta.synced) > 1000 ? { when: prev.meta.synced, fname: prev.fname } : null;
     S.upd = { name: f.name, bytes, info, stale, staleOk: false, known: !!prev }; setMsg('#updMsg', '');
     $('#fname').value = cleanDownloadName(f.name); $('#fname').dataset.auto = '1';
@@ -3610,7 +3729,7 @@ function annotate() {
 }
 const mkResult = (changed, added, gone) => ({ changed: changed.length, added: added.length, gone: gone.length, keys: { changed: changed.slice(0, 20), added: added.slice(0, 20), gone: gone.slice(0, 20) } });
 function setReminder(fid, result, asOf) {
-  const all = store.get(FILES_KEY, []); const e = all.find((x) => x && x.meta && x.meta.fid === fid); if (!e) return;
+  const all = filesGet(); const e = all.find((x) => x && x.meta && x.meta.fid === fid); if (!e) return;
   if (asOf != null && e.checked && Date.parse(e.checked) > asOf) return; /* Jira was asked after these Stories were pulled: keep the newer answer */
   e.result = result; e.checked = nowIso(); store.set(FILES_KEY, all); renderRemind();
 }
@@ -3725,7 +3844,7 @@ async function quickDiff(m) {
   return mkResult(changed, added, gone);
 }
 async function checkReminders(force) {
-  const host = siteHost(); const mine = store.get(FILES_KEY, []).filter((e) => e && e.meta && (!e.meta.site || e.meta.site === host));
+  const host = siteHost(); const mine = filesGet().filter((e) => e && e.meta && (!e.meta.site || e.meta.site === host));
   if (!mine.length) { renderRemind(); return; }
   S.checking = true; renderRemind();
   try {
@@ -3733,13 +3852,13 @@ async function checkReminders(force) {
       if (!force && e.result && e.checked && Date.now() - Date.parse(e.checked) < RECHECK_MS) continue; /* checked in the last hour: keep that answer */
       const started = Date.now(); let result;
       try { result = await quickDiff(e.meta); } catch (err) { result = { error: true }; }
-      const all = store.get(FILES_KEY, []), cur = all.find((x) => x && x.meta && x.meta.fid === e.meta.fid);
+      const all = filesGet(), cur = all.find((x) => x && x.meta && x.meta.fid === e.meta.fid);
       if (cur && !(cur.checked && Date.parse(cur.checked) > started)) { cur.result = result; cur.checked = nowIso(); store.set(FILES_KEY, all); }
     }
   } finally { S.checking = false; renderRemind(); }
 }
 function renderRemind() {
-  renderMuted(); const box = $('#remind'); const all = store.get(FILES_KEY, []).filter((e) => e && e.meta); const host = siteHost();
+  renderMuted(); const box = $('#remind'); const all = filesGet().filter((e) => e && e.meta); const host = siteHost();
   if (!S.connected) {
     if (!all.length || !S.mcp) { box.replaceChildren(); return; }
     box.replaceChildren(h('div', { class: 'msg', role: 'status' }, h('div', { text: L('Watching ' + pl(all.length, 'file', 'files') + ' made on this computer. Connect Jira in step 1 and the page checks whether any Story changed.', 'ติดตาม ' + all.length + ' ไฟล์ที่สร้างจากเครื่องนี้ — เชื่อมต่อ Jira ในขั้นที่ 1 แล้วหน้าเว็บจะตรวจว่ามี Story เปลี่ยนไหม') })));
@@ -3761,7 +3880,7 @@ function renderRemind() {
 }
 /* the file stays known on this computer (so an old copy of it is still caught); it is only left out of the daily check */
 function muteFile(fid, on) {
-  const all = store.get(FILES_KEY, []); const e = all.find((x) => x && x.meta && x.meta.fid === fid); if (!e) return; e.muted = !!on; store.set(FILES_KEY, all);
+  const all = filesGet(); const e = all.find((x) => x && x.meta && x.meta.fid === fid); if (!e) return; e.muted = !!on; store.set(FILES_KEY, all);
   S.lastMuted = on ? { fid, name: e.fname } : null; renderRemind(); if (on) { const b = $('#btnUnmute'); if (b) b.focus(); }
 }
 function renderMuted() {
