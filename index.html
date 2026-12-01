@@ -171,6 +171,37 @@ details.msel:not([open]) .msel-pop{display:none}
 .tile:has(input:focus-visible){outline:3px solid var(--blue-ring);outline-offset:2px}
 #updBox{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 #updBox .hint{margin:6px 0 0}
+body.job-sum main.sheet,body.job-sum #fallback,body.job-sum #preview,body.job-merge main.sheet,body.job-merge #fallback,body.job-merge #preview{display:none}
+body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
+.mrgfiles{list-style:none;margin:0;padding:0}
+.mrgfiles li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.mrgfiles li:last-child{border-bottom:0}
+.mrgf{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.mrgt{display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--mute)}
+.mrgt input{width:190px}
+.mrgset summary{cursor:pointer;color:var(--blue);font-size:.88rem}
+.mrgcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 14px;margin:8px 0 4px}
+.mrgcols label{display:flex;flex-direction:column;gap:3px;font-size:.84rem;color:var(--mute)}
+.mrgcols select,.mrgcols input[type=text]{max-width:100%}
+.mrgwarn{margin:10px 0 0;padding-left:20px;font-size:.88rem;color:var(--ink-2)}
+.mrgwarn li{margin:3px 0}
+.sumtbl input[type=text]{width:100%;max-width:260px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:.92rem;line-height:1.4;cursor:pointer}
+.chk input{margin-top:3px;flex:none}
+.sumsec{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8)}
+.sumsec h3{margin:0 0 4px;font-size:1rem;font-weight:600}
+.sumsec>.hint{margin:0 0 10px}
+.sumtbl{width:100%;border-collapse:collapse;font-size:.9rem}
+.sumtbl th,.sumtbl td{padding:7px 8px;border-bottom:1px solid rgba(0,0,0,.06);text-align:left;vertical-align:middle}
+.sumtbl tbody tr:last-child td{border-bottom:0}
+.sumtbl th{font-size:.78rem;color:var(--ink-2);font-weight:600;white-space:nowrap}
+.sumtbl select{max-width:280px}
+.sumtbl input[type=number]{width:76px}
+.sumtbl tr.off td:not(:first-child){opacity:.45}
+.sumtbl td.cnt{font-variant-numeric:tabular-nums}
+.sumrows{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sumwrap{overflow-x:auto}
+.sumtbl tr.warn td{background:var(--warn-bg,#fff8e6)}
 .facts{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--fill-2);font-size:.9rem}
 .facts:empty{display:none}
 .facts b{font-weight:600}
@@ -332,6 +363,17 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   summary{padding-right:16px;padding-left:var(--gw)}
   details .body{padding:14px 16px 18px var(--gw)}
   .kv{grid-template-columns:minmax(0,1fr);gap:2px 0}
+  .sumtbl thead{display:none}
+  .sumtbl tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sumtbl tbody tr:last-child{border-bottom:0}
+  .sumtbl td{display:flex;gap:12px;align-items:center;justify-content:space-between;border:0;padding:3px 0}
+  .sumtbl td::before{content:attr(data-l);color:var(--mute);font-size:.82rem;flex:none}
+  .sumtbl td.wide{display:block}
+  .sumtbl td.wide::before{display:none}
+  .mrgt input{width:100%}
+  .mrgt{flex:1 1 100%}
+  .sumtbl input[type=text]{max-width:62vw}
+  .sumtbl select{max-width:62vw}
   .kv dd{margin-bottom:8px}
   .kv dd:last-child{margin-bottom:0}
   /* the change column does not fit a phone: its label goes under the Jira ID */
@@ -403,7 +445,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
 <div class="wrap" id="app">
   <div class="intro">
     <h1 id="pageTitle">Create an Excel template from Jira</h1>
-    <p class="sub">Pick a Project and a Sprint or Module, review the User Stories, and get a test-case workbook — Summary, Index and one sheet per Story. Or bring a file your team already works in up to date.</p>
+    <p class="sub" id="pageSub">Pick a Project and a Sprint or Module, review the User Stories, and get a test-case workbook — Summary, Index and one sheet per Story. Or bring a file your team already works in up to date.</p>
   </div>
   <div class="layout">
   <div class="col">
@@ -412,6 +454,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <div class="tiles" role="radiogroup" aria-labelledby="jobsLbl">
       <label class="tile" id="jobNewTile"><input type="radio" name="job" value="new" id="jobNew" checked><span><b id="jobNewT">Create a new file</b><small id="jobNewS">Pull Stories from Jira and get a new test-case workbook (use it before testers start writing)</small></span></label>
       <label class="tile" id="jobUpdTile"><input type="radio" name="job" value="update" id="jobUpd"><span><b id="jobUpdT">Update a file you exported before</b><small id="jobUpdS">Testers already write in it: new Stories get a sheet, changed titles are marked, and nothing they wrote is touched</small></span></label>
+      <label class="tile" id="jobSumTile"><input type="radio" name="job" value="sum" id="jobSum"><span><b id="jobSumT">Add a Summary to a team’s own file</b><small id="jobSumS">Any layout, no Jira needed: the page finds the test-case sheets, adds a Test Result column where there is none, and adds a Summary sheet that counts the results</small></span></label>
+      <label class="tile" id="jobMergeTile"><input type="radio" name="job" value="merge" id="jobMerge"><span><b id="jobMergeT">Merge testers’ files into the standard template</b><small id="jobMergeS">Each tester wrote in a file of their own: choose all the files and get one new workbook — Summary, Index and one sheet per Story, every test case in the standard columns</small></span></label>
     </div>
     <div id="updBox" hidden>
       <div class="row"><label for="updFile" id="updFileLbl">The file to update (.xlsx)</label><input type="file" id="updFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="updHelp"></div>
@@ -419,6 +463,18 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
       <div class="facts" id="updInfo" aria-live="polite"></div>
       <div id="updStale"></div>
       <div id="updMsg"></div>
+    </div>
+    <div id="sumBox" hidden>
+      <div class="row"><label for="sumFile" id="sumFileLbl">The team’s test-case file (.xlsx)</label><input type="file" id="sumFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="sumHelp"></div>
+      <p class="hint" id="sumHelp">Download it first: Excel for the web → File → Create a Copy → Download a Copy. Google Sheets → File → Download → Microsoft Excel (.xlsx).</p>
+      <div id="sumView"></div>
+      <div id="sumMsg"></div>
+    </div>
+    <div id="mrgBox" hidden>
+      <div class="row"><label for="mrgFile" id="mrgFileLbl">The testers’ files (.xlsx) — you can choose several at once</label><input type="file" id="mrgFile" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="mrgHelp"></div>
+      <p class="hint" id="mrgHelp">Download them first: SharePoint / OneDrive → ⋯ → Download · Google Sheets → File → Download → Microsoft Excel (.xlsx). Standard files from this page and each team’s own layout can be mixed.</p>
+      <div id="mrgView"></div>
+      <div id="mrgMsg"></div>
     </div>
     <div id="remind" aria-live="polite"></div>
     <div id="remindMsg"></div>
@@ -1152,7 +1208,7 @@ const IDX_HEAD = (bi) => ['Epic', 'User Story' + (bi + 1), 'Description', 'TCM s
 const IDX_STATUS = ['Not Started', 'In Progress', 'Completed', 'Pending Review', 'Reviewed', 'N/A'];
 const tcId = (key, n, pad) => 'TC_' + key + '_' + String(n).padStart(pad, '0');
 
-function ticketSheet(sb, key, summary, pad) {
+function ticketSheet(sb, key, summary, pad, o) {
   const t = new Sheet(key, '5B9BD5'); t.freeze = TC_HEAD; t.setup = 'land'; /* header rows stay visible while scrolling the cases, as in the original */ t.cols = TC_COLS.map((c) => c[1]); const nc = TC_COLS.length;
   for (let c = COV_FIRST; c <= COV_LAST; c++) t.cols.push(COV_W(c));
   /* header like the original: every column label is ONE merged cell over rows 2-6, white hairlines between navy cells */
@@ -1189,15 +1245,20 @@ function ticketSheet(sb, key, summary, pad) {
   }
   /* one default case per story: TC_<KEY>_01 (the tester adds more rows below) */
   /* the first case is filled; the next rows are only formatted (no Test case no., no status), so Summary does not count them until the tester fills them */
-  const cell = (c) => sb.get(Object.assign({ border: true, h: c >= 7 && c <= 14 ? 'center' : 'left', v: c >= 7 && c <= 14 ? 'center' : 'top' }, c >= 7 && c <= 14 ? {} : { ind: 1 }));
-  for (let r = TC_FIRST; r < TC_FIRST + TC_READY; r++) {
-    for (let c = 0; c < nc; c++) t.set(r, c, { v: r === TC_FIRST ? (c === 0 ? tcId(key, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : '', s: cell(c) });
-    for (let c = COV_FIRST; c <= COV_LAST; c++) t.set(r, c, { v: '', s: cv(c) });
+  const cell = (c, q) => sb.get(Object.assign({ border: true, h: c >= 7 && c <= 14 ? 'center' : 'left', v: c >= 7 && c <= 14 ? 'center' : 'top' }, c >= 7 && c <= 14 ? {} : { ind: 1 }, q ? { quote: true } : {}));
+  /* merged files: the real test cases (text only), then the usual ready-formatted rows for the testers to carry on */
+  const cases = o && o.cases && o.cases.length ? o.cases : null, wide = [0, 1, 2, 3, 4, 6, 15, 16, 17];
+  for (let r = TC_FIRST; r < TC_FIRST + (cases ? cases.length + TC_READY : TC_READY); r++) {
+    const k = cases ? cases[r - TC_FIRST] : null;
+    for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : r === TC_FIRST ? (c === 0 ? tcId(key, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true) : cell(c) }); }
+    for (let c = COV_FIRST; c <= COV_LAST; c++) { const val = (k && k.cov && k.cov.get(c)) || ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cv(c, { quote: true }) : cv(c) }); }
+    if (k) { const ht = rowHt(wide.map((c) => [k.v[c], TC_COLS[c][1]])); if (ht) t.rows.get(r).ht = ht; }
   }
   const col = colName(TC_RESULT_COL), rng = col + TC_FIRST + ':' + col + TC_LAST;
   t.dv.push(dvList(rng, STAT.map((s) => s[0]), true, 'Choose from the list — Summary only counts values in this list'));
   Object.keys(TC_LISTS).forEach((c) => t.dv.push(dvList(colName(+c) + TC_FIRST + ':' + colName(+c) + TC_LAST, TC_LISTS[c], false)));
   STAT.forEach((s, i) => t.cf.push('<conditionalFormatting sqref="' + rng + '"><cfRule type="cellIs" dxfId="' + i + '" priority="' + (i + 1) + '" operator="equal"><formula>"' + xe(s[0]) + '"</formula></cfRule></conditionalFormatting>'));
+  if (cases) t.cf.push('<conditionalFormatting sqref="A' + TC_FIRST + ':A' + TC_LAST + '"><cfRule type="duplicateValues" dxfId="10" priority="' + (STAT.length + 1) + '"/></conditionalFormatting>'); /* the same test case no. twice in one story: amber */
   return t;
 }
 
@@ -1237,10 +1298,12 @@ function bookKit(sb, tc) {
   };
   /* rates — definitions of the original: Progress = (Passed + PwC + Failed + N/A + Deferred) / Total, Pass Rate = (Passed + PwC) / (Passed + PwC + Failed).
      Nothing to divide by shows "N/A" (never a misleading 0%). N() turns the "No sheet" text into 0. cnt = the counts this row starts with (cached values). */
-  const rates = (sm, rr, b, n) => { const P = (c) => c + rr, M = 'N(' + P('M') + ')', st = b ? { border: true, h: 'center', pct: 1, b: true } : { border: true, h: 'center', pct: 1 };
-    sm.set(rr, 2, { f: 'IF(' + M + '=0,"N/A",(' + P('N') + '+' + P('O') + '+' + P('P') + '+' + P('S') + '+' + P('T') + ')/' + M + ')', s: sb.get(st), cv: n ? 0 : 'N/A' });
-    sm.set(rr, 3, { f: 'IF(' + P('N') + '+' + P('O') + '+' + P('P') + '=0,"N/A",(' + P('N') + '+' + P('O') + ')/(' + P('N') + '+' + P('O') + '+' + P('P') + '))', s: sb.get(st), cv: 'N/A' });
-    ['N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U'].forEach((col, i) => sm.set(rr, 4 + i, { f: 'IF(' + M + '=0,"N/A",' + P(col) + '/' + M + ')', s: sb.get(st), cv: n ? (col === 'U' ? 1 : 0) : 'N/A' })); };
+  const rates = (sm, rr, b, n, k) => { const P = (c) => c + rr, M = 'N(' + P('M') + ')', st = b ? { border: true, h: 'center', pct: 1, b: true } : { border: true, h: 'center', pct: 1 };
+    /* k = the 9 counts when they are known (a team file): the cached values are then the real ones */
+    const pr = k ? (n ? (k[0] + k[1] + k[2] + k[5] + k[6]) / n : 'N/A') : n ? 0 : 'N/A', ps = k ? (k[0] + k[1] + k[2] ? (k[0] + k[1]) / (k[0] + k[1] + k[2]) : 'N/A') : 'N/A';
+    sm.set(rr, 2, { f: 'IF(' + M + '=0,"N/A",(' + P('N') + '+' + P('O') + '+' + P('P') + '+' + P('S') + '+' + P('T') + ')/' + M + ')', s: sb.get(st), cv: pr });
+    sm.set(rr, 3, { f: 'IF(' + P('N') + '+' + P('O') + '+' + P('P') + '=0,"N/A",(' + P('N') + '+' + P('O') + ')/(' + P('N') + '+' + P('O') + '+' + P('P') + '))', s: sb.get(st), cv: ps });
+    ['N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U'].forEach((col, i) => sm.set(rr, 4 + i, { f: 'IF(' + M + '=0,"N/A",' + P(col) + '/' + M + ')', s: sb.get(st), cv: k ? (n ? k[i] / n : 'N/A') : n ? (col === 'U' ? 1 : 0) : 'N/A' })); };
   /* one Summary group from row r; pr = next conditional-format priority. Returns { r: next free row, pr, tot: its Total Overview row } */
   const summaryBlock = (sm, b, r, pr) => {
     sm.set(r, 0, { v: cleanText(b.name), s: text(b.name, { b: true, color: 'FFFFFF', fill: NAVY, wrap: false }) }); for (let c = 1; c < 23; c++) sm.set(r, c, { v: '', s: sb.get({ border: true, fill: NAVY }) }); sm.merges.push('A' + r + ':W' + r); sm.rows.get(r).ht = 20; r++;
@@ -1252,15 +1315,15 @@ function bookKit(sb, tc) {
       /* Total and every status count read the SAME rows (row 7 to the end of the sheet) and only rows that have a Test case no.,
          so the 9 counts can never add up to more than Total. A renamed / deleted story sheet shows "No sheet" (and the row turns red) instead of a silent 0. */
       const ind = (rng) => 'INDIRECT("\'"&$A' + r + '&"\'!' + rng + '")', A = colName(T.idCol) + T.first + ':' + colName(T.idCol) + T_LAST, Hh = colName(T.resCol) + T.first + ':' + colName(T.resCol) + T_LAST;
-      sm.set(r, 12, { f: 'IF(ISREF(' + ind('A1') + '),COUNTA(' + ind(A) + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: 1 });
-      STAT.forEach((s, i) => sm.set(r, 13 + i, { f: 'IFERROR(COUNTIFS(' + ind(A) + ',"<>",' + ind(Hh) + ',"' + s[0] + '"),0)', s: sb.get({ border: true, h: 'center' }), cv: s[0] === 'Not Start' ? 1 : 0 }));
-      rates(sm, r, false, 1); sm.set(r, 22, { v: x.remark ? cleanText(x.remark) : '', s: sb.get({ border: true }) }); r++;
+      sm.set(r, 12, { f: 'IF(ISREF(' + ind('A1') + '),COUNTA(' + ind(A) + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.total : 1 });
+      STAT.forEach((s, i) => sm.set(r, 13 + i, { f: 'IFERROR(COUNTIFS(' + ind(A) + ',"<>",' + ind(Hh) + ',"' + s[0] + '"),0)', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.counts[i] : s[0] === 'Not Start' ? 1 : 0 }));
+      rates(sm, r, false, x.counts ? x.total : 1, x.counts); sm.set(r, 22, { v: x.remark ? cleanText(x.remark) : '', s: sb.get({ border: true }) }); r++;
     });
     const sep = r; for (let c = 0; c < 23; c++) sm.set(sep, c, { v: '', s: sb.get({ border: true, fill: TEAL }) }); sm.rows.get(sep).ht = 6; r++;
     const tot = r; sm.set(tot, 0, { v: '', s: sb.get({ border: true, fill: 'E2EFDA' }) }); sm.set(tot, 1, { v: 'Total Overview', s: sb.get({ b: true, fill: 'E2EFDA', h: 'center', border: true }) });
-    const n = b.rows.length;
-    sm.set(tot, 12, { f: 'SUM(M' + f + ':M' + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: n }); for (let i = 0; i < 9; i++) { const col = colName(13 + i); sm.set(tot, 13 + i, { f: 'SUM(' + col + f + ':' + col + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: STAT[i][0] === 'Not Start' ? n : 0 }); }
-    rates(sm, tot, true, n); sm.set(tot, 22, { v: '', s: sb.get({ border: true }) });
+    const n = b.rows.length, tn = b.rows.reduce((a, x) => a + (x.counts ? x.total : 1), 0), tk = STAT.map((y, i) => b.rows.reduce((a, x) => a + (x.counts ? x.counts[i] : y[0] === 'Not Start' ? 1 : 0), 0));
+    sm.set(tot, 12, { f: 'SUM(M' + f + ':M' + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: tn }); for (let i = 0; i < 9; i++) { const col = colName(13 + i); sm.set(tot, 13 + i, { f: 'SUM(' + col + f + ':' + col + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: tk[i] }); }
+    rates(sm, tot, true, tn, b.rows.some((x) => x.counts) ? tk : undefined); sm.set(tot, 22, { v: '', s: sb.get({ border: true }) });
     if (n) {
       const last = f + n - 1;
       sm.cf.push('<conditionalFormatting sqref="A' + f + ':W' + last + '"><cfRule type="expression" dxfId="' + DX_MISSING + '" priority="' + (pr++) + '"><formula>ISTEXT($M' + f + ')</formula></cfRule></conditionalFormatting>');
@@ -1284,8 +1347,52 @@ function bookKit(sb, tc) {
     sm.set(r + 1, 1, { v: 'Row in red with “No sheet”: the story sheet was renamed or deleted — column A must match the sheet name exactly.', s: note });
     return r + 3;
   };
-  return { dxfs, indexSheet, summarySheet, indexBlock, summaryBlock, summaryGrand, summaryLegend, grandList };
+  /* a team's own file: one row per test-case sheet. Each row reads that sheet's own ID and result columns and its own rows,
+     and counts every word the team uses for a result (Pass, P, ผ่าน… → Passed); an empty result counts as Not Start.
+     Column W "Not counted" = test cases whose result is none of these words, so nothing disappears silently. */
+  const teamSheet = (name) => { const sm = new Sheet(name, 'FF66CC'); sm.sel = true; sm.cols = [30, 24].concat(new Array(10).fill(10), [11], new Array(9).fill(9), [12, 44]); sm.setup = 'fit'; sm.freezeX = 1; sm.freeze = 2; return sm; };
+  const teamBlock = (sm, title, items, r, pr) => {
+    sm.set(r, 0, { v: cleanText(title), s: text(title, { b: true, color: 'FFFFFF', fill: NAVY, wrap: false }) }); for (let c = 1; c < 24; c++) sm.set(r, c, { v: '', s: sb.get({ border: true, fill: NAVY }) }); sm.merges.push('A' + r + ':X' + r); sm.rows.get(r).ht = 20; r++;
+    sm.set(r, 0, H('Sheet Name', BLUEH)); sm.set(r, 1, H('Jira keys', BLUEH)); sm.set(r, 2, H('Progress', TEAL)); sm.set(r, 3, H('Pass Rate', TEAL));
+    STAT.slice(0, 8).forEach((s, i) => sm.set(r, 4 + i, H(s[0], s[1]))); sm.set(r, 12, H('Total', TEAL)); STAT.forEach((s, i) => sm.set(r, 13 + i, H(s[0], s[1]))); sm.set(r, 22, H('Not counted', 'FFEB9C', '9C5700')); sm.set(r, 23, H('Remark', 'D9D9D9', '000000')); sm.rows.get(r).ht = 20; r++;
+    const f = r, sum = new Array(9).fill(0); let all = 0, other = 0;
+    items.forEach((x) => {
+      const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last || TC_LAST, rng = (c) => q + '$' + colName(c) + '$' + x.first + ':$' + colName(c) + '$' + end;
+      const A = rng(x.idCol), R = rng(x.resCol), cnt = (crit) => 'COUNTIFS(' + A + ',"<>",' + R + ',' + crit + ')';
+      sm.set(r, 0, { v: cleanText(x.name), s: text(x.name, LINK) }); sm.link('A' + r, x.name);
+      sm.set(r, 1, { v: x.keys.join(', '), s: text(x.keys.join(', ')) });
+      sm.set(r, 12, { f: 'IFERROR(COUNTA(' + A + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
+      STAT.forEach((s, i) => { const t = (x.terms[s[0]] || []).map((v) => cnt(critEq(v))); if (s[0] === 'Not Start') t.push(cnt('""')); sm.set(r, 13 + i, { f: t.length ? 'IFERROR(' + t.join('+') + ',0)' : '0', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
+      sm.set(r, 22, { f: 'IF(ISNUMBER(M' + r + '),M' + r + '-SUM(N' + r + ':V' + r + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.other });
+      rates(sm, r, false, x.cv.total, x.cv.counts); sm.set(r, 23, { v: cleanText(x.remark || ''), s: text(x.remark || '') }); { const hs = rowHt([[cleanText(x.remark || ''), sm.cols[23]], [x.keys.join(', '), sm.cols[1]]]); if (hs) sm.rows.get(r).ht = hs; }
+      all += x.cv.total; other += x.cv.other; r++;
+    });
+    const sep = r; for (let c = 0; c < 24; c++) sm.set(sep, c, { v: '', s: sb.get({ border: true, fill: TEAL }) }); sm.rows.get(sep).ht = 6; r++;
+    const tot = r; sm.set(tot, 0, { v: '', s: sb.get({ border: true, fill: 'E2EFDA' }) }); sm.set(tot, 1, { v: TOTAL_LABEL, s: sb.get({ b: true, fill: 'E2EFDA', h: 'center', border: true }) });
+    sm.set(tot, 12, { f: 'SUM(M' + f + ':M' + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: all });
+    for (let i = 0; i < 9; i++) { const col = colName(13 + i); sm.set(tot, 13 + i, { f: 'SUM(' + col + f + ':' + col + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: sum[i] }); }
+    sm.set(tot, 22, { f: 'SUM(W' + f + ':W' + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: other });
+    rates(sm, tot, true, all, sum); sm.set(tot, 23, { v: '', s: sb.get({ border: true }) });
+    if (items.length) {
+      const last = f + items.length - 1;
+      sm.cf.push('<conditionalFormatting sqref="A' + f + ':X' + last + '"><cfRule type="expression" dxfId="' + DX_MISSING + '" priority="' + (pr++) + '"><formula>ISTEXT($M' + f + ')</formula></cfRule></conditionalFormatting>');
+      sm.cf.push('<conditionalFormatting sqref="W' + f + ':W' + tot + '"><cfRule type="cellIs" dxfId="' + DX_MISMATCH + '" priority="' + (pr++) + '" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>');
+      STAT.forEach((s) => { const col = colName(13 + cfs.get(s[0])); sm.cf.push('<conditionalFormatting sqref="' + col + f + ':' + col + last + '"><cfRule type="cellIs" dxfId="' + cfs.get(s[0]) + '" priority="' + (pr++) + '" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>'); });
+    }
+    return { r: r + 2, pr, tot };
+  };
+  const teamLegend = (sm, r, date) => {
+    const note = sb.get({ color: '595959', wrap: false });
+    ['Not counted: a test case whose Test Result is none of the values in the header (or the words the team uses for them). Choose one from the drop-down, or run “Add a Summary” again and say what it counts as.',
+      'Not Start includes test cases that have no Test Result yet.',
+      'Row in red with “No sheet”: that sheet was deleted.',
+      'Made by QA Workspace on ' + date + '. After adding sheets, run “Add a Summary to a team’s own file” again: this Summary is made again (anything typed in it is replaced).'].forEach((t, i) => sm.set(r + i, 1, { v: t, s: note }));
+    return r + 5;
+  };
+  return { dxfs, indexSheet, summarySheet, indexBlock, summaryBlock, summaryGrand, summaryLegend, grandList, teamSheet, teamBlock, teamLegend };
 }
+/* a COUNTIFS criterion that matches this exact text (any case): * ? ~ are not wildcards, a leading = < > is not an operator */
+const critEq = (v) => '"=' + String(v).replace(/[~*?]/g, '~$&').replace(/"/g, '""') + '"';
 const GRAND_LABEL = 'Grand Total (all groups)', TOTAL_LABEL = 'Total Overview';
 
 function buildWorkbook(blocks, opt) {
@@ -1304,7 +1411,7 @@ function buildWorkbook(blocks, opt) {
   kit.summaryLegend(sm, r);
   /* one sheet per unique Jira key (never a second sheet for the same key, even if the story sits in two blocks) */
   const tickets = []; const seenKey = new Set();
-  blocks.forEach((b) => b.rows.forEach((x) => { const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad)); }));
+  blocks.forEach((b) => b.rows.forEach((x) => { const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases ? { cases: x.cases } : null)); }));
   const sheets = [sm, ix].concat(tickets);
   /* a file made from Jira remembers where it came from (very hidden sheet), so it can be updated later without exporting a new file */
   const meta = opt.meta ? metaSheet(opt.meta) : null; if (meta) sheets.push(meta);
@@ -1990,7 +2097,282 @@ async function checkTemplateBuild(bytes, keys) {
   if (!sheetByName(book, TPL_MODEL)) bad.push('model');
   return bad;
 }
+/* ================= a Summary for a team's own file =================
+   Any layout, no Jira: every sheet is read for a header row with a test-case ID column; a sheet without a result column
+   gets a "Test Result" column after its last column (same header look, a drop-down, colours); one Summary sheet counts
+   every chosen sheet with formulas. Nothing the team wrote is changed. A very hidden note (_qaws_sum) remembers the
+   choices, so running it again on the same file makes the Summary again instead of adding a second one. */
+const SUM_META = '_qaws_sum', SUM_MARK = 'qa-workspace-summary v1 (do not edit this sheet)', SUM_RES = 'Test Result';
+const TEAM_ID_RE = /^(external\s*id|ext\.?\s*id|(test\s*)?scenario\s*(no\.?|id|code)|(test\s*)?case\s*code|tc\s*code|test\s*id|no\.|ลำดับ(ที่)?)$/i;
+const TEAM_ID_BARE = /^(test\s*)?scenario$/i; /* a description in most files, so any real ID heading in the row wins */
+const TEAM_ID_WEAK = /^(id|no|#)$/i; /* "No" may be an answer and "ID" a column of anything: only with a result heading in the same row */
+const SIGNOFF_RE = /^(prepared|reviewed|approved|tested|verified|signed?|sign[\s-]?off|remarks?|notes?|ผู้จัดทำ|ผู้ตรวจ(สอบ)?|ผู้อนุมัติ|ผู้ทดสอบ|ลงชื่อ|ลงนาม|หมายเหตุ)(?=$|[\s:：.\-–—(])/i;
+/* the words teams write for a result, by the standard value they mean (compared without case, spaces or a final full stop) */
+const RES_SYN = {
+  Passed: ['passed', 'pass', 'p', 'ok', 'success', 'successful', 'succeeded', '✓', '✔', 'ผ่าน', 'ผ่านแล้ว'],
+  PwC: ['pwc', 'pass with condition', 'passed with condition', 'pass with conditions', 'passed with conditions', 'conditional pass', 'ผ่านแบบมีเงื่อนไข', 'ผ่านมีเงื่อนไข'],
+  Failed: ['failed', 'fail', 'f', 'ng', 'not pass', 'not passed', 'error', 'defect', 'bug', '✗', '✘', 'ไม่ผ่าน'],
+  Pending: ['pending', 'in progress', 'inprogress', 'wip', 'on hold', 'hold', 'retest', 're-test', 'กำลังทดสอบ', 'รอผล', 'รอแก้'],
+  Blocked: ['blocked', 'block', 'blocker', 'ติด', 'ติดปัญหา', 'ทดสอบไม่ได้'],
+  'N/A': ['n/a', 'na', 'not applicable', 'ไม่เกี่ยวข้อง', 'ไม่ต้องทดสอบ'],
+  Deferred: ['deferred', 'defer', 'postponed', 'postpone', 'เลื่อน'],
+  'Not Start': ['not start', 'not started', 'not run', 'no run', 'not tested', 'untested', 'todo', 'to do', 'new', 'ยังไม่ทดสอบ', 'ยังไม่เริ่ม', 'รอทดสอบ'],
+  Skip: ['skip', 'skipped', 'ข้าม']
+};
+const resNorm = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase().replace(/[.。!]+$/, '');
+const RES_AUTO = new Map([['', 'Not Start']]); Object.entries(RES_SYN).forEach(([k, list]) => list.forEach((x) => RES_AUTO.set(resNorm(x), k))); STAT.forEach(([x]) => RES_AUTO.set(resNorm(x), x));
+const autoStatus = (v) => RES_AUTO.get(resNorm(v)) || '';
+const jiraKeys = (name) => [...new Set((String(name).match(/[A-Z][A-Z0-9_]{1,9}-\d+/g) || []))];
+const cellNorm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+/* one sheet: header row, test-case ID column, result column (or where one would go), the test-case rows */
+function teamAnalyze(book, sh) {
+  const a = { name: sh.name, hidden: sh.state !== 'visible', ok: false, on: false };
+  let g; try { g = grid(book, sh); } catch (e) { return a; }
+  const rows = [...g.rows.keys()].sort((x, y) => x - y); let best = null;
+  for (const r of rows) {
+    if (r > 60) break; let id = null, idRank = 9, res = null, resRank = 99; const cs = [...g.rows.get(r).cells.keys()].sort((x, y) => x - y);
+    cs.forEach((c) => { const t = cellNorm(g.get(r, c)); if (!t || t.length > 60) return; const q = TPL_RES_RE.findIndex((x) => x.test(t)); if (q >= 0 && q < resRank) { resRank = q; res = c; } });
+    cs.forEach((c) => { const t = cellNorm(g.get(r, c)); if (!t || t.length > 60) return;
+      const k = TPL_ID_RE.test(t) ? 0 : TEAM_ID_RE.test(t) ? 1 : TEAM_ID_WEAK.test(t) ? (res == null ? 9 : 2) : TEAM_ID_BARE.test(t) ? 3 : 9; if (k < idRank) { idRank = k; id = c; } });
+    if (id == null) continue; if (res === id) res = null; if (idRank === 2 && res == null) continue;
+    const score = idRank * 2 + (res == null ? 1 : 0); if (!best || score < best.score) best = { score, r, id, res }; if (score === 0) break;
+  }
+  if (!best) return a;
+  const merges = [...g.doc.getElementsByTagNameNS(NS.main, 'mergeCell')].map((m) => { const [x, y] = String(m.getAttribute('ref')).split(':'); const p = refRC(x), q = refRC(y || x); return p && q ? { r1: p.r, c1: p.c, r2: q.r, c2: q.c } : null; }).filter(Boolean);
+  /* a heading merged over several rows: the test cases start under the merge */
+  let first = best.r + 1; merges.forEach((m) => { if (best.r >= m.r1 && best.r <= m.r2 && best.id >= m.c1 && best.id <= m.c2) first = Math.max(first, m.r2 + 1); });
+  let res = best.res;
+  for (let r = best.r + 1; r < first && res == null; r++) { const o = g.rows.get(r); if (o) o.cells.forEach((_, c) => { if (res == null && c !== best.id && TPL_RES_RE.some((x) => x.test(cellNorm(g.get(r, c))))) res = c; }); }
+  const heads = new Map(); for (let r = best.r; r < first; r++) { const o = g.rows.get(r); if (o) [...o.cells.keys()].sort((x, y) => x - y).forEach((c) => { const t = cellNorm(g.get(r, c)); if (t && !heads.has(c)) heads.set(c, t); }); }
+  let lastHead = Math.max(best.id, res == null ? -1 : res, ...heads.keys()); merges.forEach((m) => { if (m.r1 <= best.r && m.r2 >= best.r && m.c1 <= lastHead + 1) lastHead = Math.max(lastHead, m.c2); });
+  /* a sign-off block or note under the test cases ("Prepared by", "หมายเหตุ") is not a test case */
+  let last = null;
+  for (const r of rows) { if (r < first) continue; const o = g.rows.get(r); const lead = [...o.cells.keys()].sort((x, y) => x - y).map((c) => cellNorm(g.get(r, c))).find(Boolean) || ''; if (lead && SIGNOFF_RE.test(lead)) { last = Math.max(first - 1, r - 1); break; } }
+  Object.assign(a, { ok: true, g, head: best.r, first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name) });
+  a.cols = []; for (let c = 0; c <= Math.max(lastHead, 7) && c < 200; c++) a.cols.push({ c, text: heads.get(c) || '' });
+  teamCount(a); a.on = !a.hidden && a.cases > 0;
+  return a;
+}
+/* the test-case rows (a value in the ID column), the results written in them, and where a new result column would go */
+function teamCount(a) {
+  const g = a.g, end = a.last == null ? Infinity : a.last, rows = [...g.rows.keys()].sort((x, y) => x - y);
+  a.caseRows = rows.filter((r) => r >= a.first && r <= end && cellNorm(g.get(r, a.idCol)));
+  a.cases = a.caseRows.length; a.lastCase = a.cases ? a.caseRows[a.cases - 1] : a.first - 1;
+  let c = Math.max(a.lastHead, a.idCol) + 1; while (c < a.lastHead + 60 && a.caseRows.some((r) => cellNorm(g.get(r, c)))) c++; a.addCol = c;
+  a.vals = new Map(); a.blank = 0;
+  if (!a.add && a.resCol != null) a.caseRows.forEach((r) => { const v = String(g.get(r, a.resCol)); if (v === '') { a.blank++; return; } a.vals.set(v, (a.vals.get(v) || 0) + 1); });
+  else a.blank = a.cases;
+  return a;
+}
+function readSumMeta(book) {
+  const ms = sheetByName(book, SUM_META); if (!ms || !ms.path) return null;
+  try { const g = grid(book, ms); if (g.get(1, 0) !== SUM_MARK) return null; let j = ''; for (let r = 2; g.rows.has(r); r++) j += g.get(r, 0); const m = JSON.parse(j); return m && m.app === 'qa-workspace' && m.kind === 'team-summary' && Array.isArray(m.sheets) ? m : null; } catch (e) { return null; }
+}
+function sumMetaSheet(meta) {
+  const t = new Sheet(SUM_META, '808080'); t.cols = [60]; const json = JSON.stringify(meta);
+  t.set(1, 0, { v: SUM_MARK, s: 0 }); for (let i = 0, r = 2; i < json.length; i += META_CHUNK, r++) t.set(r, 0, { v: json.slice(i, i + META_CHUNK), s: 0 });
+  return t;
+}
+/* open a team's file: every sheet with the page's best guess (or the choices made last time) */
+async function inspectTeamFile(bytes) {
+  const book = await openBook(bytes);
+  if (sheetByName(book, META_SHEET)) throw syncErr('sum_ours');
+  const meta = readSumMeta(book), skip = new Set([SUM_META.toUpperCase()]); if (meta && meta.summary && sheetByName(book, meta.summary)) skip.add(meta.summary.toUpperCase());
+  const ws = book.sheets.filter((x) => isWorksheet(book, x) && !skip.has(x.name.toUpperCase())); if (!ws.length) throw syncErr('tpl_no_sheet');
+  const sheets = ws.map((x) => {
+    const a = teamAnalyze(book, x), prev = meta && meta.sheets.find((y) => y && y.name === x.name);
+    if (a.ok && prev && prev.on === false && !Number.isInteger(prev.idCol)) a.on = false; /* left unticked last time: the page's own reading, not counted */
+    if (a.ok && prev && Number.isInteger(prev.idCol) && Number.isInteger(prev.resCol) && Number.isInteger(prev.first)) { Object.assign(a, { idCol: prev.idCol, resCol: prev.resCol, add: false, first: prev.first, last: Number.isInteger(prev.last) ? prev.last : null }); teamCount(a); a.on = !!prev.on; a.prev = true; }
+    return a;
+  });
+  if (!sheets.some((a) => a.ok)) throw syncErr('sum_none');
+  const taken = new Set(book.sheets.map((x) => x.name.toUpperCase())); let summary = meta && meta.summary && sheetByName(book, meta.summary) ? meta.summary : null;
+  if (!summary) { summary = ['Summary', 'QA Summary'].find((n) => !taken.has(n.toUpperCase())); for (let i = 2; !summary; i++) if (!taken.has(('QA Summary ' + i).toUpperCase())) summary = 'QA Summary ' + i; }
+  return { book, meta, sheets, summary, map: (meta && meta.map) || {} };
+}
+/* what each value counts as: the choice made on the page (or last time), else the page's guess */
+const effStatus = (map) => (v) => { const k = resNorm(v); return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : autoStatus(v); };
+/* every word a sheet's formulas count, by status: the standard values, the usual words, and every value found in the file */
+function teamTerms(sheets, eff) {
+  const all = new Map(), add = (v) => { const k = String(v).toLowerCase(); if (v !== '' && !all.has(k)) all.set(k, String(v)); };
+  STAT.forEach(([x]) => add(x)); Object.values(RES_SYN).flat().forEach(add); sheets.forEach((a) => a.vals && a.vals.forEach((_, v) => add(v)));
+  const terms = {}; all.forEach((v) => { const st = eff(v); if (st) (terms[st] = terms[st] || []).push(v); });
+  return terms;
+}
+/* a new "Test Result" column: the header looks like the heading to its left (merged over the same rows), test-case rows
+   get the same borders, plus the standard drop-down and colours. Values already in the sheet are never touched. */
+function addResultColumn(book, sh, x, styles) {
+  const g = grid(book, sh), d = g.doc, root = d.documentElement, c = x.resCol, src = c - 1, col = colName(c); g.touch();
+  for (let r = x.head; r < x.first; r++) { const st = g.styleOf(r, src); if (r === x.head) g.setText(r, c, SUM_RES, st); else if (st != null) g.cellEl(r, c, st); }
+  const mc = kid(root, 'mergeCells'), merges = kids(mc, 'mergeCell').map((m) => { const [a, b] = String(m.getAttribute('ref')).split(':'); const p = refRC(a), q = refRC(b || a); return p && q ? { r1: p.r, c1: p.c, r2: q.r, c2: q.c } : null; }).filter(Boolean);
+  const hm = merges.find((m) => m.c1 === src && m.c2 === src && m.r1 === x.head && m.r2 > m.r1 && m.r2 < x.first);
+  if (hm) { const box = ensure(d, root, 'mergeCells'), el = mk(d, 'mergeCell'); el.setAttribute('ref', col + hm.r1 + ':' + col + hm.r2); box.appendChild(el); box.setAttribute('count', String(kids(box, 'mergeCell').length)); }
+  for (let r = x.first; r <= x.lastCase; r++) { const st = g.styleOf(r, src); if (st != null && g.rows.has(r)) g.cellEl(r, c, st); }
+  const end = x.last || Math.max(x.lastCase + 200, x.first + 499), sq = col + x.first + ':' + col + end;
+  const frag = (xml) => d.importNode(new DOMParser().parseFromString(xml.replace(/^<(\w+)/, '<$1 xmlns="' + NS.main + '"'), 'application/xml').documentElement, true);
+  const dvs = ensure(d, root, 'dataValidations'); dvs.appendChild(frag(dvList(sq, STAT.map((y) => y[0]), false))); dvs.setAttribute('count', String(kids(dvs, 'dataValidation').length));
+  let pr = Math.max(0, ...[...d.getElementsByTagNameNS(NS.main, 'cfRule')].map((e) => +e.getAttribute('priority') || 0)) + 1;
+  STAT.forEach((y, i) => placeChild(root, frag('<conditionalFormatting sqref="' + sq + '"><cfRule type="cellIs" dxfId="' + styles.dxf(i) + '" priority="' + (pr++) + '" operator="equal"><formula>"' + xe(y[0]) + '"</formula></cfRule></conditionalFormatting>')));
+  /* width: only when no column definition covers it already */
+  const cols = ensure(d, root, 'cols'), defs = kids(cols, 'col');
+  if (!defs.some((e) => +e.getAttribute('min') <= c + 1 && +e.getAttribute('max') >= c + 1)) { const el = mk(d, 'col'); el.setAttribute('min', String(c + 1)); el.setAttribute('max', String(c + 1)); el.setAttribute('width', '14'); el.setAttribute('customWidth', '1'); cols.insertBefore(el, defs.find((e) => +e.getAttribute('min') > c + 1) || null); }
+  fixDimension(g);
+}
+/* the file with the Summary: plan = { title, summary, replace, map, sheets: [{ name, head, first, last, idCol, resCol, add, lastCase, keys, cv, terms, remark }] } */
+async function buildTeamSummary(bytes, plan) {
+  const book = await openBook(bytes);
+  if (plan.replace) { const o = sheetByName(book, plan.replace); if (o) removeSheet(book, o); }
+  { const o = sheetByName(book, SUM_META); if (o) removeSheet(book, o); }
+  const taken = new Set(book.sheets.map((x) => x.name.toUpperCase())); if (taken.has(plan.summary.toUpperCase())) throw syncErr('sum_name', plan.summary);
+  plan.sheets.forEach((x) => { if (!sheetByName(book, x.name)) throw syncErr('sum_gone', x.name); });
+  const sb = new StyleBook(), kit = bookKit(sb), sm = kit.teamSheet(plan.summary), date = ddmmyyyy(new Date());
+  const o = kit.teamBlock(sm, plan.title, plan.sheets, 1, 1); kit.teamLegend(sm, o.r, date);
+  const styles = mergeStyles(book, sb, kit.dxfs), ser = new XMLSerializer();
+  plan.sheets.filter((x) => x.add).forEach((x) => addResultColumn(book, sheetByName(book, x.name), x, styles));
+  addSheet(book, plan.summary, ser.serializeToString(remapSheetXml(sm.xml(), styles)), false);
+  const meta = { app: 'qa-workspace', kind: 'team-summary', v: 1, summary: plan.summary, made: new Date().toISOString(), map: plan.map || {}, sheets: plan.sheets.map((x) => ({ name: x.name, idCol: x.idCol, resCol: x.resCol, first: x.first, last: x.last == null ? null : x.last, on: true, added: !!x.add })).concat((plan.off || []).map((n) => ({ name: n, on: false }))) };
+  addSheet(book, SUM_META, sumMetaSheet(meta).xml(), false, 'veryHidden');
+  orderSheets(book, [plan.summary]);
+  /* only the Summary tab is selected (two selected tabs would open as a group, and typing would go into both) */
+  book.sheets.forEach((x) => { if (x.name === plan.summary || !x.path || !isWorksheet(book, x)) return; const d = book.doc(x.path); if (!d) return; [...d.getElementsByTagNameNS(NS.main, 'sheetView')].forEach((v) => { if (v.getAttribute('tabSelected')) { v.removeAttribute('tabSelected'); book.dirty.add(x.path); } }); });
+  const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath);
+  tidyStyles(book);
+  return { bytes: await bookBytes(book), stats: { sheets: plan.sheets.length, added: plan.sheets.filter((x) => x.add).map((x) => x.name), cases: plan.sheets.reduce((n, x) => n + x.cv.total, 0) } };
+}
+/* read the result back before it is handed over: every part parses, Summary first, the note, every counted sheet, every new heading */
+async function checkTeamBuild(bytes, plan) {
+  const bad = [], book = await openBook(bytes);
+  book.files.forEach((v, k) => { if (/\.(xml|rels|vml)$/.test(k)) { const d = new DOMParser().parseFromString(new TextDecoder().decode(v), 'application/xml'); if (d.getElementsByTagName('parsererror').length) bad.push(k); } });
+  if (!book.sheets.length || book.sheets[0].name !== plan.summary) bad.push('order');
+  const m = readSumMeta(book); if (!m || m.summary !== plan.summary) bad.push('note');
+  plan.sheets.forEach((x) => { const sh = sheetByName(book, x.name); if (!sh) { bad.push('missing ' + x.name); return; } if (x.add && grid(book, sh).get(x.head, x.resCol) !== SUM_RES) bad.push('heading ' + x.name); });
+  return bad;
+}
 /* the standard Story sheet with placeholders: a starting point for a team template */
+/* ---------------- "Merge testers' files into the standard template" ----------------
+   Every tester writes in a file of their own: the standard layout, or the team's own. All their test cases are read, put in the
+   standard columns, grouped by Story (one sheet per Story, even when several testers wrote for it) and written to a NEW workbook:
+   Summary, Index and one sheet per Story. Text only — pictures, comments and colours stay in the source files.
+   A source column that matches no standard column goes into Remark with its heading, so no text is dropped. */
+const MRG_TGT = [ /* heading → standard column (index in TC_COLS), tried in this order */
+  [8, /^(tester|tested\s*by|executed\s*by|assigned\s*to|assignee|ผู้ทดสอบ|ผู้เทส)$/i],
+  [17, /\bba\b|business\s*analyst/i],
+  [11, /sizing|\bsize\b|effort|man[\s-]*days?/i],
+  [14, /manual|automat/i],
+  [13, /error\s*handling|err\.?\s*handling|^y\s*\/\s*n$/i],
+  [12, /^p\s*\/\s*n$|positive.*negative|pos.*neg/i],
+  [10, /validat|verif/i],
+  [9, /priorit|severity|importance|ความสำคัญ/i],
+  [15, /defect|\bbugs?\b/i],
+  [16, /remarks?|notes?|comments?|หมายเหตุ|ความเห็น/i],
+  [2, /pre[\s-]*condition|prerequisite|test\s*data|เงื่อนไขก่อน|ข้อมูลทดสอบ/i],
+  [4, /expect|คาดหวัง/i],
+  [3, /\bsteps?\b|procedure|action|ขั้นตอน|วิธี(การ)?ทดสอบ/i],
+  [6, /^(link|url|reference(\s*link)?|evidence|ลิงก์|ลิงค์)/i],
+  [1, /description|scenario|summary|title|objective|รายละเอียด|ชื่อ|หัวข้อ|คำอธิบาย|สถานการณ์/i]
+];
+const STORY_COL_RE = /^(story|user\s*story|story\s*(key|id|no\.?)|jira(\s*(key|id|no\.?|ticket))?|ticket(\s*no\.?)?|issue\s*key|us)$/i;
+const JIRA_KEY_ONE = /[A-Z][A-Z0-9_]{1,9}-\d+/i, JIRA_KEY_EXACT = /^[A-Z][A-Z0-9_]{1,9}-\d+$/i;
+const STD_NAMES = TC_COLS.map((c) => resNorm(c[0]));
+const sheetSafe = (t) => cleanText(t).replace(/[\\/:*?\[\]'"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
+const sheetTitle = (n) => cleanText(String(n).replace(/[A-Z][A-Z0-9_]{1,9}-\d+/g, '').replace(/\(\s*[,;\s]*\)/g, '').replace(/[\s,;()\-_]+$/g, '').replace(/^[\s,;()\-_]+/g, '')).trim();
+const storyName = (k) => { const t = String(k == null ? '' : k).trim(); return JIRA_KEY_EXACT.test(t) ? t.toUpperCase() : t; };
+const testerOf = (name) => String(name).replace(/\.xlsx$/i, '').replace(/\s*\(\d{1,3}\)$/, '').replace(/[_]+/g, ' ').trim();
+/* the default for one source column: the standard column its heading names, else Remark (when it holds text), else not copied */
+function mergeDefault(a, c) {
+  if (a.std) return c < TC_COLS.length ? 'c' + c : 'skip';
+  const t = a.heads.get(c) || '', hit = MRG_TGT.find(([, re]) => re.test(t));
+  return hit ? 'c' + hit[0] : a.caseRows.some((r) => cellNorm(a.g.get(r, c))) ? 'fold' : 'skip';
+}
+/* the columns that can be matched: every heading, and every column that holds text in a test-case row */
+function mergeCols(a) {
+  const set = new Set(a.heads.keys()); a.caseRows.forEach((r) => { const o = a.g.rows.get(r); if (o) o.cells.forEach((_, c) => { if (c < 200 && cellNorm(a.g.get(r, c))) set.add(c); }); });
+  a.mcols = [...set].filter((c) => !a.std || c < TC_COLS.length).sort((x, y) => x - y);
+  a.mcols.forEach((c) => { if (!a.tgt.has(c)) a.tgt.set(c, mergeDefault(a, c)); });
+  /* rows with text but no test case no.: not merged, so they are counted and shown */
+  const end = a.last == null ? Infinity : a.last, ids = new Set(a.caseRows); a.noId = 0;
+  [...a.g.rows.keys()].forEach((r) => { if (r < a.first || r > end || ids.has(r)) return; const o = a.g.rows.get(r); if ([...o.cells.keys()].some((c) => c < 200 && cellNorm(a.g.get(r, c)))) a.noId++; });
+}
+const mergeRecount = (a) => { teamCount(a); mergeCols(a); };
+function mergeSheet(book, sh) {
+  const a = teamAnalyze(book, sh); if (!a.ok) return a;
+  let n = 0; STD_NAMES.forEach((t, i) => { if (resNorm(a.heads.get(i)) === t) n++; });
+  a.std = n >= 12; a.cov = a.std; a.tgt = new Map(); a.open = false;
+  a.title = a.std ? cleanText(a.g.get(1, 1)).replace(UPDATED_RE, '').trim() : sheetTitle(sh.name);
+  a.story = a.std ? sh.name : (a.keys[0] || sh.name);
+  a.storyCol = null; if (!a.std) a.heads.forEach((t, c) => { if (a.storyCol == null && c !== a.idCol && c !== a.resCol && STORY_COL_RE.test(t)) a.storyCol = c; });
+  mergeCols(a); if (a.storyCol != null) a.tgt.set(a.storyCol, 'skip');
+  return a;
+}
+/* open one tester's file: every sheet with the page's best reading of it */
+async function mergeInspect(bytes) {
+  const book = await openBook(bytes), meta = readSumMeta(book), skip = new Set([SUM_META.toUpperCase(), META_SHEET.toUpperCase()]); if (meta && meta.summary) skip.add(meta.summary.toUpperCase());
+  const ws = book.sheets.filter((x) => isWorksheet(book, x) && !skip.has(x.name.toUpperCase())); if (!ws.length) throw syncErr('tpl_no_sheet');
+  const sheets = ws.map((x) => mergeSheet(book, x)); if (!sheets.some((a) => a.ok)) throw syncErr('mrg_none');
+  return { sheets };
+}
+/* one test case of a source sheet, in the 18 standard columns (+ the coverage matrix of a file made by this page) */
+function mergeRow(a, r, eff, tester) {
+  const g = a.g, v = new Array(TC_COLS.length).fill(''), cov = new Map(), fold = [], put = (i, t) => { v[i] = v[i] ? v[i] + '\n' + t : t; };
+  a.mcols.forEach((c) => {
+    if (c === a.idCol || c === a.storyCol || (!a.add && c === a.resCol)) return;
+    const t = a.tgt.get(c); if (!t || t === 'skip') return;
+    const x = cleanText(String(g.get(r, c)).replace(/\r\n?/g, '\n')).trim(); if (x === '') return;
+    if (t === 'fold') fold.push((a.heads.get(c) || 'Column ' + colName(c)) + ': ' + x); else put(+t.slice(1), x);
+  });
+  if (fold.length) put(16, fold.join('\n'));
+  v[0] = cleanText(g.get(r, a.idCol)).trim();
+  const raw = a.add || a.resCol == null ? '' : cleanText(g.get(r, a.resCol)).trim(); v[7] = raw === '' ? 'Not Start' : (eff(raw) || raw);
+  if (a.cov) for (let c = COV_FIRST; c <= COV_LAST; c++) { const x = cleanText(g.get(r, c)).trim(); if (x) cov.set(c, x); }
+  /* the first row a file made by this page starts with (TC_KEY_01, Not Start, nothing else): not a test case yet */
+  const bare = a.std && /^TC_.+_\d+$/i.test(v[0]) && v.every((x, i) => i === 0 || i === 7 || x === '') && !cov.size && v[7] === 'Not Start';
+  if (!v[8] && tester) v[8] = cleanText(tester).trim();
+  return { v, cov, bare };
+}
+/* every chosen sheet of every file → the Stories of the new workbook */
+function mergeCollect(m) {
+  const eff = effStatus(m.map), map = new Map(), notes = { bare: 0, noId: 0 }; let total = 0;
+  const story = (key, a, f) => { const nm = storyName(key), id = (sheetSafe(nm) || 'Sheet').toUpperCase(); let s = map.get(id); if (!s) { s = { id, key: nm, name: '', title: '', src: '', cases: [], files: new Set() }; map.set(id, s); } if (!s.src && a.title && a.storyCol == null && a.title !== a.story) s.src = a.title; s.files.add(f.name); return s; }; /* a sheet that holds several Stories has no title for each of them */
+  m.files.forEach((f) => f.sheets.forEach((a) => {
+    if (!a.ok || !a.on) return; notes.noId += a.noId || 0;
+    if (a.storyCol == null) story(a.story, a, f);
+    a.caseRows.forEach((r) => {
+      const c = mergeRow(a, r, eff, f.tester); if (c.bare) { notes.bare++; return; }
+      let key = a.story; if (a.storyCol != null) { const q = String(a.g.get(r, a.storyCol)).match(JIRA_KEY_ONE); if (q) key = q[0]; }
+      story(key, a, f).cases.push(c); total++;
+    });
+  }));
+  const stories = [...map.values()], taken = new Set(['SUMMARY', 'INDEX', SUM_META.toUpperCase(), META_SHEET.toUpperCase()]), dups = [];
+  stories.forEach((s) => {
+    let base = sheetSafe(s.key) || 'Story', nm = base; for (let i = 2; taken.has(nm.toUpperCase()); i++) nm = base.slice(0, 31 - String(i).length - 1).trim() + ' ' + i;
+    taken.add(nm.toUpperCase()); s.name = nm; s.title = m.titles && Object.prototype.hasOwnProperty.call(m.titles, s.id) ? m.titles[s.id] : s.src;
+    const seen = new Map(); s.cases.forEach((c) => { const k = c.v[0].toLowerCase(); seen.set(k, (seen.get(k) || 0) + 1); });
+    seen.forEach((n, k) => { if (n > 1) dups.push({ story: s.name, id: s.cases.find((c) => c.v[0].toLowerCase() === k).v[0], n }); });
+    if (m.renum) { const pad = Math.max(2, String(s.cases.length).length); s.cases.forEach((c, i) => { const old = c.v[0], nid = tcId(s.name, i + 1, pad); c.v[0] = nid; c.v[16] = ('Original ID: ' + old) + (c.v[16] ? '\n' + c.v[16] : ''); }); }
+    s.counts = new Array(STAT.length).fill(0); s.other = 0; s.cases.forEach((c) => { const i = STAT.findIndex((y) => y[0] === c.v[7]); if (i >= 0) s.counts[i]++; else s.other++; });
+    if (!s.cases.length) { s.counts[STAT.findIndex((y) => y[0] === 'Not Start')] = 1; }
+  });
+  return { stories, notes, total, dups: m.renum ? [] : dups };
+}
+/* the new workbook: Summary + Index + one sheet per Story, test cases filled in */
+function buildMerged(m) {
+  const plan = mergeCollect(m); if (!plan.stories.length) throw syncErr('mrg_empty');
+  const rows = plan.stories.map((s) => ({ key: s.name, summary: s.title, epic: '', total: s.cases.length || 1, counts: s.counts, cases: s.cases.length ? s.cases : null, remark: clipText('From ' + [...s.files].join(', '), 150) }));
+  const res = buildWorkbook([{ name: cleanText(m.group).trim() || 'Merged test cases', rows }], { pad: 2 });
+  return { res, plan };
+}
+const clipText = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+/* read the result back before it is handed over: every part parses, every Story sheet holds its test cases in order */
+async function checkMerged(bytes, plan) {
+  const bad = [], book = await openBook(bytes);
+  book.files.forEach((v, k) => { if (/\.(xml|rels|vml)$/.test(k)) { const d = new DOMParser().parseFromString(new TextDecoder().decode(v), 'application/xml'); if (d.getElementsByTagName('parsererror').length) bad.push(k); } });
+  const names = book.sheets.map((x) => x.name); if (names[0] !== 'Summary' || names[1] !== 'Index') bad.push('order');
+  plan.stories.forEach((s) => {
+    const sh = sheetByName(book, s.name); if (!sh) { bad.push('missing ' + s.name); return; }
+    const g = grid(book, sh); s.cases.forEach((c, i) => { if (g.get(TC_FIRST + i, 0) !== c.v[0] || g.get(TC_FIRST + i, TC_RESULT_COL) !== c.v[7]) bad.push(s.name + ' row ' + (TC_FIRST + i)); });
+  });
+  return bad.slice(0, 8);
+}
 function starterTemplate() {
   const sb = new StyleBook(), kit = bookKit(sb), t = ticketSheet(sb, '{{KEY}}', '{{SUMMARY}}', 2); t.name = 'Test case'; t.sel = true;
   const files = [
@@ -2514,23 +2896,294 @@ S.mode = 'sprint'; S.scopeItems = []; S.scopeCache = {}; S.upd = null;
 const updMode = () => !!(S.job === 'update');
 const updReady = () => !!(updMode() && S.upd && S.upd.info);
 function setJob(j) {
-  S.job = j === 'update' ? 'update' : 'new'; $('#jobNew').checked = S.job === 'new'; $('#jobUpd').checked = S.job === 'update';
-  $('#updBox').hidden = S.job !== 'update'; renderTpl();
+  S.job = j === 'update' || j === 'sum' || j === 'merge' ? j : 'new'; $('#jobNew').checked = S.job === 'new'; $('#jobUpd').checked = S.job === 'update'; $('#jobSum').checked = S.job === 'sum'; $('#jobMerge').checked = S.job === 'merge';
+  $('#updBox').hidden = S.job !== 'update'; $('#sumBox').hidden = S.job !== 'sum'; $('#mrgBox').hidden = S.job !== 'merge'; document.body.classList.toggle('job-sum', S.job === 'sum'); document.body.classList.toggle('job-merge', S.job === 'merge'); renderTpl(); renderSum(); renderMrg();
   jobLabels(); if (S.blocks.length) { if (updReady()) annotate(); renderBlocks(); } else renderPreview();
 }
 function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx');
   $('#s5h').textContent = u ? L('Update the file you chose', 'อัปเดตไฟล์ที่เลือก') : L('Create test case & test coverage matrix', 'สร้าง Test case และ Test coverage matrix');
-  $('#pageTitle').textContent = u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create an Excel template from Jira', 'สร้าง Excel template จาก Jira');
+  { const sub = $('#pageSub'); const tool = S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every sheet’s results. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
+    if (tool) { sub.textContent = tool[0]; sub.dataset.sum = '1'; } else if (sub.dataset.sum) { delete sub.dataset.sum; const e = STATIC.find((x) => x[0] === '.sub'); if (e && sub._en) sub.textContent = LANG === 'th' ? e[2] : sub._en.text; } }
+  $('#pageTitle').textContent = S.job === 'sum' ? L('Add a Summary to a team’s test-case file', 'เพิ่ม Summary ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create an Excel template from Jira', 'สร้าง Excel template จาก Jira');
   $('#fChg').hidden = $('#fChgLbl').hidden = !updReady();
   $('#btnTsv').hidden = $('#tsvHint').hidden = u;
 }
 document.querySelectorAll('input[name=job]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setJob(r.value); }));
+
+/* ================= Add a Summary to a team's own file (page side) ================= */
+S.sum = null;
+const RESMAP_KEY = 'qaws.resMap'; /* what each result word counts as, chosen on this computer */
+async function pickSumFile(f) {
+  setMsg('#sumMsg', ''); S.sum = null; renderSum();
+  if (!f) return;
+  if (!/\.xlsx$/i.test(f.name)) { setMsg('#sumMsg', 'bad', () => L('Choose the .xlsx file (Excel workbook) — “' + f.name + '” is not one', 'เลือกไฟล์ .xlsx (Excel workbook) — “' + f.name + '” ไม่ใช่ไฟล์ .xlsx')); return; }
+  if (f.size > 80 * 1024 * 1024) { setMsg('#sumMsg', 'bad', SYNC_MSG.too_big); return; }
+  setMsg('#sumMsg', '', () => L('Reading the file…', 'กำลังอ่านไฟล์…'));
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer()), info = await inspectTeamFile(bytes);
+    S.sum = { name: f.name, bytes, info, map: Object.assign({}, store.get(RESMAP_KEY, {}) || {}, info.map), fname: cleanDownloadName(f.name) };
+    setMsg('#sumMsg', ''); renderSum();
+  } catch (e) { setMsg('#sumMsg', 'bad', () => syncText(e)); }
+}
+$('#sumFile').addEventListener('click', (e) => { e.target.value = ''; });
+$('#sumFile').addEventListener('change', (e) => pickSumFile(e.target.files && e.target.files[0]));
+function renderSum() {
+  const v = $('#sumView'); if (!v) return; v.replaceChildren(); const s = S.sum; if (!s || S.job !== 'sum') return;
+  const info = s.info, ok = info.sheets.filter((a) => a.ok), other = info.sheets.filter((a) => !a.ok), on = ok.filter((a) => a.on), eff = effStatus(s.map);
+  const facts = h('div', { class: 'facts', id: 'sumFacts' }, h('b', { text: s.name }), ' — ' + L(pl(ok.length, 'test-case sheet', 'test-case sheets') + ' found', 'พบ sheet test case ' + ok.length + ' sheet'));
+  if (other.length) facts.append(h('br'), L('Left as they are (no test-case header row): ', 'ไม่แตะ (ไม่มีแถวหัวตาราง test case): ') + other.map((a) => a.name).join(', '));
+  if (info.meta) facts.append(h('br'), L('This file already has a Summary made here (“' + info.summary + '”). It is made again — anything typed in that sheet is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”) จะสร้างใหม่แทน — สิ่งที่พิมพ์ไว้ใน sheet นั้นจะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว'));
+  v.append(facts);
+  /* 1. the sheets */
+  const colOpt = (a, c) => colName(c) + (a.heads.get(c) ? ' · ' + a.heads.get(c) : '');
+  const keep = (a, k) => { S.sumFocus = { sheet: a.name, k }; };
+  const tb = h('tbody');
+  ok.forEach((a) => {
+    const re = () => { teamCount(a); renderSum(); };
+    const cb = h('input', { type: 'checkbox', checked: a.on, 'data-k': 'on', 'aria-label': L('Count “' + a.name + '”', 'นับ “' + a.name + '”'), onchange: (e) => { a.on = e.target.checked; keep(a, 'on'); renderSum(); } });
+    const idSel = h('select', { 'data-k': 'id', 'aria-label': L('Test case ID column of “' + a.name + '”', 'คอลัมน์รหัส test case ของ “' + a.name + '”'), onchange: (e) => { a.idCol = +e.target.value; if (!a.add && a.resCol === a.idCol) { a.add = true; a.resCol = null; } keep(a, 'id'); re(); } },
+      ...a.cols.map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: x.c === a.idCol })));
+    const resSel = h('select', { 'data-k': 'res', 'aria-label': L('Test Result column of “' + a.name + '”', 'คอลัมน์ผลเทสของ “' + a.name + '”'), onchange: (e) => { if (e.target.value === 'add') { a.add = true; a.resCol = null; } else { a.add = false; a.resCol = +e.target.value; } keep(a, 'res'); re(); } },
+      h('option', { value: 'add', text: L('New column ' + colName(a.addCol) + ' · Test Result', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result'), selected: a.add }),
+      ...a.cols.filter((x) => x.c !== a.idCol).map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: !a.add && x.c === a.resCol })));
+    const fi = h('input', { type: 'number', 'data-k': 'first', min: String(a.head + 1), max: '1048575', value: String(a.first), 'aria-label': L('First test-case row of “' + a.name + '”', 'แถวแรกของ test case ใน “' + a.name + '”'),
+      onchange: (e) => { const n = Math.floor(+e.target.value); if (n > a.head && n < 1048576) { a.first = n; if (a.last != null && a.last < n) a.last = null; } keep(a, 'first'); re(); } });
+    const la = h('input', { type: 'number', 'data-k': 'last', min: String(a.first), max: '1048576', value: a.last == null ? '' : String(a.last), placeholder: L('end', 'ท้ายสุด'), 'aria-label': L('Last test-case row of “' + a.name + '” (empty = to the end)', 'แถวสุดท้ายของ test case ใน “' + a.name + '” (ว่าง = ถึงท้ายสุด)'),
+      onchange: (e) => { const t = e.target.value.trim(), n = Math.floor(+t); if (t === '') a.last = null; else if (n >= a.first && n <= 1048576) a.last = n; keep(a, 'last'); re(); } });
+    tb.append(h('tr', { class: a.on ? '' : 'off', 'data-sheet': a.name },
+      h('td', { 'data-l': L('Count', 'นับ') }, cb),
+      h('td', { 'data-l': 'Sheet' }, h('b', { text: a.name }), a.hidden ? h('span', { class: 'hint', text: ' ' + L('(hidden)', '(ซ่อนอยู่)') }) : null),
+      h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(a.cases) }),
+      h('td', { 'data-l': L('Test case ID', 'รหัส test case') }, idSel),
+      h('td', { 'data-l': 'Test Result' }, resSel),
+      h('td', { 'data-l': L('Rows', 'แถว') }, h('span', { class: 'sumrows' }, fi, '–', la))));
+  });
+  const sec1 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS1' }, h('h3', { id: 'sumS1', text: L('1. Sheets to count', '1. Sheet ที่จะนับ') }),
+    h('p', { class: 'hint', text: L('Check the columns the page found. A sheet without a result column gets a “Test Result” column after its last column. Test-case rows = rows with something in the ID column.', 'ตรวจคอลัมน์ที่หน้าเว็บหาให้ sheet ไหนไม่มีคอลัมน์ผลเทส จะเพิ่มคอลัมน์ “Test Result” ต่อจากคอลัมน์สุดท้ายให้ · แถว test case = แถวที่มีค่าในคอลัมน์รหัส') }),
+    h('div', { class: 'sumwrap' }, h('table', { class: 'sumtbl', id: 'sumTbl' }, h('thead', {}, h('tr', {}, ...[L('Count', 'นับ'), 'Sheet', L('Test cases', 'Test case'), L('Test case ID column', 'คอลัมน์รหัส test case'), L('Test Result column', 'คอลัมน์ผลเทส'), L('Test-case rows', 'แถว test case')].map((t) => h('th', { scope: 'col', text: t })))), tb)));
+  /* 2. the words used for results */
+  const vals = new Map(); let blank = 0; on.forEach((a) => { blank += a.blank; a.vals.forEach((n, x) => vals.set(x, (vals.get(x) || 0) + n)); });
+  const sec2 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS2' }, h('h3', { id: 'sumS2', text: L('2. What each result counts as', '2. ผลเทสแต่ละคำนับเป็นอะไร') }),
+    h('p', { class: 'hint', text: L('The words written in the result columns. The file is not changed: the Summary formulas count each word as the value chosen here. The choice is remembered on this computer.', 'คำที่เขียนในคอลัมน์ผลเทส ไฟล์ไม่ถูกแก้ — สูตรใน Summary จะนับแต่ละคำตามที่เลือกตรงนี้ และเครื่องนี้จะจำตัวเลือกไว้') }));
+  if (vals.size) {
+    const vb = h('tbody');
+    [...vals.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).forEach(([x, n]) => {
+      const st = eff(x), k = resNorm(x);
+      const sel = h('select', { 'data-v': x, 'aria-label': L('“' + x + '” counts as', '“' + x + '” นับเป็น'), onchange: (e) => { s.map[k] = e.target.value; const m = store.get(RESMAP_KEY, {}) || {}; m[k] = e.target.value; store.set(RESMAP_KEY, m); S.sumFocus = { v: x }; renderSum(); } },
+        ...STAT.map(([y]) => h('option', { value: y, text: y, selected: st === y })), h('option', { value: '', text: L('Not counted', 'ไม่นับ'), selected: !st }));
+      vb.append(h('tr', { class: st ? '' : 'warn' }, h('td', { 'data-l': L('Written', 'ที่เขียน') }, h('b', { text: x.trim() === x ? x : '“' + x + '”' })), h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(n) }), h('td', { 'data-l': L('Counts as', 'นับเป็น') }, sel, st ? null : h('span', { class: 'hint', text: ' ' + L('not recognised — choose one', 'ไม่รู้จักคำนี้ — เลือกให้') }))));
+    });
+    sec2.append(h('div', { class: 'sumwrap' }, h('table', { class: 'sumtbl', id: 'sumVals' }, h('thead', {}, h('tr', {}, ...[L('Written', 'ที่เขียน'), L('Test cases', 'Test case'), L('Counts as', 'นับเป็น')].map((t) => h('th', { scope: 'col', text: t })))), vb)));
+  }
+  sec2.append(h('p', { class: 'hint', id: 'sumBlank', text: !vals.size ? L('No results written yet — every test case counts as Not Start until a result is chosen.', 'ยังไม่มีผลเทส — ทุก test case นับเป็น Not Start จนกว่าจะเลือกผล') : blank ? L(pl(blank, 'test case has', 'test cases have') + ' no result yet — counted as Not Start.', 'test case ที่ยังไม่มีผล ' + blank + ' รายการ — นับเป็น Not Start') : '' }));
+  /* 3. save */
+  const adds = on.filter((a) => a.add).map((a) => a.name + ' (' + colName(a.addCol) + ')');
+  const fn = h('input', { type: 'text', id: 'sumFname', size: '38', maxlength: '160', value: s.fname, 'aria-describedby': 'sumFnameMsg', oninput: (e) => { s.fname = e.target.value; const r = fnameCheck(s.fname), m = $('#sumFnameMsg'); m.textContent = r.text; m.className = 'field-msg' + (r.ok ? '' : ' bad'); } });
+  const btn = h('button', { type: 'button', id: 'btnSum', disabled: !on.length, onclick: () => buildSum() }, L('Add Summary and save', 'เพิ่ม Summary แล้วบันทึก'));
+  const sec3 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS3' }, h('h3', { id: 'sumS3', text: L('3. Save', '3. บันทึก') }),
+    h('p', { class: 'hint', id: 'sumWhat', text: on.length ? L('The “' + info.summary + '” sheet goes first and counts ' + pl(on.length, 'sheet', 'sheets') + ' (' + pl(on.reduce((n, a) => n + a.cases, 0), 'test case', 'test cases') + ')' + (adds.length ? '; a Test Result column is added to ' + adds.join(', ') : '') + '. Everything else in the file stays as it is. The file you chose is not changed: a new copy is saved.', 'sheet “' + info.summary + '” จะอยู่หน้าแรก นับ ' + on.length + ' sheet (' + on.reduce((n, a) => n + a.cases, 0) + ' test case)' + (adds.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + adds.join(', ') : '') + ' ส่วนอื่นของไฟล์คงเดิม ไฟล์ที่เลือกไม่ถูกแก้ — จะบันทึกเป็นสำเนาใหม่') : L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet') }),
+    h('div', { class: 'row' }, h('label', { for: 'sumFname', text: L('File name', 'ชื่อไฟล์') }), fn, btn), h('div', { id: 'sumFnameMsg', class: 'field-msg', role: 'status', 'aria-live': 'polite' }));
+  v.append(sec1, sec2, sec3);
+  const f = S.sumFocus; S.sumFocus = null;
+  if (f) { const el = f.v != null ? [...v.querySelectorAll('select[data-v]')].find((x) => x.dataset.v === f.v) : [...v.querySelectorAll('tr[data-sheet]')].filter((x) => x.dataset.sheet === f.sheet).map((x) => x.querySelector('[data-k="' + f.k + '"]'))[0]; if (el) el.focus(); }
+}
+/* the plan for the file: the chosen sheets with their columns, the words each status counts, and today's numbers */
+function sumPlan() {
+  const s = S.sum, info = s.info, eff = effStatus(s.map), on = info.sheets.filter((a) => a.ok && a.on), terms = teamTerms(on, eff), NS_I = STAT.findIndex((x) => x[0] === 'Not Start');
+  const sheets = on.map((a) => {
+    const counts = new Array(9).fill(0); let other = 0; counts[NS_I] += a.blank;
+    a.vals.forEach((n, x) => { const i = STAT.findIndex((y) => y[0] === eff(x)); if (i >= 0) counts[i] += n; else other += n; });
+    const resCol = a.add ? a.addCol : a.resCol;
+    return { name: a.name, head: a.head, first: a.first, last: a.last, idCol: a.idCol, resCol, add: a.add, lastCase: a.lastCase, keys: a.keys, terms, cv: { total: a.cases, counts, other },
+      remark: 'ID in column ' + colName(a.idCol) + ', result in column ' + colName(resCol) + (a.add ? ' (added)' : '') + ', test cases from row ' + a.first + (a.last ? ' to ' + a.last : '') };
+  });
+  const map = {}; Object.keys(s.map).forEach((k) => { if (s.map[k] !== autoStatus(k)) map[k] = s.map[k]; });
+  return { title: 'Test cases by sheet — ' + s.name.replace(/\.xlsx$/i, ''), summary: info.summary, replace: info.meta ? info.summary : null, map, sheets, off: info.sheets.filter((a) => a.ok && !a.on).map((a) => a.name) };
+}
+async function buildSum() {
+  const s = S.sum; if (!s) return;
+  const on = s.info.sheets.filter((a) => a.ok && a.on);
+  if (!on.length) { setMsg('#sumMsg', 'bad', () => L('Tick at least one sheet to count.', 'ติ๊กอย่างน้อย 1 sheet')); return; }
+  const same = on.find((a) => !a.add && a.resCol === a.idCol); if (same) { setMsg('#sumMsg', 'bad', () => L('“' + same.name + '”: the Test Result column cannot be the test case ID column.', '“' + same.name + '”: คอลัมน์ผลเทสต้องไม่ใช่คอลัมน์รหัส test case')); return; }
+  const fn = fnameCheck(s.fname); if (!fn.ok) { const m = $('#sumFnameMsg'); m.textContent = fn.text; m.className = 'field-msg bad'; $('#sumFname').focus(); return; }
+  const filename = fn.name; let handle = null;
+  if (!S.dl && typeof window.showSaveFilePicker === 'function' && window.isSecureContext) {
+    try { handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); }
+    catch (e) { if (e && e.name === 'AbortError') { setMsg('#sumMsg', 'warn', () => L('Cancelled — nothing was saved.', 'ยกเลิกแล้ว — ยังไม่ได้บันทึกอะไร')); return; } handle = null; }
+  }
+  $('#btnSum').disabled = true; setMsg('#sumMsg', '', () => L('Adding the Summary…', 'กำลังเพิ่ม Summary…'));
+  try {
+    const plan = sumPlan(), out = await buildTeamSummary(s.bytes, plan), bad = await checkTeamBuild(out.bytes, plan);
+    if (bad.length) { const d = bad.join(', '); setMsg('#sumMsg', 'bad', () => L('The file is incomplete (' + d + ') — it was not saved', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้บันทึก')); return; }
+    let saved = filename, how = 'download';
+    if (S.dl) { await S.dl.save({ filename, data: out.bytes.slice().buffer }); how = 'app'; }
+    else if (handle) { const w = await handle.createWritable(); await w.write(out.bytes); await w.close(); saved = handle.name; how = 'picker'; }
+    else browserSave(filename, out.bytes);
+    const st = out.stats, added = st.added, summary = plan.summary;
+    S.sum = { name: saved, bytes: out.bytes, info: await inspectTeamFile(out.bytes), map: s.map, fname: saved }; renderSum();
+    const where = () => (how === 'picker' ? L('Saved as “' + saved + '”.', 'บันทึกเป็น “' + saved + '” แล้ว') : L('Passed to your browser to save (usually to Downloads).', 'ส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติอยู่ในโฟลเดอร์ Downloads)'));
+    setMsg('#sumMsg', 'ok', () => [where() + ' ' + L('The “' + summary + '” sheet counts ' + pl(st.sheets, 'sheet', 'sheets') + ' (' + pl(st.cases, 'test case', 'test cases') + ')' + (added.length ? '; a Test Result column was added to ' + added.join(', ') : '') + '. Nothing else in the file was changed.', 'sheet “' + summary + '” นับ ' + st.sheets + ' sheet (' + st.cases + ' test case)' + (added.length ? ' และเพิ่มคอลัมน์ Test Result ให้ ' + added.join(', ') : '') + ' ส่วนอื่นของไฟล์ไม่ถูกแก้'),
+      L('Next: open it once in Excel or Google Sheets — the counts are formulas, worked out when the file opens.', 'ต่อไป: เปิดไฟล์ใน Excel หรือ Google Sheets 1 ครั้ง — ตัวเลขเป็นสูตร จะคำนวณตอนเปิดไฟล์'),
+      L('Put it back where the team works, when nobody is editing it: SharePoint / OneDrive → ⋯ → Check out, upload this file into the same folder → “Replace”, then Check in. Google Sheets → File → Import → Upload → “Replace spreadsheet”.', 'เอาไฟล์กลับไปที่ที่ทีมใช้ ตอนที่ไม่มีใครแก้อยู่: SharePoint / OneDrive → ⋯ → Check out แล้วอัปโหลดไฟล์นี้ในโฟลเดอร์เดิม → “Replace” แล้ว Check in · Google Sheets → File → Import → Upload → “Replace spreadsheet”'),
+      L('Sheets added later? Choose the file here again: the Summary is made again with them.', 'เพิ่ม sheet ทีหลัง? เลือกไฟล์ที่นี่อีกครั้ง Summary จะสร้างใหม่รวม sheet ใหม่ให้')].join('\n'));
+  } catch (e) { setMsg('#sumMsg', 'bad', () => (e && e.name === 'NotAllowedError' ? L('The browser did not allow saving there — try again and choose another folder.', 'เบราว์เซอร์ไม่อนุญาตให้บันทึกที่นั่น — ลองใหม่และเลือกโฟลเดอร์อื่น') : syncText(e))); }
+  finally { const b = $('#btnSum'); if (b) b.disabled = !(S.sum && S.sum.info.sheets.some((a) => a.ok && a.on)); }
+}
+/* ================= Merge testers' files into the standard template (page side) ================= */
+S.mrg = null; S.mrgFocus = null;
+const MRG_MAX = 40;
+const mrgNew = () => ({ files: [], seq: 0, map: Object.assign({}, store.get(RESMAP_KEY, {}) || {}), titles: {}, group: 'Merged test cases', renum: false, fname: 'Merged test cases.xlsx' });
+const mrgOpts = () => TC_COLS.map((c, i) => ['c' + i, c[0]]).filter(([k]) => k !== 'c0' && k !== 'c7').concat([['fold', L('Remark — with its heading (nothing is lost)', 'Remark — พร้อมหัวข้อคอลัมน์ (ข้อมูลไม่หาย)')], ['skip', L('Do not copy', 'ไม่คัดลอก')]]);
+async function addMrgFiles(list) {
+  if (!S.mrg) S.mrg = mrgNew(); const m = S.mrg; let skipped = 0;
+  setMsg('#mrgMsg', '', () => L('Reading the files…', 'กำลังอ่านไฟล์…'));
+  for (const f of list) {
+    if (m.files.some((x) => x.name === f.name && x.size === f.size)) continue;
+    if (m.files.length >= MRG_MAX) { skipped++; continue; }
+    const e = { id: ++m.seq, name: f.name, size: f.size, tester: testerOf(f.name), sheets: [], err: null }; m.files.push(e);
+    if (!/\.xlsx$/i.test(f.name)) e.err = () => L('Not an Excel workbook (.xlsx) — remove it, or choose the .xlsx file', 'ไม่ใช่ Excel workbook (.xlsx) — เอาออก หรือเลือกไฟล์ .xlsx');
+    else if (f.size > 80 * 1024 * 1024) e.err = SYNC_MSG.too_big;
+    else { try { e.sheets = (await mergeInspect(new Uint8Array(await f.arrayBuffer()))).sheets; } catch (x) { e.err = () => syncText(x); } }
+  }
+  if (skipped) setMsg('#mrgMsg', 'warn', () => L('Only ' + MRG_MAX + ' files at a time: ' + pl(skipped, 'file was', 'files were') + ' not added. Merge these first, then merge the result with the rest.', 'รวมได้ครั้งละไม่เกิน ' + MRG_MAX + ' ไฟล์: ไม่ได้เพิ่ม ' + skipped + ' ไฟล์ — รวมชุดนี้ก่อน แล้วเอาผลไปรวมกับที่เหลือ')); else setMsg('#mrgMsg', '');
+  S.mrgFocus = { add: true }; renderMrg();
+}
+$('#mrgFile').addEventListener('click', (e) => { e.target.value = ''; });
+$('#mrgFile').addEventListener('change', (e) => { const l = [...(e.target.files || [])]; if (l.length) addMrgFiles(l); });
+function renderMrg() {
+  const v = $('#mrgView'); if (!v) return; v.replaceChildren(); const m = S.mrg; if (S.job !== 'merge' || !m || !m.files.length) return;
+  const items = []; m.files.forEach((f) => f.sheets.forEach((a) => { if (a.ok) items.push({ f, a }); }));
+  const on = items.filter((x) => x.a.on), eff = effStatus(m.map), key = (x) => 'f' + x.f.id + ':' + x.a.name, focus = (x, k) => { S.mrgFocus = { row: key(x), k }; };
+  const nCases = on.reduce((n, x) => n + x.a.cases, 0);
+  v.append(h('div', { class: 'facts', id: 'mrgFacts' }, h('b', { text: pl(m.files.length, 'file', 'files') }), ' — ' + L(pl(items.length, 'test-case sheet', 'test-case sheets') + ' found, ' + pl(on.length, 'sheet', 'sheets') + ' chosen (' + pl(nCases, 'test case', 'test cases') + ')', 'พบ sheet test case ' + items.length + ' sheet เลือกไว้ ' + on.length + ' sheet (' + nCases + ' test case)')));
+  /* 1. the files */
+  const fl = h('ul', { class: 'mrgfiles', id: 'mrgFiles' });
+  m.files.forEach((f) => {
+    const okN = f.sheets.filter((a) => a.ok).length, left = f.sheets.filter((a) => !a.ok).map((a) => a.name);
+    fl.append(h('li', { 'data-file': String(f.id) },
+      h('div', { class: 'mrgf' }, h('b', { text: f.name }), f.err ? null : h('span', { class: 'hint', text: ' — ' + L(pl(okN, 'test-case sheet', 'test-case sheets') + ' found', 'พบ sheet test case ' + okN + ' sheet') + (left.length ? ' · ' + L('left out: ', 'ไม่ใช้: ') + left.join(', ') : '') })),
+      f.err ? h('div', { class: 'msg bad', role: 'alert', text: f.err() }) : h('label', { class: 'mrgt' }, L('Tester', 'ผู้ทดสอบ'), h('input', { type: 'text', 'data-k': 'tester', maxlength: '60', value: f.tester, 'aria-label': L('Tester of “' + f.name + '”', 'ผู้ทดสอบของ “' + f.name + '”'), oninput: (e) => { f.tester = e.target.value; } })),
+      h('button', { type: 'button', class: 'ghost', 'data-k': 'rm', 'aria-label': L('Remove “' + f.name + '”', 'เอา “' + f.name + '” ออก'), onclick: () => { m.files = m.files.filter((x) => x !== f); S.mrgFocus = { add: true }; renderMrg(); } }, L('Remove', 'เอาออก'))));
+  });
+  v.append(h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS1' }, h('h3', { id: 'mrgS1', text: L('1. Files', '1. ไฟล์') }),
+    h('p', { class: 'hint', text: L('Choose more files any time to add them. The tester name is written in the Tester column of every test case that has none. The files are only read — nothing in them is changed.', 'เลือกไฟล์เพิ่มได้ตลอด · ชื่อผู้ทดสอบจะถูกเขียนในคอลัมน์ Tester ของ test case ที่ยังไม่มีชื่อ · ไฟล์ถูกอ่านอย่างเดียว ไม่มีการแก้ไฟล์ต้นฉบับ') }), fl));
+  if (!items.length) { v.append(h('p', { class: 'hint', id: 'mrgNone', text: L('No test-case sheet found yet. Remove the files that cannot be read, or choose others.', 'ยังไม่พบ sheet test case — เอาไฟล์ที่อ่านไม่ได้ออก หรือเลือกไฟล์อื่น') })); return; }
+  /* 2. the sheets */
+  const tb = h('tbody');
+  items.forEach((x) => {
+    const { f, a } = x, re = () => { mergeRecount(a); renderMrg(); };
+    const pick = [...new Set(a.cols.map((y) => y.c).concat(a.mcols))].filter((c) => !a.std || c < TC_COLS.length).sort((p, q) => p - q), colOpt = (c) => colName(c) + (a.heads.get(c) ? ' · ' + a.heads.get(c) : '');
+    const cb = h('input', { type: 'checkbox', checked: a.on, 'data-k': 'on', 'aria-label': L('Merge “' + a.name + '” of ' + f.name, 'รวม “' + a.name + '” ของ ' + f.name), onchange: (e) => { a.on = e.target.checked; focus(x, 'on'); renderMrg(); } });
+    const story = h('input', { type: 'text', 'data-k': 'story', maxlength: '60', value: a.story, 'aria-label': L('Story of “' + a.name + '”', 'Story ของ “' + a.name + '”'), onchange: (e) => { const t = e.target.value.trim(); if (t) a.story = t; focus(x, 'story'); renderMrg(); } });
+    const idSel = h('select', { 'data-k': 'id', 'aria-label': L('Test case no. column', 'คอลัมน์ test case no.'), onchange: (e) => { a.idCol = +e.target.value; if (!a.add && a.resCol === a.idCol) { a.add = true; a.resCol = null; } if (a.storyCol === a.idCol) a.storyCol = null; focus(x, 'id'); re(); } }, ...pick.map((c) => h('option', { value: String(c), text: colOpt(c), selected: c === a.idCol })));
+    const resSel = h('select', { 'data-k': 'res', 'aria-label': L('Test Result column', 'คอลัมน์ผลเทส'), onchange: (e) => { if (e.target.value === 'none') { a.add = true; a.resCol = null; } else { a.add = false; a.resCol = +e.target.value; } focus(x, 'res'); re(); } },
+      h('option', { value: 'none', text: L('None — every test case starts as Not Start', 'ไม่มี — ทุก test case เริ่มเป็น Not Start'), selected: a.add }), ...pick.filter((c) => c !== a.idCol).map((c) => h('option', { value: String(c), text: colOpt(c), selected: !a.add && c === a.resCol })));
+    const stSel = h('select', { 'data-k': 'storycol', 'aria-label': L('Story column', 'คอลัมน์ Story'), onchange: (e) => { const was = a.storyCol; a.storyCol = e.target.value === 'none' ? null : +e.target.value; if (a.storyCol != null) a.tgt.set(a.storyCol, 'skip'); if (was != null && was !== a.storyCol) a.tgt.set(was, mergeDefault(a, was)); focus(x, 'storycol'); re(); } },
+      h('option', { value: 'none', text: L('None — the whole sheet is one Story', 'ไม่มี — ทั้ง sheet เป็น Story เดียว'), selected: a.storyCol == null }), ...pick.filter((c) => c !== a.idCol && c !== a.resCol).map((c) => h('option', { value: String(c), text: colOpt(c), selected: c === a.storyCol })));
+    const fi = h('input', { type: 'number', 'data-k': 'first', min: String(a.head + 1), max: '1048575', value: String(a.first), 'aria-label': L('First test-case row', 'แถวแรกของ test case'), onchange: (e) => { const n = Math.floor(+e.target.value); if (n > a.head && n < 1048576) { a.first = n; if (a.last != null && a.last < n) a.last = null; } focus(x, 'first'); re(); } });
+    const la = h('input', { type: 'number', 'data-k': 'last', min: String(a.first), max: '1048576', value: a.last == null ? '' : String(a.last), placeholder: L('end', 'ท้ายสุด'), 'aria-label': L('Last test-case row (empty = to the end)', 'แถวสุดท้ายของ test case (ว่าง = ถึงท้ายสุด)'), onchange: (e) => { const t = e.target.value.trim(), n = Math.floor(+t); if (t === '') a.last = null; else if (n >= a.first && n <= 1048576) a.last = n; focus(x, 'last'); re(); } });
+    const tg = h('div', { class: 'mrgcols' });
+    a.mcols.filter((c) => c !== a.idCol && c !== a.storyCol && (a.add || c !== a.resCol)).forEach((c) => {
+      tg.append(h('label', {}, h('span', { text: colName(c) + ' · ' + (a.heads.get(c) || L('(no heading)', '(ไม่มีหัวข้อ)')) }),
+        h('select', { 'data-c': String(c), 'aria-label': L('Where column ' + colName(c) + ' goes', 'คอลัมน์ ' + colName(c) + ' ไปที่'), onchange: (e) => { a.tgt.set(c, e.target.value); focus(x, 'c' + c); renderMrg(); } }, ...mrgOpts().map(([k, t]) => h('option', { value: k, text: t, selected: a.tgt.get(c) === k })))));
+    });
+    const det = h('details', Object.assign({ class: 'mrgset', ontoggle: (e) => { a.open = e.target.open; } }, a.open ? { open: '' } : {}), h('summary', { text: L('Columns and rows', 'คอลัมน์และแถว') }),
+      h('div', { class: 'mrgcols' }, h('label', {}, h('span', { text: L('Test case no. column', 'คอลัมน์ test case no.') }), idSel), h('label', {}, h('span', { text: L('Test Result column', 'คอลัมน์ผลเทส') }), resSel), h('label', {}, h('span', { text: L('Story column', 'คอลัมน์ Story') }), stSel), h('label', {}, h('span', { text: L('Test-case rows', 'แถว test case') }), h('span', { class: 'sumrows' }, fi, '–', la))),
+      h('p', { class: 'hint', text: a.std ? L('Made by this page: the columns are copied as they are, the coverage matrix too.', 'สร้างจากหน้านี้: คัดลอกทุกคอลัมน์ตามเดิม รวม coverage matrix ด้วย') : L('Where each column of this sheet goes in the standard layout:', 'แต่ละคอลัมน์ของ sheet นี้ไปอยู่ที่ไหนใน layout มาตรฐาน:') }), tg);
+    tb.append(h('tr', { class: a.on ? '' : 'off', 'data-row': key(x), 'data-sheet': a.name, 'data-file': String(f.id) },
+      h('td', { 'data-l': L('Merge', 'รวม') }, cb),
+      h('td', { 'data-l': 'Sheet' }, h('b', { text: a.name }), h('span', { class: 'hint', text: ' · ' + f.name + (a.hidden ? ' ' + L('(hidden)', '(ซ่อนอยู่)') : '') })),
+      h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(a.cases) }),
+      h('td', { 'data-l': 'Story' }, story, a.storyCol != null ? h('div', { class: 'hint', text: L('Rows get the Story from column ' + colName(a.storyCol) + '; rows without a Jira key there go to the Story above.', 'แต่ละแถวได้ Story จากคอลัมน์ ' + colName(a.storyCol) + ' · แถวที่ไม่มี Jira key ไปที่ Story ด้านบน') }) : null, !a.std && a.storyCol == null && a.keys.length > 1 ? h('div', { class: 'hint', text: L('The name has ' + a.keys.length + ' Jira keys — all go to ' + a.story + '. Choose a Story column to split them.', 'ชื่อมี Jira key ' + a.keys.length + ' ตัว — ทั้งหมดไปที่ ' + a.story + ' · เลือกคอลัมน์ Story เพื่อแยก') }) : null),
+      h('td', { class: 'wide', 'data-l': L('Settings', 'ตั้งค่า') }, det)));
+  });
+  v.append(h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS2' }, h('h3', { id: 'mrgS2', text: L('2. Sheets to merge', '2. Sheet ที่จะรวม') }),
+    h('p', { class: 'hint', text: L('The page found the columns of each sheet; open “Columns and rows” to change them. A Story is a Jira key in the sheet name or in a Story column; otherwise the sheet name is the Story. Sheets of different testers with the same Story end up in one sheet.', 'หน้าเว็บหาคอลัมน์ของแต่ละ sheet ให้แล้ว เปิด “คอลัมน์และแถว” เพื่อแก้ · Story คือ Jira key ในชื่อ sheet หรือในคอลัมน์ Story ถ้าไม่มีจะใช้ชื่อ sheet · sheet ของ tester คนละคนที่เป็น Story เดียวกันจะรวมเป็น sheet เดียว') }),
+    h('div', { class: 'sumwrap' }, h('table', { class: 'sumtbl', id: 'mrgTbl' }, h('thead', {}, h('tr', {}, ...[L('Merge', 'รวม'), 'Sheet', L('Test cases', 'Test case'), 'Story', L('Settings', 'ตั้งค่า')].map((t) => h('th', { scope: 'col', text: t })))), tb))));
+  /* 3. the words used for results */
+  const vals = new Map(); on.forEach((x) => { x.a.vals.forEach((n, w) => vals.set(w, (vals.get(w) || 0) + n)); });
+  const sec3 = h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS3' }, h('h3', { id: 'mrgS3', text: L('3. What each result is written as', '3. ผลเทสแต่ละคำจะเขียนเป็นอะไร') }),
+    h('p', { class: 'hint', text: L('The new file uses the 9 standard results (the drop-down). Words the page does not know stay as typed, and the Summary shows them in amber. The choice is remembered on this computer.', 'ไฟล์ใหม่ใช้ผลมาตรฐาน 9 ค่า (ตาม drop-down) · คำที่หน้าเว็บไม่รู้จักจะคงตามที่พิมพ์ และ Summary จะแสดงเป็นสีเหลือง · เครื่องนี้จะจำตัวเลือกไว้') }));
+  if (vals.size) {
+    const vb = h('tbody');
+    [...vals.entries()].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])).forEach(([w, n]) => {
+      const st = eff(w), k = resNorm(w);
+      const sel = h('select', { 'data-v': w, 'aria-label': L('“' + w + '” becomes', '“' + w + '” เป็น'), onchange: (e) => { m.map[k] = e.target.value; const mm = store.get(RESMAP_KEY, {}) || {}; mm[k] = e.target.value; store.set(RESMAP_KEY, mm); S.mrgFocus = { v: w }; renderMrg(); } },
+        ...STAT.map(([y]) => h('option', { value: y, text: y, selected: st === y })), h('option', { value: '', text: L('Keep as typed', 'คงตามที่พิมพ์'), selected: !st }));
+      vb.append(h('tr', { class: st ? '' : 'warn' }, h('td', { 'data-l': L('Written', 'ที่เขียน') }, h('b', { text: w.trim() === w ? w : '“' + w + '”' })), h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(n) }), h('td', { 'data-l': L('Becomes', 'เป็น') }, sel, st ? null : h('span', { class: 'hint', text: ' ' + L('not recognised — choose one, or it stays as typed', 'ไม่รู้จักคำนี้ — เลือกให้ ไม่งั้นจะคงตามที่พิมพ์') }))));
+    });
+    sec3.append(h('div', { class: 'sumwrap' }, h('table', { class: 'sumtbl', id: 'mrgVals' }, h('thead', {}, h('tr', {}, ...[L('Written', 'ที่เขียน'), L('Test cases', 'Test case'), L('Becomes', 'เป็น')].map((t) => h('th', { scope: 'col', text: t })))), vb)));
+  } else sec3.append(h('p', { class: 'hint', text: L('No results written yet — every test case starts as Not Start.', 'ยังไม่มีผลเทส — ทุก test case เริ่มเป็น Not Start') }));
+  v.append(sec3);
+  /* 4. the Stories of the new file */
+  const plan = mergeCollect(m), sb = h('tbody');
+  plan.stories.forEach((s) => {
+    const ti = h('input', { type: 'text', 'data-k': 'title', maxlength: '300', value: s.title, 'aria-label': L('Title of ' + s.name, 'ชื่อของ ' + s.name), onchange: (e) => { m.titles[s.id] = e.target.value.trim(); S.mrgFocus = { story: s.id }; renderMrg(); } });
+    sb.append(h('tr', { 'data-story': s.id }, h('td', { 'data-l': 'Sheet' }, h('b', { text: s.name })), h('td', { 'data-l': L('Title', 'ชื่อ') }, ti), h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(s.cases.length) }), h('td', { 'data-l': L('From', 'จาก'), text: [...s.files].join(', ') })));
+  });
+  const warn = h('ul', { class: 'mrgwarn', id: 'mrgWarn' }), w = (t) => warn.append(h('li', { text: t }));
+  if (plan.notes.bare) w(L(pl(plan.notes.bare, 'untouched first row', 'untouched first rows') + ' (a test case no. made by this page with Not Start and nothing else) not copied.', 'แถวแรกที่ยังไม่ได้แตะ ' + plan.notes.bare + ' แถว (test case no. ที่หน้านี้สร้างให้ มีแค่ Not Start) ไม่ได้คัดลอก'));
+  if (plan.notes.noId) w(L(pl(plan.notes.noId, 'row has', 'rows have') + ' text but no test case no. — not copied. Fill in the number in the source file, or change the test-case rows above.', 'มี ' + plan.notes.noId + ' แถวที่มีข้อความแต่ไม่มี test case no. — ไม่ได้คัดลอก · ใส่เลขในไฟล์ต้นฉบับ หรือแก้แถว test case ด้านบน'));
+  const odd = plan.stories.reduce((n, s) => n + s.other, 0); if (odd) w(L(pl(odd, 'test case has', 'test cases have') + ' a result that is none of the 9 values — kept as typed, the Summary shows it in amber.', 'test case ' + odd + ' รายการมีผลที่ไม่ใช่ 1 ใน 9 ค่า — คงตามที่พิมพ์ และ Summary แสดงเป็นสีเหลือง'));
+  if (plan.dups.length) w(L('The same test case no. appears more than once in one Story: ' + plan.dups.slice(0, 6).map((d) => d.story + ' · ' + d.id + ' (' + d.n + '×)').join(', ') + (plan.dups.length > 6 ? ', …' : '') + '. Both are kept and marked amber in the new file; tick “Give every test case a new number” to tell them apart.', 'test case no. ซ้ำกันใน Story เดียวกัน: ' + plan.dups.slice(0, 6).map((d) => d.story + ' · ' + d.id + ' (' + d.n + ' ครั้ง)').join(', ') + (plan.dups.length > 6 ? ', …' : '') + ' · เก็บไว้ทั้งสองและระบายสีเหลืองในไฟล์ใหม่ — ติ๊ก “ให้ test case ทุกรายการได้เลขใหม่” เพื่อแยกให้ชัด'));
+  const sec4 = h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS4' }, h('h3', { id: 'mrgS4', text: L('4. Stories in the new file', '4. Story ในไฟล์ใหม่') }),
+    h('p', { class: 'hint', text: L('One sheet per Story. The title is taken from the source file when it has one; type it here if it is empty. Epic is left empty — later, “Update a file you exported before” can fill titles from Jira for sheets named by a Jira key (you pick the Project and Sprint yourself).', 'หนึ่ง sheet ต่อ Story · ชื่อ Story ดึงจากไฟล์ต้นฉบับถ้ามี ถ้าว่างพิมพ์ได้ที่นี่ · Epic เว้นว่างไว้ — ภายหลังใช้ “อัปเดตไฟล์ที่เคย export” เติมชื่อจาก Jira ได้เฉพาะ sheet ที่ตั้งชื่อเป็น Jira key (เลือก Project และ Sprint เอง)') }));
+  if (plan.stories.length) sec4.append(h('div', { class: 'sumwrap' }, h('table', { class: 'sumtbl', id: 'mrgStories' }, h('thead', {}, h('tr', {}, ...['Sheet', L('Title', 'ชื่อ'), L('Test cases', 'Test case'), L('From', 'จาก')].map((t) => h('th', { scope: 'col', text: t })))), sb)));
+  else sec4.append(h('p', { class: 'hint', text: L('Tick at least one sheet above.', 'ติ๊กอย่างน้อย 1 sheet ด้านบน') }));
+  if (warn.childNodes.length) sec4.append(warn);
+  v.append(sec4);
+  /* 5. save */
+  const gi = h('input', { type: 'text', id: 'mrgGroup', maxlength: '60', value: m.group, 'aria-label': L('Group name in Summary and Index', 'ชื่อกลุ่มใน Summary และ Index'), oninput: (e) => { m.group = e.target.value; } });
+  const rn = h('input', { type: 'checkbox', id: 'mrgRenum', checked: m.renum, onchange: (e) => { m.renum = e.target.checked; S.mrgFocus = { id: 'mrgRenum' }; renderMrg(); } });
+  const fn = h('input', { type: 'text', id: 'mrgFname', size: '38', maxlength: '160', value: m.fname, 'aria-describedby': 'mrgFnameMsg', oninput: (e) => { m.fname = e.target.value; const r = fnameCheck(m.fname), x = $('#mrgFnameMsg'); x.textContent = r.text; x.className = 'field-msg' + (r.ok ? '' : ' bad'); } });
+  const btn = h('button', { type: 'button', id: 'btnMrg', disabled: !plan.stories.length, onclick: () => buildMrg() }, L('Merge and save', 'รวมและบันทึก'));
+  v.append(h('section', { class: 'sumsec', 'aria-labelledby': 'mrgS5' }, h('h3', { id: 'mrgS5', text: L('5. Save', '5. บันทึก') }),
+    h('div', { class: 'row' }, h('label', { for: 'mrgGroup', text: L('Group name in Summary and Index', 'ชื่อกลุ่มใน Summary และ Index') }), gi),
+    h('label', { class: 'chk', for: 'mrgRenum' }, rn, ' ', L('Give every test case a new number (TC_<Story>_01, 02 …) — the old number is kept in Remark', 'ให้ test case ทุกรายการได้เลขใหม่ (TC_<Story>_01, 02 …) — เลขเดิมเก็บไว้ใน Remark')),
+    h('p', { class: 'hint', id: 'mrgWhat', text: plan.stories.length ? L('A new file with Summary, Index and ' + pl(plan.stories.length, 'Story sheet', 'Story sheets') + ' holding ' + pl(plan.total, 'test case', 'test cases') + '. The files you chose are not changed. Text only: pictures, comments and colours stay in the source files.', 'ไฟล์ใหม่ที่มี Summary, Index และ Story ' + plan.stories.length + ' sheet รวม ' + plan.total + ' test case · ไฟล์ที่เลือกไม่ถูกแก้ · เฉพาะข้อความ: รูป comment และสีอยู่ในไฟล์ต้นฉบับ') : '' }),
+    h('div', { class: 'row' }, h('label', { for: 'mrgFname', text: L('File name', 'ชื่อไฟล์') }), fn, btn), h('div', { id: 'mrgFnameMsg', class: 'field-msg', role: 'status', 'aria-live': 'polite' })));
+  const f = S.mrgFocus; S.mrgFocus = null;
+  if (f) {
+    let el = null;
+    if (f.add) el = $('#mrgFile'); else if (f.id) el = $('#' + f.id); else if (f.v != null) el = [...v.querySelectorAll('select[data-v]')].find((y) => y.dataset.v === f.v);
+    else if (f.story) el = [...v.querySelectorAll('tr[data-story]')].filter((y) => y.dataset.story === f.story).map((y) => y.querySelector('input'))[0];
+    else if (f.row) { const tr = [...v.querySelectorAll('tr[data-row]')].find((y) => y.dataset.row === f.row); if (tr) el = /^c\d+$/.test(f.k) ? tr.querySelector('select[data-c="' + f.k.slice(1) + '"]') : tr.querySelector('[data-k="' + f.k + '"]'); }
+    if (el) el.focus();
+  }
+}
+async function buildMrg() {
+  const m = S.mrg; if (!m) return;
+  const on = m.files.flatMap((f) => f.sheets.filter((a) => a.ok && a.on).map((a) => ({ f, a })));
+  if (!on.length) { setMsg('#mrgMsg', 'bad', () => L('Tick at least one sheet to merge.', 'ติ๊กอย่างน้อย 1 sheet ที่จะรวม')); return; }
+  const same = on.find((x) => !x.a.add && x.a.resCol === x.a.idCol); if (same) { setMsg('#mrgMsg', 'bad', () => L('“' + same.a.name + '”: the Test Result column cannot be the test case no. column.', '“' + same.a.name + '”: คอลัมน์ผลเทสต้องไม่ใช่คอลัมน์ test case no.')); return; }
+  const fn = fnameCheck(m.fname); if (!fn.ok) { const x = $('#mrgFnameMsg'); x.textContent = fn.text; x.className = 'field-msg bad'; $('#mrgFname').focus(); return; }
+  const filename = fn.name; let handle = null;
+  if (!S.dl && typeof window.showSaveFilePicker === 'function' && window.isSecureContext) {
+    try { handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); }
+    catch (e) { if (e && e.name === 'AbortError') { setMsg('#mrgMsg', 'warn', () => L('Cancelled — nothing was saved.', 'ยกเลิกแล้ว — ยังไม่ได้บันทึกอะไร')); return; } handle = null; }
+  }
+  $('#btnMrg').disabled = true; setMsg('#mrgMsg', '', () => L('Merging…', 'กำลังรวม…'));
+  try {
+    const { res, plan } = buildMerged(m), bad = selfCheck(res).concat(await checkMerged(res.bytes, plan));
+    if (bad.length) { const d = bad.join(', '); setMsg('#mrgMsg', 'bad', () => L('The file is incomplete (' + d + ') — it was not saved', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้บันทึก')); return; }
+    let saved = filename, how = 'download';
+    if (S.dl) { await S.dl.save({ filename, data: res.bytes.slice().buffer }); how = 'app'; }
+    else if (handle) { const w = await handle.createWritable(); await w.write(res.bytes); await w.close(); saved = handle.name; how = 'picker'; }
+    else browserSave(filename, res.bytes);
+    const nf = new Set(on.map((x) => x.f.id)).size, ns = plan.stories.length, nc = plan.total;
+    const where = () => (how === 'picker' ? L('Saved as “' + saved + '”.', 'บันทึกเป็น “' + saved + '” แล้ว') : L('Passed to your browser to save (usually to Downloads).', 'ส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติอยู่ในโฟลเดอร์ Downloads)'));
+    setMsg('#mrgMsg', 'ok', () => [where() + ' ' + L('Summary + Index + ' + pl(ns, 'Story sheet', 'Story sheets') + ' with ' + pl(nc, 'test case', 'test cases') + ' from ' + pl(nf, 'file', 'files') + '. The files you chose were not changed.', 'Summary + Index + Story ' + ns + ' sheet มี ' + nc + ' test case จาก ' + nf + ' ไฟล์ · ไฟล์ที่เลือกไม่ถูกแก้'),
+      L('Next: open it once in Excel or Google Sheets — the Summary counts are formulas, worked out when the file opens. Pictures and comments of the source files are not in it.', 'ต่อไป: เปิดไฟล์ใน Excel หรือ Google Sheets 1 ครั้ง — ตัวเลขใน Summary เป็นสูตร จะคำนวณตอนเปิดไฟล์ · รูปและ comment ของไฟล์ต้นฉบับไม่ได้ถูกรวมมา'),
+      L('Upload it to the team folder as a NEW file. Titles of sheets named by a Jira key can be filled from Jira later with “Update a file you exported before” (you pick the Project and Sprint yourself).', 'อัปโหลดไปโฟลเดอร์ทีมเป็นไฟล์ใหม่ · ชื่อของ sheet ที่ตั้งชื่อเป็น Jira key เติมจาก Jira ภายหลังได้ด้วย “อัปเดตไฟล์ที่เคย export” (เลือก Project และ Sprint เอง)')].join('\n'));
+  } catch (e) { setMsg('#mrgMsg', 'bad', () => (e && e.name === 'NotAllowedError' ? L('The browser did not allow saving there — try again and choose another folder.', 'เบราว์เซอร์ไม่อนุญาตให้บันทึกที่นั่น — ลองใหม่และเลือกโฟลเดอร์อื่น') : syncText(e))); }
+  finally { const b = $('#btnMrg'); if (b) b.disabled = false; }
+}
 const SYNC_MSG = {
   protected: () => L('This file is protected (password or sensitivity label), so it cannot be read here. Remove the protection in Excel, or ask the file owner', 'ไฟล์นี้ถูกป้องกัน (รหัสผ่านหรือ sensitivity label) จึงอ่านที่นี่ไม่ได้ — เอาการป้องกันออกใน Excel หรือถามเจ้าของไฟล์'),
   not_xlsx: () => L('This is not an Excel workbook (.xlsx) — choose the .xlsx file you downloaded', 'ไฟล์นี้ไม่ใช่ Excel workbook (.xlsx) — เลือกไฟล์ .xlsx ที่ดาวน์โหลดมา'),
-  not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น'),
+  not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout, or count its results with “Add a Summary to a team’s own file” at the top.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น หรือนับผลเทสด้วย “เพิ่ม Summary ให้ไฟล์ของทีม” ด้านบน'),
   tpl_big: () => L('This template is larger than 15 MB — remove pictures or unused sheets and try again.', 'template นี้ใหญ่เกิน 15 MB — ลบรูปหรือ sheet ที่ไม่ใช้แล้วลองใหม่'),
   tpl_no_sheet: () => L('This workbook has no worksheet that can be used as the test-case sheet.', 'workbook นี้ไม่มี sheet ที่ใช้เป็น sheet test case ได้'),
   tpl_dep_name: (e) => L('The test-case sheet uses a sheet called “' + e.detail + '”, but Summary and Index are made by this page. Rename that sheet in the template and add it again.', 'sheet test case ใช้ sheet ชื่อ “' + e.detail + '” แต่ Summary และ Index สร้างโดยหน้านี้ — เปลี่ยนชื่อ sheet นั้นใน template แล้วเพิ่มใหม่'),
@@ -2539,7 +3192,13 @@ const SYNC_MSG = {
   tpl_model_gone: () => L('This file was made from a team template, but the hidden copy of the team’s sheet is gone, so new Stories cannot get it. Titles can still be updated: untick the new Stories in step 4, or make a new file.', 'ไฟล์นี้สร้างจาก template ของทีม แต่สำเนา sheet ของทีมที่ซ่อนไว้หายไป Story ใหม่จึงได้ sheet แบบทีมไม่ได้ — ยังอัปเดตชื่อได้: เอาติ๊ก Story ใหม่ออกในขั้นที่ 4 หรือสร้างไฟล์ใหม่'),
   not_our_layout: () => L('The Summary sheet of this workbook is not in the layout this page makes (a team’s own template?), so it cannot be updated safely — titles could land in the wrong cells. Choose a file that was exported from this page.', 'sheet Summary ของไฟล์นี้ไม่ใช่รูปแบบที่หน้านี้สร้าง (อาจเป็น template ของทีมเอง) จึงอัปเดตอย่างปลอดภัยไม่ได้ — ชื่อ Story อาจไปลงผิดช่อง ให้เลือกไฟล์ที่ export จากหน้านี้'),
   old_browser: () => L('This browser cannot open compressed workbooks — use a current Chrome, Edge, Safari or Firefox', 'เบราว์เซอร์นี้เปิด workbook ที่บีบอัดไม่ได้ — ใช้ Chrome, Edge, Safari หรือ Firefox รุ่นปัจจุบัน'),
-  too_big: () => L('The workbook is too large to update here', 'workbook ใหญ่เกินกว่าจะอัปเดตที่นี่')
+  too_big: () => L('The workbook is too large to update here', 'workbook ใหญ่เกินกว่าจะอัปเดตที่นี่'),
+  sum_ours: () => L('This file was made by this page from Jira — it already has a Summary. To bring it up to date, choose “Update a file you exported before”.', 'ไฟล์นี้สร้างจากหน้านี้ (จาก Jira) และมี Summary อยู่แล้ว — ถ้าจะอัปเดต ให้เลือก “อัปเดตไฟล์ที่เคย export”'),
+  sum_none: () => L('No test-case sheet found: no sheet has a header row with a test case ID column (for example Test case ID, External ID, TC No. or No.) in its first 60 rows.', 'ไม่พบ sheet test case: ไม่มี sheet ไหนที่มีแถวหัวตารางพร้อมคอลัมน์รหัส test case (เช่น Test case ID, External ID, TC No. หรือ No.) ใน 60 แถวแรก'),
+  mrg_none: () => L('No test-case sheet found in this file: no sheet has a header row with a test case no. / ID column in its first 60 rows.', 'ไม่พบ sheet test case ในไฟล์นี้: ไม่มี sheet ไหนมีแถวหัวตารางพร้อมคอลัมน์ test case no. / ID ใน 60 แถวแรก'),
+  mrg_empty: () => L('There is nothing to merge — tick at least one sheet.', 'ไม่มีอะไรให้รวม — ติ๊กอย่างน้อย 1 sheet'),
+  sum_name: (e) => L('The file already has a sheet called “' + e.detail + '” — choose the file again.', 'ไฟล์มี sheet ชื่อ “' + e.detail + '” อยู่แล้ว — เลือกไฟล์ใหม่อีกครั้ง'),
+  sum_gone: (e) => L('The sheet “' + e.detail + '” is not in the file any more — choose the file again.', 'ไม่มี sheet “' + e.detail + '” ในไฟล์แล้ว — เลือกไฟล์ใหม่อีกครั้ง')
 };
 const syncText = (e) => (SYNC_MSG[e && e.code] || (() => L('The file could not be read (' + ((e && e.message) || 'unknown') + ')', 'อ่านไฟล์ไม่ได้ (' + ((e && e.message) || 'ไม่ทราบสาเหตุ') + ')')))(e || {});
 async function pickUpdFile(f) {
@@ -2871,7 +3530,15 @@ const STATIC = [
   ['#manual', 'placeholder', 'PROJ-101 ผู้ใช้เปิดบัญชีใหม่ได้\nPROJ-102 ผู้ใช้ดูรายการบัญชีได้'],
   ['label[for=manualBlock]', 'text', 'ชื่อ Sprint / ชื่อกลุ่ม'],
   ['#manualBlockHint', 'text', 'ทุกบรรทัดข้างบนจะรวมเป็น 1 กลุ่ม และชื่อนี้จะเป็นหัวกลุ่มในหน้า Index — เหมือนชื่อ Sprint ตอนดึงจาก Jira'],
-  ['#btnManual', 'text', 'ใช้รายการนี้']
+  ['#btnManual', 'text', 'ใช้รายการนี้'],
+  ['#jobSumT', 'text', 'เพิ่ม Summary ให้ไฟล์ของทีม'],
+  ['#jobSumS', 'text', 'ไฟล์หน้าตาแบบไหนก็ได้ ไม่ต้องใช้ Jira: หา sheet test case ให้เอง เพิ่มคอลัมน์ Test Result ให้ sheet ที่ยังไม่มี แล้วเพิ่ม sheet Summary ที่นับผลเทส'],
+  ['#sumFileLbl', 'text', 'ไฟล์ test case ของทีม (.xlsx)'],
+  ['#sumHelp', 'text', 'โหลดไฟล์ก่อน: Excel บนเว็บ → File → Create a Copy → Download a Copy · Google Sheets → File → Download → Microsoft Excel (.xlsx)'],
+  ['#jobMergeT', 'text', 'รวมไฟล์ของ tester เข้า template มาตรฐาน'],
+  ['#jobMergeS', 'text', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง: เลือกไฟล์ทั้งหมดแล้วได้ไฟล์ใหม่ไฟล์เดียว — Summary, Index และ 1 sheet ต่อ Story โดย test case ทุกรายการอยู่ในคอลัมน์มาตรฐาน'],
+  ['#mrgFileLbl', 'text', 'ไฟล์ของ tester (.xlsx) — เลือกได้หลายไฟล์พร้อมกัน'],
+  ['#mrgHelp', 'text', 'โหลดไฟล์ก่อน: SharePoint / OneDrive → ⋯ → Download · Google Sheets → File → Download → Microsoft Excel (.xlsx) · ไฟล์มาตรฐานจากหน้านี้ปนกับ layout ของแต่ละทีมได้']
 ];
 const lastText = (el) => { const ns = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()); return ns.length ? ns[ns.length - 1] : null; };
 function getProp(el, k) { if (k === 'text') { const n = lastText(el); return n ? n.textContent : el.textContent; } if (k === 'html') return el.innerHTML; return el.getAttribute(k) || ''; }
@@ -2887,7 +3554,7 @@ function relabel() {
     $('#langEn').setAttribute('aria-pressed', String(LANG === 'en')); $('#langTh').setAttribute('aria-pressed', String(LANG === 'th'));
     applyStatic(); connLabel(!!S.connected);
     document.querySelectorAll('#s1hint, #connHint, #pvSaved, #lgRememberT, .msg').forEach((el) => { if (el._t) el.textContent = el._t(); });
-    renderSprints(); renderMode(); jobLabels(); renderUpdInfo(); renderRemind(); renderChecks(); renderTpl(); renderGateWatch();
+    renderSprints(); renderMode(); jobLabels(); renderUpdInfo(); renderRemind(); renderChecks(); renderTpl(); renderGateWatch(); renderSum(); renderMrg();
     if (S.blocks.length) renderBlocks();
     if ($('#manual').value.trim()) manualHint();
     renderPreview();
