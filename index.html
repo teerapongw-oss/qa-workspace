@@ -949,7 +949,7 @@ async function readCsvFile(f) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-874').decode(b); }
 }
 /* Pulling again / importing / “Use this list” replaces step 4. If the tester typed in step 4, say so and ask for a second click instead of discarding the work silently. */
-function editedCount() { return S.blocks.reduce((n, b) => n + (b.renamed ? 1 : 0) + b.rows.filter((r) => r.edited).length, 0); }
+function editedCount() { return S.blocks.reduce((n, b) => n + (b.renamed ? 1 : 0) + b.rows.reduce((m, r) => m + (r.edE ? 1 : 0) + (r.edD ? 1 : 0), 0), 0); } /* cells, as the warning says: Epic and Description of one row are two */
 function replaceGuard(action, msgId) {
   const n = editedCount(); if (!n) return false;
   if (S.replaceOk === action) { S.replaceOk = null; return false; }
@@ -1056,8 +1056,8 @@ function renderBlocks() {
     const tb = h('tbody');
     b.rows.forEach((r) => {
       const cb = h('input', { type: 'checkbox', checked: r.inc, disabled: !!r.err, 'aria-label': L('Include ', 'เลือก ') + r.key, onchange: () => { r.inc = cb.checked; r.autoOff = false; refreshRows(); } });
-      const ep = h('input', { type: 'text', value: r.epic, 'aria-label': L('Epic of ', 'Epic ของ ') + r.key, oninput: () => { r.epic = ep.value; r.edited = true; S.replaceOk = null; clearDone(); }, onchange: () => { r.epic = ep.value; r.edited = true; renderFilters(); updateS4Msg(); } });
-      const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = true; updateS4Msg(); } });
+      const ep = h('input', { type: 'text', value: r.epic, 'aria-label': L('Epic of ', 'Epic ของ ') + r.key, oninput: () => { r.epic = ep.value; r.edited = r.edE = true; S.replaceOk = null; clearDone(); }, onchange: () => { r.epic = ep.value; r.edited = r.edE = true; renderFilters(); updateS4Msg(); } });
+      const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = r.edD = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = r.edD = true; updateS4Msg(); } });
       const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : r.moveTo ? ' — ' + L('moves to “' + r.moveTo + '”', 'ย้ายไป “' + r.moveTo + '”') : r.inGroup ? ' — ' + L('in “' + r.inGroup + '” in this file', 'อยู่ใน “' + r.inGroup + '” ในไฟล์นี้') : '') });
       const U = updReady(); if (U && CHG[r.chg]) { kd.dataset.chg = CHG[r.chg](); kd.dataset.kind = r.chg; }
       const dcell = h('td', {}, ds); if (U && r.chg === 'changed' && r.was) dcell.append(h('div', { class: 'was', text: L('was: ', 'เดิม: ') + r.was, title: r.was }));
@@ -1744,7 +1744,7 @@ function indexLayout(g) {
 async function readExisting(bytes) {
   const book = await openBook(bytes);
   const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index');
-  if (!sm || !ix || !sm.path || !ix.path) throw syncErr('not_ours');
+  if (!sm || !ix || !sm.path || !ix.path) { const lost = [!sm || !sm.path ? 'Summary' : '', !ix || !ix.path ? 'Index' : ''].filter(Boolean); if (lost.length === 1 && sheetByName(book, META_SHEET)) throw syncErr('sheet_lost', lost[0]); /* made by this page, one of the two sheets deleted or renamed */ throw syncErr('not_ours'); }
   let meta = null; const ms = sheetByName(book, META_SHEET);
   if (ms && ms.path) {
     const g = grid(book, ms);
@@ -1820,7 +1820,7 @@ async function applyUpdate(info, plan) {
       else if (g.get(1, 0).trim().toUpperCase() !== x.key.toUpperCase()) rep.missing.push(x.key); /* A1 no longer holds the key: the title bar moved, B1 is not touched */
       else if (g.setText(1, 1, '[Updated ' + plan.date + '] ' + x.summary)) rep.titles++; else rep.formulas.push(x.key + '!B1');
     } else rep.missing.push(x.key);
-    SL.rowsOf(x.key).forEach(({ r, h }) => { if (sg.setText(r, h.desc, x.summary)) sg.lift(r, rowHt([[cleanText(x.summary), 64]])); else rep.formulas.push('Summary!' + colName(h.desc) + r); remark(r, h, 'Story updated ' + plan.date + ' — title was: ' + (x.old || '(blank)'), REMARK_UPDATED); });
+    SL.rowsOf(x.key).forEach(({ r, h }) => { const shown = String(sg.get(r, h.desc) == null ? '' : sg.get(r, h.desc)).trim(), was = shown && normTitle(shown) !== normTitle(x.old || '') && normTitle(shown) !== normTitle(x.summary) ? shown : (x.old || '(blank)'); /* a Description someone typed over Jira's title is replaced too — keep what it said */ if (sg.setText(r, h.desc, x.summary)) sg.lift(r, rowHt([[cleanText(x.summary), 64]])); else rep.formulas.push('Summary!' + colName(h.desc) + r); remark(r, h, 'Story updated ' + plan.date + ' — title was: ' + was, REMARK_UPDATED); });
     IL.rowsOf(x.key).forEach(({ r, h }) => { if (h.desc == null) return; if (ig.setText(r, h.desc, x.summary)) ig.lift(r, rowHt([[cleanText(x.summary), 70]])); else rep.formulas.push('Index!' + colName(h.desc) + r); });
   });
   /* 2. back in the Sprint / Module: our "Not in …" line goes away; no longer in it: the sheet stays, the Remark says so */
@@ -2837,7 +2837,12 @@ function browserSave(filename, bytes) {
   const a = document.createElement('a'); a.href = url; a.download = filename; a.hidden = true; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-async function build() {
+/* a double click is two clicks within about half a second on the same choices: the second one must not make (or save) the same file again.
+   Only an attempt that reached "hand the file over" holds the lock; a refused one (a message on the page) or any change of choices does not. */
+let buildLock = null, buildHanded = false;
+const buildSig = () => JSON.stringify([S.job, $('#fname').value, S.upd && S.upd.name, S.tplId, S.blocks.map((b) => [b.name, b.rows.map((r) => [r.key, r.inc, r.epic, r.summary])])]);
+async function build() { const sig = buildSig(); if (buildLock === sig) return; buildLock = sig; buildHanded = false; try { await buildNow(); } finally { if (buildHanded) setTimeout(() => { if (buildLock === sig) buildLock = null; }, 600); else buildLock = null; } }
+async function buildNow() {
   if (updMode()) {
     if (!S.upd) { setMsg('#s5msg', 'bad', () => L('Choose the file to update first (at the top of the page)', 'เลือกไฟล์ที่จะอัปเดตก่อน (ด้านบนของหน้า)')); $('#updFile').focus(); return; }
     if (S.source !== 'jira' || !S.project) { setMsg('#s5msg', 'bad', () => L('Pull the Stories from Jira in steps 1–3 first — a file is updated against Jira', 'ดึง Story จาก Jira ในขั้นที่ 1–3 ก่อน — การอัปเดตไฟล์ต้องเทียบกับ Jira')); return; }
@@ -2858,7 +2863,7 @@ async function build() {
   } else { res = buildWorkbook(c, Object.assign(buildOpts(), { meta })); bad = selfCheck(res); }
   if (bad.length) { const d = bad.join(', '); setMsg('#s5msg', 'bad', () => L('The file is incomplete (' + d + ') — it was not delivered', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้ส่งไฟล์ออก')); return; }
   const st = res.stats, info = () => L('Summary + Index + ' + pl(st.unique, 'Story sheet', 'Story sheets') + ' · ' + pl(st.blocks, 'group', 'groups') + ' · ' + pl(st.stories, 'Story', 'Stories') + (tpl ? ' · team template “' + tpl.name + '”' : ' · 1 test case row per Story'), 'Summary + Index + Story ' + st.unique + ' sheet · ' + st.blocks + ' กลุ่ม · ' + st.stories + ' Story · 1 แถว test case ต่อ Story');
-  const filename = fn.name; $('#btnBuild').disabled = true;
+  const filename = fn.name; $('#btnBuild').disabled = true; buildHanded = true;
   try {
     if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes);
     if (meta) remember(meta, filename);
@@ -3608,6 +3613,7 @@ const SYNC_MSG = {
   old_xls: () => L('This is an old Excel file (.xls) or another kind of Office file, not .xlsx — open it in Excel, choose Save As → Excel Workbook (.xlsx), and use that copy', 'นี่คือไฟล์ Excel รุ่นเก่า (.xls) หรือไฟล์ Office ชนิดอื่น ไม่ใช่ .xlsx — เปิดใน Excel แล้ว Save As → Excel Workbook (.xlsx) แล้วใช้ไฟล์ที่ได้'),
   macro: () => L('This workbook has macros (.xlsm) or is a template (.xltx) with its extension changed to .xlsx, so Excel would not open the result — in Excel choose Save As → Excel Workbook (.xlsx) and use that copy', 'workbook นี้มี macro (.xlsm) หรือเป็น template (.xltx) ที่เปลี่ยนนามสกุลเป็น .xlsx ผลลัพธ์จะเปิดใน Excel ไม่ได้ — ใน Excel เลือก Save As → Excel Workbook (.xlsx) แล้วใช้ไฟล์ที่ได้'),
   not_xlsx: () => L('This is not an Excel workbook (.xlsx) — choose the .xlsx file you downloaded', 'ไฟล์นี้ไม่ใช่ Excel workbook (.xlsx) — เลือกไฟล์ .xlsx ที่ดาวน์โหลดมา'),
+  sheet_lost: (e) => L('This file was made by this page, but its “' + e.detail + '” sheet is missing (deleted or renamed?). Updating needs both Summary and Index — put the sheet back, or choose an earlier copy of the file.', 'ไฟล์นี้สร้างจากหน้านี้ แต่ไม่พบ sheet “' + e.detail + '” (ถูกลบหรือเปลี่ยนชื่อ?) การอัปเดตต้องมีทั้ง Summary และ Index — ใส่ sheet กลับ หรือเลือกไฟล์สำเนาก่อนหน้า'),
   not_ours: () => L('This workbook has no “Summary” and “Index” sheets, so it was not made by this page — choose a file you exported from here before. Is it your team’s own test-case layout? Add it in step 5 → “Add a team template…” to make new files in that layout, or count its results with “Add a Summary and Index to a team’s own file” at the top.', 'workbook นี้ไม่มี sheet “Summary” และ “Index” จึงไม่ใช่ไฟล์ที่สร้างจากหน้านี้ — เลือกไฟล์ที่เคย export จากที่นี่ ถ้าเป็นไฟล์ layout ของทีมเอง ให้เพิ่มในขั้นที่ 5 → “เพิ่ม template ของทีม…” เพื่อสร้างไฟล์ใหม่ในแบบนั้น หรือนับผลเทสด้วย “เพิ่ม Summary และ Index ให้ไฟล์ของทีม” ด้านบน'),
   tpl_big: () => L('This template is larger than 15 MB — remove pictures or unused sheets and try again.', 'template นี้ใหญ่เกิน 15 MB — ลบรูปหรือ sheet ที่ไม่ใช้แล้วลองใหม่'),
   tpl_no_sheet: () => L('This workbook has no worksheet that can be used as the test-case sheet.', 'workbook นี้ไม่มี sheet ที่ใช้เป็น sheet test case ได้'),
@@ -3626,11 +3632,13 @@ const SYNC_MSG = {
   sum_gone: (e) => L('The sheet “' + e.detail + '” is not in the file any more — choose the file again.', 'ไม่มี sheet “' + e.detail + '” ในไฟล์แล้ว — เลือกไฟล์ใหม่อีกครั้ง')
 };
 const syncText = (e) => (SYNC_MSG[e && e.code] || (() => L('The file could not be read (' + ((e && e.message) || 'unknown') + ')', 'อ่านไฟล์ไม่ได้ (' + ((e && e.message) || 'ไม่ทราบสาเหตุ') + ')')))(e || {});
+/* the file in the box is gone or unusable: drop the list pulled for the previous file too, so its plan and the Update button do not stay on screen (same rule as a failed pull) */
+function updDrop() { if (S.blocks.length) { S.blocks = []; S.pullNotes = []; S.pulledSig = null; stepState(3, 'on'); renderBlocks(); } }
 async function pickUpdFile(f) {
   setMsg('#updMsg', ''); $('#updInfo').replaceChildren(); $('#updStale').replaceChildren(); S.upd = null; jobLabels();
-  if (!f) return;
-  if (!/\.xlsx$/i.test(f.name)) { setMsg('#updMsg', 'bad', () => L('Choose the .xlsx file (Excel workbook) — “' + f.name + '” is not one', 'เลือกไฟล์ .xlsx (Excel workbook) — “' + f.name + '” ไม่ใช่')); return; }
-  if (f.size > 80 * 1024 * 1024) { setMsg('#updMsg', 'bad', SYNC_MSG.too_big); return; }
+  if (!f) { updDrop(); return; }
+  if (!/\.xlsx$/i.test(f.name)) { updDrop(); setMsg('#updMsg', 'bad', () => L('Choose the .xlsx file (Excel workbook) — “' + f.name + '” is not one', 'เลือกไฟล์ .xlsx (Excel workbook) — “' + f.name + '” ไม่ใช่')); return; }
+  if (f.size > 80 * 1024 * 1024) { updDrop(); setMsg('#updMsg', 'bad', SYNC_MSG.too_big); return; }
   setMsg('#updMsg', '', () => L('Reading the file…', 'กำลังอ่านไฟล์…'));
   try {
     const bytes = new Uint8Array(await f.arrayBuffer()); const info = await readExisting(bytes);
@@ -3644,7 +3652,7 @@ async function pickUpdFile(f) {
     if (S.expectFid && info.meta && info.meta.fid !== S.expectFid) { const nm = S.expectName; setMsg('#updMsg', 'warn', () => L('Note: this is not the file the reminder was about (“' + nm + '”). It will still be updated against Jira.', 'หมายเหตุ: นี่ไม่ใช่ไฟล์ที่แจ้งเตือน (“' + nm + '”) แต่จะอัปเดตเทียบกับ Jira ให้ตามปกติ')); }
     S.expectFid = null;
     if (info.meta) { if (S.connected) await autoScope(); else if (!S.connecting) setMsg('#updMsg', 'warn', () => L('Connect Jira in step 1 — then the Project and the ' + modeWord(info.meta.mode, true) + ' of this file are chosen and pulled for you', 'เชื่อมต่อ Jira ในขั้นที่ 1 — แล้วหน้าเว็บจะเลือก Project และ ' + modeWord(info.meta.mode) + ' ของไฟล์นี้และดึงให้เอง')); }
-  } catch (e) { S.upd = null; setMsg('#updMsg', 'bad', () => syncText(e)); jobLabels(); }
+  } catch (e) { S.upd = null; updDrop(); setMsg('#updMsg', 'bad', () => syncText(e)); jobLabels(); }
 }
 $('#updFile').addEventListener('change', () => pickUpdFile($('#updFile').files[0]));
 /* choosing the same file again (an old download) must be read again too: the browser only reports a change */
@@ -3796,7 +3804,7 @@ async function buildUpdate() {
     try { handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: 'Excel workbook', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); }
     catch (e) { if (e && e.name === 'AbortError') { setMsg('#s5msg', 'warn', () => L('Cancelled — nothing was saved.', 'ยกเลิกแล้ว — ยังไม่ได้บันทึกอะไร')); return; } handle = null; }
   }
-  $('#btnBuild').disabled = true; setMsg('#s5msg', '', () => L('Updating the file…', 'กำลังอัปเดตไฟล์…'));
+  $('#btnBuild').disabled = true; buildHanded = true; setMsg('#s5msg', '', () => L('Updating the file…', 'กำลังอัปเดตไฟล์…'));
   try {
     const out = await applyUpdate(await readExisting(S.upd.bytes), p);
     let saved = filename, how = 'download';
