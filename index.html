@@ -1894,6 +1894,7 @@ async function applyUpdate(info, plan) {
   const mxml = metaSheet(plan.meta).xml(), ms = sheetByName(book, META_SHEET);
   if (ms && ms.path) { book.docs.delete(ms.path); book.dirty.delete(ms.path); book.files.set(ms.path, new TextEncoder().encode(mxml)); ms.el.setAttribute('state', 'veryHidden'); book.dirty.add(book.wbPath); }
   else addSheet(book, META_SHEET, mxml, false, 'veryHidden');
+  if (SL.standard) refreshTotals(book, sg, tcT);
   /* 5. Excel recalculates everything on open; the old calculation chain would list cells that no longer exist */
   const wbr = book.wb.documentElement, calc = ensure(book.wb, wbr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath);
   dropCalcChain(book);
@@ -2556,6 +2557,27 @@ function storyCounts(book, key, tc) {
   let total = 0; const counts = STAT.map(() => 0);
   g.rows.forEach((o, r) => { if (r < first || r > last || String(g.get(r, idc)) === '') return; total++; const v = String(g.get(r, rc)).toLowerCase(), i = STAT.findIndex((x) => x[0].toLowerCase() === v); if (i >= 0) counts[i]++; });
   return { total, counts };
+}
+/* The numbers stored in the Total Overview and Grand Total rows (what a viewer that does not recalculate shows; Excel recalculates on open) worked out from the
+   Story sheets themselves, so a moved, added or gone Story never leaves a total that disagrees with the rows above it. Formulas are not touched. */
+function refreshTotals(book, sg, tc) {
+  const rows = [...sg.rows.keys()].sort((a, b) => a - b), want = (r) => String(sg.get(r, 1)).trim();
+  const put = (r, ci, v) => { const c = sg.cellEl(r, ci); sg.touch(); [...c.childNodes].filter((x) => x.localName === 'v').forEach((x) => c.removeChild(x)); const ve = c.ownerDocument.createElementNS(NS.main, 'v'); if (typeof v === 'string') c.setAttribute('t', 'str'); else c.removeAttribute('t'); ve.textContent = String(v); c.appendChild(ve); };
+  const write = (r, n, k) => {
+    if (!sg.hasF(r, 12)) return; put(r, 12, n); k.forEach((x, i) => { if (sg.hasF(r, 13 + i)) put(r, 13 + i, x); });
+    const done = k[0] + k[1] + k[2] + k[5] + k[6], den = k[0] + k[1] + k[2];
+    if (sg.hasF(r, 2)) put(r, 2, n ? done / n : 'N/A'); if (sg.hasF(r, 3)) put(r, 3, den ? (k[0] + k[1]) / den : 'N/A');
+    for (let i = 0; i < 8; i++) if (sg.hasF(r, 4 + i)) put(r, 4 + i, n ? k[i] / n : 'N/A');
+  };
+  let n = 0, k = STAT.map(() => 0), gn = 0, gk = STAT.map(() => 0), grands = [];
+  rows.forEach((r) => {
+    const a = String(sg.get(r, 0)).trim(), b = want(r);
+    if (b === TOTAL_LABEL) { write(r, n, k); gn += n; k.forEach((x, i) => { gk[i] += x; }); n = 0; k = STAT.map(() => 0); return; }
+    if (b === GRAND_LABEL) { grands.push(r); return; }
+    if (!a || !sg.hasF(r, 12) || !sheetByName(book, a)) return;
+    const c = storyCounts(book, a, tc); if (c) { n += c.total; c.counts.forEach((x, i) => { k[i] += x; }); }
+  });
+  grands.forEach((r) => write(r, gn, gk));
 }
 function deleteRow(book, sh, R, users) {
   const nm = sh.name.toLowerCase(), here = (s) => s == null || s.toLowerCase() === nm, there = (s) => s != null && s.toLowerCase() === nm;
