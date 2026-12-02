@@ -1957,8 +1957,9 @@ function addSheet(book, name, xml, printTitles, state) {
 const TPL_MODEL = '_qaws_tc', TPL_MAX = 15 * 1024 * 1024;
 const PH_NAMES = ['KEY', 'SUMMARY', 'EPIC', 'STATUS', 'GROUP', 'PROJECT', 'DATE', 'LINK'];
 const PH_RE = /\{\{\s*([A-Za-z_]+)\s*\}\}/g, PH_TEST = /\{\{\s*[A-Za-z_]+\s*\}\}/;
-const TPL_ID_RE = /^(test\s*case\s*(no\.?|number|id|#)|test\s*case|tc\s*(no\.?|id|#)?|case\s*(no\.?|id)|test\s*(no\.?|id)|scenario\s*(no\.?|id)|tc\s*no\.?\s*\/\s*id|(รหัส|เลขที่|หมายเลข)\s*(กรณีทดสอบ|เคสทดสอบ|เทสเคส|test\s*case|tc)?|กรณีทดสอบ(ที่)?)$/i;
-const TPL_RES_RE = [/^(test\s*result|ผล(การ)?ทดสอบ)$/i, /^((actual\s*)?result|ผลลัพธ์(การทดสอบ)?)$/i, /^((test\s*|execution\s*)?status|สถานะ(การทดสอบ)?)$/i, /^pass\s*\/\s*fail$/i];
+const TPL_ID_RE = /^(test\s*case\s*(no\.?|number|id|#|key)|test\s*case|tc\s*(no\.?|id|#)?|case\s*(no\.?|id|#)|test\s*(no\.?|id)|scenario\s*(no\.?|id)|tc\s*no\.?\s*\/\s*id|(รหัส|เลขที่|หมายเลข)\s*(กรณีทดสอบ|เคสทดสอบ|เทสเคส|test\s*case|tc)?|กรณีทดสอบ(ที่)?)$/i;
+const TPL_RES_RE = [ /* heading → rank: the lower the rank, the more likely it is THE result column ("Actual Result" is often a text, so it comes last); a closing (Pass/Fail) after the heading is ignored */
+  /^(test\s*results?|(test\s*)?execution\s*result|(final|overall)\s*result|ผล(การ)?ทดสอบ)(\s*\(.*\))?$/i, /^(result|outcome|ผลลัพธ์(การทดสอบ)?|ผล)(\s*\(.*\))?$/i, /^((test\s*|execution\s*|actual\s*)?status|สถานะ(การทดสอบ)?)(\s*\(.*\))?$/i, /^(pass\s*\/\s*fail|p\s*\/\s*f)(\s*\(.*\))?$/i, /^actual\s*result(\s*\(.*\))?$/i];
 const relKind = (t) => (String(t || '').match(/\/([A-Za-z]+)$/) || [])[1] || '';
 const relsOf = (path) => path.replace(/([^/]*)$/, '_rels/$1.rels');
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2266,14 +2267,14 @@ const TEAM_ID_WEAK = /^(id|no|#)$/i; /* "No" may be an answer and "ID" a column 
 const SIGNOFF_RE = /^(prepared|reviewed|approved|tested|verified|signed?|sign[\s-]?off|remarks?|notes?|ผู้จัดทำ|ผู้ตรวจ(สอบ)?|ผู้อนุมัติ|ผู้ทดสอบ|ลงชื่อ|ลงนาม|หมายเหตุ)(?=$|[\s:：.\-–—(])/i;
 /* the words teams write for a result, by the standard value they mean (compared without case, spaces or a final full stop) */
 const RES_SYN = {
-  Passed: ['passed', 'pass', 'p', 'ok', 'success', 'successful', 'succeeded', '✓', '✔', 'ผ่าน', 'ผ่านแล้ว'],
+  Passed: ['passed', 'pass', 'p', 'ok', 'success', 'successful', 'succeeded', '✓', '✔', '✔️', '✅', '☑', '☑️', 'passes', 'ผ่าน', 'ผ่านแล้ว', 'ผ่านการทดสอบ', 'สำเร็จ'],
   PwC: ['pwc', 'pass with condition', 'passed with condition', 'pass with conditions', 'passed with conditions', 'conditional pass', 'ผ่านแบบมีเงื่อนไข', 'ผ่านมีเงื่อนไข'],
-  Failed: ['failed', 'fail', 'f', 'ng', 'not pass', 'not passed', 'error', 'defect', 'bug', '✗', '✘', 'ไม่ผ่าน'],
+  Failed: ['failed', 'fail', 'f', 'ng', 'not pass', 'not passed', 'error', 'defect', 'bug', '✗', '✘', '✖', '✖️', '✕', '❌', 'failure', 'fails', 'ไม่ผ่าน', 'ไม่ผ่านการทดสอบ', 'ไม่สำเร็จ', 'ล้มเหลว'],
   Pending: ['pending', 'in progress', 'inprogress', 'wip', 'on hold', 'hold', 'retest', 're-test', 'กำลังทดสอบ', 'รอผล', 'รอแก้'],
   Blocked: ['blocked', 'block', 'blocker', 'ติด', 'ติดปัญหา', 'ทดสอบไม่ได้'],
   'N/A': ['n/a', 'na', 'not applicable', 'ไม่เกี่ยวข้อง', 'ไม่ต้องทดสอบ'],
   Deferred: ['deferred', 'defer', 'postponed', 'postpone', 'เลื่อน'],
-  'Not Start': ['not start', 'not started', 'not run', 'no run', 'not tested', 'untested', 'todo', 'to do', 'new', 'ยังไม่ทดสอบ', 'ยังไม่เริ่ม', 'รอทดสอบ'],
+  'Not Start': ['not start', 'not started', 'not run', 'no run', 'not tested', 'untested', 'not executed', 'unexecuted', 'not yet tested', 'todo', 'to do', 'new', 'ยังไม่ทดสอบ', 'ยังไม่เริ่ม', 'รอทดสอบ'],
   Skip: ['skip', 'skipped', 'ข้าม']
 };
 const resNorm = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase().replace(/[.。!]+$/, '');
@@ -2306,6 +2307,18 @@ function teamAnalyze(book, sh) {
   let last = null;
   for (const r of rows) { if (r < first) continue; const o = g.rows.get(r); const lead = [...o.cells.keys()].sort((x, y) => x - y).map((c) => cellNorm(g.get(r, c))).find(Boolean) || ''; if (lead && SIGNOFF_RE.test(lead)) { last = Math.max(first - 1, r - 1); break; } }
   /* the team's Remark column: a new Test Result column goes in front of it */
+  /* several headings can name the result ("Result" with details, a Draft / Approved "Status", then the real "Test Status"): when the column the headings favour holds
+     words that are not results but another one holds results (Pass, Fail, ผ่าน…), that one is the result column. Nothing written yet → the headings decide. */
+  if (res != null) {
+    const cand = []; for (let r = best.r; r < first; r++) { const o = g.rows.get(r); if (o) o.cells.forEach((_, c) => { const t = cellNorm(g.get(r, c)), q = !t || t.length > 60 ? -1 : TPL_RES_RE.findIndex((x) => x.test(t)); if (q >= 0 && c !== best.id && !cand.some((x) => x.c === c)) cand.push({ c, q }); }); }
+    if (cand.length) {
+      const end = last == null ? Infinity : last, body = rows.filter((r) => r >= first && r <= end && cellNorm(g.get(r, best.id)));
+      cand.forEach((x) => { let n = 0, ok = 0; body.forEach((r) => { const v = cellNorm(g.get(r, x.c)); if (v) { n++; if (autoStatus(v)) ok++; } }); x.n = n; x.good = n > 0 && ok * 2 >= n; });
+      const cur = cand.find((x) => x.c === res), alt = cand.filter((x) => x.good).sort((p, q) => p.q - q.q || p.c - q.c)[0];
+      if (cur && cur.q === 4 && !cur.good) res = alt ? alt.c : null;   /* an Actual Result column that holds no results is the team's text: a new Test Result column is added next to it, it is not counted */
+      else if (cur && cur.n > 0 && !cur.good && alt) res = alt.c;
+    }
+  }
   const rem = [...heads.entries()].filter(([c, t]) => c > best.id && REMARK_HEAD_RE.test(t)).map(([c]) => c).sort((x, y) => x - y)[0];
   Object.assign(a, { ok: true, g, head: best.r, first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name), remCol: rem == null ? null : rem, insBlock: rem == null ? '' : insertBlocker(book, sh, rem) });
   a.cols = []; for (let c = 0; c <= Math.max(lastHead, 7) && c < 200; c++) a.cols.push({ c, text: heads.get(c) || '' });
@@ -2664,7 +2677,7 @@ const MRG_TGT = [ /* heading → standard column (index in TC_COLS), tried in th
   [4, /expect|คาดหวัง/i],
   [3, /\bsteps?\b|procedure|action|ขั้นตอน|วิธี(การ)?ทดสอบ/i],
   [6, /^(link|url|reference(\s*link)?|evidence|ลิงก์|ลิงค์)/i],
-  [1, /description|scenario|summary|title|objective|รายละเอียด|ชื่อ|หัวข้อ|คำอธิบาย|สถานการณ์/i]
+  [1, /description|scenario|summary|title|objective|^(test\s*)?(case\s*|scenario\s*)?name$|รายละเอียด|ชื่อ|หัวข้อ|คำอธิบาย|สถานการณ์/i]   /* Test Case Name / Name, like Thai ชื่อ; Tester Name is not matched */
 ];
 const STORY_COL_RE = /^(story|user\s*story|story\s*(key|id|no\.?)|jira(\s*(key|id|no\.?|ticket))?|ticket(\s*no\.?)?|issue\s*key|us)$/i;
 const JIRA_KEY_ONE = /[A-Z][A-Z0-9_]{1,9}-\d+/i, JIRA_KEY_EXACT = /^[A-Z][A-Z0-9_]{1,9}-\d+$/i;
