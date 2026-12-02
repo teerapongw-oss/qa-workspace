@@ -736,6 +736,7 @@ function normSearch(r) {
   else if (r.issues && Array.isArray(r.issues.nodes)) list = r.issues.nodes;
   else if (Array.isArray(r.nodes)) list = r.nodes;
   if (!list) return null;
+  list = list.filter((x) => x && typeof x === 'object' && !Array.isArray(x)); /* an entry that is not an issue (null, a number, text) is not one; it must not stop the pull */
   const pi = r.pageInfo || (r.issues && r.issues.pageInfo) || null;
   const more = pi ? !!(pi.hasNextPage && pi.endCursor) : (r.isLast === false && !!r.nextPageToken);
   return { issues: list, isLast: !more, nextPageToken: more ? (pi ? pi.endCursor : r.nextPageToken) : null };
@@ -1154,7 +1155,10 @@ const xe = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001Fï¿¾ï
 const colName = (i) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const RISKY = /^[=+\-@\t\r]/;
 const TEXT_MAX = 32000;
-const cleanText = (s) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ').slice(0, TEXT_MAX);
+/* Text that goes into a cell: control characters become a space; U+FFFE / U+FFFF and a half of a surrogate pair cannot be written in XML (Excel would offer to
+   repair the file), so they go. Every path that writes text (Create, Update, Merge, Team Summary) and every comparison of titles uses this one function, so a
+   title is the same text wherever it is read and a Story is not "changed" just because of such a character. */
+const cleanText = (s) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF\uFFFE\uFFFF]/g, (m) => (m.length === 2 ? m : '')).slice(0, TEXT_MAX);
 
 /* percent format that never shows a false 100% */
 const PCT_FMT = '[=1]0.0%;[>0.999]"99.9%";0.0%';
