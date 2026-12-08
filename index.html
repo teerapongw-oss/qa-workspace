@@ -1995,11 +1995,11 @@ function teamSummarySheet(sb, o) {
     groups.forEach((g) => { const b = a + g.rows.length - 1, rt = end + 3, gv = totRow(rt, cleanText(g.name) + ' Total', a, b, 'FFFF00', true); end = pctTable(rt + 2, a, b, rt, gv); a = b + 1; });
   }
   /* ---- the header lines (they read the OverAll row of the main table) ---- */
-  const prog = L(4) + ovr, passc = L(5) + ovr, T = L(OC) + RT, pv = tsPct(total[0], total.slice(1)), status = !total[0] ? 'No test cases' : pv[0] >= 1 ? 'Completed' : pv[0] === 0 ? 'Not started' : 'In progress';
+  const prog = L(4) + ovr, passc = L(5) + ovr, T = L(OC) + RT, pv = tsPct(total[0], total.slice(1)), pr6 = Math.round(pv[0] * 1e6) / 1e6, status = !total[0] ? 'No test cases' : pr6 >= 1 ? 'Completed' : pr6 === 0 ? 'Not started' : 'In progress';
   const hs = (extra) => st(Object.assign({ b: true, sz: 12, wrap: false }, extra || {}));
   const kv = (r, cell) => { t.set(r, 1, cell); for (let c = 2; c <= 5; c++) t.set(r, c, { v: '', s: cell.s }); t.merges.push('B' + r + ':F' + r); t.rows.get(r).ht = 20; };
   kv(2, { v: 'Project : ' + cleanText(o.project || ''), s: hs() }); kv(3, { v: o.phase || TS_PHASE, s: hs() }); kv(4, { v: o.testPhase || TS_TPHASE, s: hs() });
-  kv(5, { f: '"Status : "&IF(N(' + T + ')=0,"No test cases",IF(' + prog + '>=1,"Completed",IF(' + prog + '=0,"Not started","In progress")))', s: hs(), cv: 'Status : ' + status });
+  kv(5, { f: '"Status : "&IF(N(' + T + ')=0,"No test cases",IF(ROUND(' + prog + ',6)>=1,"Completed",IF(ROUND(' + prog + ',6)=0,"Not started","In progress")))', s: hs(), cv: 'Status : ' + status });
   kv(6, { f: '"Passed Rate : "&TEXT(' + passc + ',"0.0%")', s: hs(), cv: 'Passed Rate : ' + (Math.round(pv[1] * 1000) / 10).toFixed(1) + '%' });
   const band = (r, fill, sz, text, ht) => { for (let c = 1; c <= RC; c++) t.set(r, c, { v: c === 1 ? text : '', s: st({ b: true, sz, color: 'FFFFFF', fill, h: 'center', wrap: false }) }); t.merges.push('B' + r + ':' + L(RC) + r); t.rows.get(r).ht = ht; };
   band(8, NAVY, 16, cleanText(o.project || 'Test Summary'), 28); band(9, '2F5597', 12, cleanText(o.sub || ''), 22);
@@ -2595,9 +2595,9 @@ function platTabs(book, PL) {
    people) are kept; Remark is read from Summary. A deleted tab is made again in front of Summary. Returns 1 when it was written. */
 function teamTab(book, PL, meta) {
   const gs = summaryGroups(book); if (!gs) return 0;
-  const groups = gs.map((g) => ({ name: g.name, from: g.from, rows: g.rows.filter((x) => sheetByName(book, x.key)).map((x) => {
-    const pc = (PL.length ? PL : ['']).map((p, i) => storyCounts(book, x.key, { resCols: [TC_RESULT_COL + i] })); /* one result column per platform, in the file's order */
-    return Object.assign({}, x, { per: pc[0] ? pc[0].total : 1, pc: pc.map((c) => c || { total: 0, counts: STAT.map(() => 0) }) });
+  const groups = gs.map((g) => ({ name: g.name, from: g.from, rows: g.rows.map((x) => { /* a row of Summary stays a row here, with zeros if its sheet is gone (deleted or renamed by the team): Summary Android / iOS do the same */
+    const has = !!sheetByName(book, x.key), pc = (PL.length ? PL : ['']).map((p, i) => (has ? storyCounts(book, x.key, { resCols: [TC_RESULT_COL + i] }) : null)); /* one result column per platform, in the file's order */
+    return Object.assign({}, x, { per: pc[0] ? pc[0].total : 0, pc: pc.map((c) => c || { total: 0, counts: STAT.map(() => 0) }) });
   }) })).filter((g) => g.rows.length);
   if (!groups.length) return 0;
   const ex = sheetByName(book, TS_NAME); let phase = '', testPhase = '', wasSel = false;
@@ -3687,7 +3687,7 @@ function manualHint() {
 /* ---------------- live preview: what the file contains right now (selected, valid stories; one sheet per key) ---------------- */
 let pvCount = 0;
 /* the header of the preview table: "Test Result", or one column per platform chosen in step 5 */
-const pvShort = (p) => (p === 'Web portal' ? 'Web' : p === 'Android' ? 'And' : p);
+const pvShort = (p) => (p === 'Web portal' ? 'Web' : p === 'Android' ? 'AND' : p); /* AND, as the column is headed in the sheet */
 function pvHead(plats) {
   $('#pvH3').closest('table').className = 'pv-grid' + (plats.length > 1 ? ' plm' : '');
   $('#pvH3').textContent = plats.length === 1 ? 'Test Result (' + pvShort(plats[0]) + ')' : 'Test Result';
