@@ -109,7 +109,7 @@ input[type=file]::file-selector-button:hover{background:rgba(118,118,128,.19)}
 .msg.warn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4.2L2.8 17.4A2 2 0 0 0 4.5 20.4h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9.5v4'/%3E%3Cpath d='M12 17v.2'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4.2L2.8 17.4A2 2 0 0 0 4.5 20.4h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9.5v4'/%3E%3Cpath d='M12 17v.2'/%3E%3C/svg%3E")}
 
 /* ---------- projects, sprints ---------- */
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px;max-height:300px;overflow:auto;padding:4px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px;margin-top:12px;max-height:300px;overflow:auto;padding:4px}
 .opt{display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;text-align:left;position:relative;background:rgba(255,255,255,.88);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 38px 10px 14px;font-weight:400;transition:border-color .2s,background-color .2s,box-shadow .2s}
 .opt:hover:not(:disabled){background:#fff;border-color:rgba(0,0,0,.3);color:var(--ink)}
 .opt b{display:inline-block;margin-bottom:2px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--ink)}
@@ -163,13 +163,14 @@ details.msel:not([open]) .msel-pop{display:none}
 /* ---------- what to do: new file / update a file ---------- */
 .jobs{padding:18px 20px 20px;margin:0 0 18px}
 .jobs-head{margin:0 0 12px;font-size:1.06rem;font-weight:600;letter-spacing:-.01em}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
 .tile{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8);cursor:pointer;line-height:1.4;transition:border-color .2s,box-shadow .2s,background-color .2s}
 .tile:hover{background:#fff;border-color:rgba(0,0,0,.16)}
 .tile input{margin-top:3px;flex:none;width:17px;height:17px}
 .tile b{display:block;font-weight:600;color:var(--ink)}
 .tile small{display:block;color:var(--mute);font-size:.86rem;margin-top:3px}
 .tile:has(input:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#fff}
+.tile.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#fff}
 .tile:has(input:focus-visible){outline:3px solid var(--blue-ring);outline-offset:2px}
 .choose{display:grid;gap:10px;margin:20px 0 22px}
 .choice{display:block;width:100%;min-height:0;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8);color:var(--ink);font:inherit;line-height:1.4;cursor:pointer;transition:border-color .2s,background-color .2s}
@@ -188,7 +189,7 @@ body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
 .mrgt{display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--mute)}
 .mrgt input{width:190px}
 .mrgset summary{cursor:pointer;color:var(--blue);font-size:.88rem}
-.mrgcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 14px;margin:8px 0 4px}
+.mrgcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px 14px;margin:8px 0 4px}
 .mrgcols label{display:flex;flex-direction:column;gap:3px;font-size:.84rem;color:var(--mute)}
 .mrgcols select,.mrgcols input[type=text]{max-width:100%}
 .mrgwarn{margin:10px 0 0;padding-left:20px;font-size:.88rem;color:var(--ink-2)}
@@ -410,7 +411,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   .sumtbl thead{display:none}
   .sumtbl tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
   .sumtbl tbody tr:last-child{border-bottom:0}
-  .sumtbl td{display:flex;gap:12px;align-items:center;justify-content:space-between;border:0;padding:3px 0}
+  .sumtbl td{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;border:0;padding:3px 0}
+  .sumtbl td:not(.wide)>.hint{flex:1 1 100%;margin:0;text-align:right}
   .sumtbl td::before{content:attr(data-l);color:var(--mute);font-size:.82rem;flex:none}
   .sumtbl td.wide{display:block}
   .sumtbl td.wide::before{display:none}
@@ -467,7 +469,7 @@ input[type=text]:focus,input[type=search]:focus,input[type=email]:focus,input[ty
 .pick-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 10px}
 .pick-h .flabel{font-size:1rem;font-weight:650;letter-spacing:-.01em}
 .tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
-.tcards.two{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.tcards.two{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 .tcards.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:640px){.tcards.three{grid-template-columns:1fr}}
 .tcard{position:relative;display:flex;flex-direction:column;gap:7px;padding:11px 11px 13px;background:#fff;border:1.5px solid var(--line-2);border-radius:16px;cursor:pointer;font-weight:400;transition:border-color .18s,box-shadow .18s,transform .18s}
@@ -577,10 +579,12 @@ body.job-sum .stepper,body.job-merge .stepper,body.job-upd .stepper{display:none
 .tile b{font-size:1rem;line-height:1.3}
 .tile small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.84rem;line-height:1.4}
 .tile:has(input:checked) small{-webkit-line-clamp:unset;overflow:visible}
+.tile.on small{-webkit-line-clamp:unset;overflow:visible} /* the same, for browsers that do not know :has() — setJob / markTiles put .on on the chosen card */
 .tile input[type=radio]{order:3;margin:0;appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid rgba(14,19,24,.3);background:#fff center/14px no-repeat;cursor:pointer;transition:background-color .15s,border-color .15s}
 .tile input[type=radio]:checked{border-color:var(--brand);background-color:var(--brand);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
 .tile:hover{border-color:rgba(125,42,232,.45);box-shadow:0 12px 26px -18px rgba(91,63,239,.55)}
 .tile:has(input:checked){border-color:var(--brand);background:linear-gradient(135deg,rgba(125,42,232,.07),rgba(0,196,204,.07)),#fff;box-shadow:0 0 0 3px var(--brand-tint)}
+.tile.on{border-color:var(--brand);background:linear-gradient(135deg,rgba(125,42,232,.07),rgba(0,196,204,.07)),#fff;box-shadow:0 0 0 3px var(--brand-tint)}
 /* the project / template cards: the same softness */
 .opt,.tcard{border-radius:var(--r-card);border-width:1.5px}
 .opt:hover:not(:disabled),.tcard:hover{border-color:rgba(125,42,232,.45)}
@@ -3966,7 +3970,7 @@ async function localPost(path, body) {
 }
 async function localStatus() { try { const r = await fetch('/api/status', { headers: { 'X-QAWS': '1' }, cache: 'no-store', credentials: 'omit' }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 const LOGIN_KEY = 'qaws.login';
-const store = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+const store = { get: (k, d) => { try { const v = localStorage.getItem(k); if (v == null) return d; const p = JSON.parse(v); if (d !== null && typeof d === 'object' && (p === null || typeof p !== 'object' || Array.isArray(p) !== Array.isArray(d))) return d; /* a saved value of the wrong kind (null, a number, a list where an object is kept) is as good as none */ return p; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
 function showLogin() {
   const on = !!(S.local && !S.signedIn); $('#btnSignOut').hidden = !(S.local && S.signedIn && S.who && (S.who.via === 'page' || S.who.via === 'keychain'));
   $('#lgRememberRow').hidden = !(S.local && S.who && S.who.canRemember);
@@ -4196,8 +4200,9 @@ const updReady = () => !!(updMode() && S.upd && S.upd.info);
 function setJob(j) {
   S.job = j === 'update' || j === 'sum' || j === 'merge' ? j : 'new'; $('#jobNew').checked = S.job === 'new'; $('#jobUpd').checked = S.job === 'update'; $('#jobSum').checked = S.job === 'sum'; $('#jobMerge').checked = S.job === 'merge';
   $('#updBox').hidden = S.job !== 'update'; $('#sumBox').hidden = S.job !== 'sum'; $('#mrgBox').hidden = S.job !== 'merge'; document.body.classList.toggle('job-sum', S.job === 'sum'); document.body.classList.toggle('job-merge', S.job === 'merge'); document.body.classList.toggle('job-upd', S.job === 'update'); renderTpl(); renderSum(); renderMrg();
-  jobLabels(); if (S.blocks.length) { if (updReady()) annotate(); renderBlocks(); } else renderPreview();
+  markTiles(); jobLabels(); if (S.blocks.length) { if (updReady()) annotate(); renderBlocks(); } else renderPreview();
 }
+function markTiles() { document.querySelectorAll('.tile').forEach((t) => { const r = t.querySelector('input'); t.classList.toggle('on', !!(r && r.checked)); }); }
 function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx');
@@ -4915,7 +4920,7 @@ function setLang(l) {
 $('#langEn').addEventListener('click', () => setLang('en'));
 $('#langTh').addEventListener('click', () => setLang('th'));
 applyStatic(); /* remember the English texts */
-renderPreview(); renderStepper();
+renderPreview(); renderStepper(); markTiles();
 try { const saved = localStorage.getItem('qaws.lang'); if (saved === 'th' || (!saved && /^th\b/i.test(navigator.language || ''))) { LANG = 'th'; relabel(); } } catch (e) { /* stay in English */ }
 const connNote = () => (S.offline ? L('Working without Jira — import a CSV or type the Stories in below', 'ทำงานโดยไม่ใช้ Jira — นำเข้า CSV หรือพิมพ์ Story ด้านล่าง') : S.local ? (S.signedIn && S.who && S.who.via === 'keychain' ? L('Read-only · signed in as ' + S.who.email + ' (remembered on this computer)', 'อ่านอย่างเดียว · ล็อกอินเป็น ' + S.who.email + ' (จำไว้ในเครื่องนี้)') : S.signedIn && S.who && S.who.via === 'page' ? L('Read-only · signed in as ' + S.who.email, 'อ่านอย่างเดียว · ล็อกอินเป็น ' + S.who.email) : S.signedIn ? L('Read-only, using the Jira account you gave server.py', 'อ่านอย่างเดียว ด้วยบัญชี Jira ที่ใส่ให้ server.py') : L('Read-only. Fill in the 3 boxes above, then click “Connect Jira”', 'อ่านอย่างเดียว — กรอก 3 ช่องด้านบน แล้วกด “เชื่อมต่อ Jira”')) : S.mcp ? L('The first time, Claude will ask whether this page may read Jira (read-only)', 'ครั้งแรก Claude จะถามว่าอนุญาตให้หน้านี้อ่าน Jira ได้ไหม (อ่านอย่างเดียว)') : L('Read-only, with your own Jira permissions', 'อ่านอย่างเดียว ด้วยสิทธิ์ Jira ของคุณเอง'));
 (async function init() {
