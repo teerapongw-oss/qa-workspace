@@ -204,6 +204,7 @@ body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
 .tyline{font-size:.78rem;font-weight:400;color:var(--mute);margin-top:2px}
 /* step 4: several Stories in one sheet */
 .shline{font-size:.78rem;font-weight:500;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}
+.shline.own{font-weight:400;color:var(--mute)}
 .combo{margin:6px 0 8px}
 .combo-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .combo-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;background:var(--fill);border-radius:10px;padding:3px 4px 3px 10px;font-size:.88rem;max-width:100%}
@@ -1216,7 +1217,7 @@ function validate() {
 /* update the rows in place (no re-render: keeps keyboard focus and scroll position) */
 function refreshRows() {
   validate();
-  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); keyExtras(r, r._kd); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
+  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); keyExtras(r, r._kd, b); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
   renderPlan();
 }
 /* ---- step 4 filter: Epic / Module and Jira status ----
@@ -1307,11 +1308,13 @@ function comboDefault(keys, old) {
   return t;
 }
 /* under the Jira ID: the issue type (when the list mixes types) and the sheet the Story is written in */
-function keyExtras(r, kd) {
+function keyExtras(r, kd, b) {
   if (r._typed && r.type) kd.append(h('div', { class: 'tyline', text: r.type }));
   const inFile = updMode() && S.upd && S.upd.info ? (S.upd.info.stories.get(String(r.key).toUpperCase()) || {}).sheet : '';
   if (inFile) kd.append(h('div', { class: 'shline', text: L('In sheet “' + inFile + '” in the file', 'อยู่ใน sheet “' + inFile + '” ในไฟล์') }));
   else if (r.sheet) kd.append(h('div', { class: 'shline', text: L('Sheet: ', 'sheet: ') + r.sheet }));
+  /* a group that has a combined sheet: say it for the Stories that are not in it, too, so nobody has to guess */
+  else if (b && r.inc && !r.err && comboOn() && b.rows.some((x) => x.sheet)) kd.append(h('div', { class: 'shline own', text: L('Own sheet', 'sheet ของตัวเอง') }));
 }
 function comboBox(b, bi) {
   b._bi = bi;
@@ -1337,7 +1340,8 @@ function fillCombo(b) {
   const btn = h('button', { type: 'button', class: 'ghost combo-add', disabled: !on || eligible < 2, text: names.length ? L('Combine more Stories…', 'รวม Story เพิ่ม…') : L('Write several Stories in one sheet…', 'รวมหลาย Story เป็น sheet เดียว…'), onclick: () => openCombo(b, null) });
   const why = !on ? L('Combined sheets work with the standard sheet — with a team template every Story has its own sheet', 'sheet รวมใช้ได้กับ sheet มาตรฐาน — template ของทีมได้ 1 Story ต่อ 1 sheet')
     : updMode() && eligible < 2 && b.rows.length ? L('Only Stories that get a new sheet can be combined — the others keep the sheet they have in the file', 'รวมได้เฉพาะ Story ที่จะได้ sheet ใหม่ — Story อื่นใช้ sheet เดิมในไฟล์') : '';
-  b._combo.replaceChildren(h('span', { class: 'flabel', text: 'Sheet' }), ...(chips.length ? chips : [h('span', { class: 'hint', text: L('1 Story = 1 sheet', '1 Story ต่อ 1 sheet') })]), btn, ...(why ? [h('span', { class: 'hint', text: why })] : []));
+  const rest = on && chips.length && !updMode() ? b.rows.filter((r) => inFile(r) && !r.sheet).length : 0;
+  b._combo.replaceChildren(h('span', { class: 'flabel', text: 'Sheet' }), ...(chips.length ? chips : [h('span', { class: 'hint', text: L('1 Story = 1 sheet', '1 Story ต่อ 1 sheet') })]), btn, ...(rest ? [h('span', { class: 'hint combo-rest', text: L('The other ' + pl(rest, 'Story', 'Stories') + ': one sheet each', 'อีก ' + rest + ' Story: 1 Story ต่อ 1 sheet') })] : []), ...(why ? [h('span', { class: 'hint', text: why })] : []));
 }
 function closeCombo(b) { if (!b._panel) return; b._panel.hidden = true; b._panel.replaceChildren(); const a = b._combo && b._combo.querySelector('.combo-add'); if (a && !a.disabled) a.focus(); }
 function comboChanged(b, name) {
@@ -1455,7 +1459,7 @@ function renderBlocks() {
       const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = r.edD = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = r.edD = true; updateS4Msg(); } });
       const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : r.moveTo ? ' — ' + L('moves to “' + r.moveTo + '”', 'ย้ายไป “' + r.moveTo + '”') : r.inGroup ? ' — ' + L('in “' + r.inGroup + '” in this file', 'อยู่ใน “' + r.inGroup + '” ในไฟล์นี้') : '') });
       const U = updReady(); if (U && CHG[r.chg]) { kd.dataset.chg = CHG[r.chg](); kd.dataset.kind = r.chg; }
-      r._typed = typeCol; keyExtras(r, kd);
+      r._typed = typeCol; keyExtras(r, kd, b);
       const dcell = h('td', {}, ds); if (U && r.chg === 'changed' && r.was) dcell.append(h('div', { class: 'was', text: L('was: ', 'เดิม: ') + r.was, title: r.was }));
       const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'), hidden: r.vis === false }, h('td', {}, cb), kd, h('td', {}, ep), dcell, h('td', { text: r.status }), ...(U ? [h('td', {}, h('span', { class: 'chg ' + (r.chg || ''), text: CHG[r.chg] ? CHG[r.chg]() : '' }))] : []));
       r._tr = tr; r._cb = cb; r._kd = kd; tb.append(tr);
