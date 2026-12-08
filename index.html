@@ -171,7 +171,7 @@ details.msel:not([open]) .msel-pop{display:none}
 .tile:has(input:focus-visible){outline:3px solid var(--blue-ring);outline-offset:2px}
 .choose{display:grid;gap:10px;margin:20px 0 22px}
 .choice{display:block;width:100%;min-height:0;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8);color:var(--ink);font:inherit;line-height:1.4;cursor:pointer;transition:border-color .2s,background-color .2s}
-.choice:hover{background:#fff;border-color:rgba(0,0,0,.16)}
+.choice:hover:not(:disabled){background:#fff;border-color:rgba(0,0,0,.16);color:var(--ink)} /* beats the dark hover of every other button (button:hover:not(:disabled)), which left dark text on dark grey */
 .choice:focus-visible{outline:3px solid var(--blue-ring);outline-offset:2px}
 .choice b{display:block;font-weight:600;color:var(--ink)}
 .choice small{display:block;color:var(--mute);font-size:.86rem;margin-top:3px}
