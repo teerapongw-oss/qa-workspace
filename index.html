@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create an Excel template from Jira</title>
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#f5f5f7">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6.5' fill='%231D1D1F'/%3E%3Crect x='5.5' y='5.5' width='13' height='13' rx='2.2' fill='none' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M5.5 9.5h13M9.5 9.5v9' stroke='white' stroke-opacity='.7' stroke-width='1.5' fill='none'/%3E%3Cpath d='M11.7 14.4l1.6 1.6 3.3-3.6' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#f6f4fc">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6.5' fill='%237D2AE8'/%3E%3Crect x='5.5' y='5.5' width='13' height='13' rx='2.2' fill='none' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M5.5 9.5h13M9.5 9.5v9' stroke='white' stroke-opacity='.7' stroke-width='1.5' fill='none'/%3E%3Cpath d='M11.7 14.4l1.6 1.6 3.3-3.6' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
   --ink:#1d1d1f;--ink-2:#424245;--mute:#636366;--line:rgba(0,0,0,.08);--line-2:rgba(0,0,0,.15);
-  --bg:#f5f5f7;--glass:rgba(255,255,255,.72);--glass-solid:rgba(255,255,255,.94);--fill:rgba(118,118,128,.12);--fill-2:rgba(118,118,128,.07);
-  --blue:#1d1d1f;--blue-hover:#424245;--link:#1d1d1f;--blue-tint:rgba(0,0,0,.035);--blue-ring:rgba(0,0,0,.5);
+  --bg:#f6f4fc;--glass:rgba(255,255,255,.72);--glass-solid:rgba(255,255,255,.94);--fill:rgba(118,118,128,.12);--fill-2:rgba(118,118,128,.07);
+  --brand:#7D2AE8;--brand-d:#5B1FB8;--brand-2:#00C4CC;--brand-grad:linear-gradient(135deg,#7D2AE8 0%,#5B5BEF 55%,#00B8C4 100%);--brand-tint:rgba(125,42,232,.08);--brand-line:rgba(125,42,232,.34);
+  --blue:#7D2AE8;--blue-hover:#6A1FD0;--link:#5B1FB8;--blue-tint:rgba(125,42,232,.07);--blue-ring:rgba(125,42,232,.6);
   --green:#1d1d1f;--ok:#1b6e33;--ok-bg:#eaf6ed;--ok-line:rgba(27,110,51,.2);--warn:#7a4a00;--warn-bg:#fff5e0;--warn-line:rgba(150,95,0,.22);--bad:#b3261e;--bad-bg:#fdeeec;--bad-line:rgba(179,38,30,.2);
   --navy:#1F3864;
   --font:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI Variable Text','Segoe UI',system-ui,'Helvetica Neue',Helvetica,Arial,'Sukhumvit Set','Thonburi','Leelawadee UI','Noto Sans Thai',sans-serif;
@@ -196,7 +197,8 @@ body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
 .chk input{margin-top:3px;flex:none}
 .inl{display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:.9rem;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .inl input{flex:none;margin:0}
-@media (max-width:640px){#platRow>.flabel{flex-basis:100%}} /* on a phone the four ticks sit on their own line under the label */
+@media (max-width:640px){#platRow>.flabel,#ttRow>.flabel{flex-basis:100%}}
+#ttAsk{margin:10px 0 0} /* on a phone the four ticks sit on their own line under the label */
 .tyline{font-size:.78rem;font-weight:400;color:var(--mute);margin-top:2px}
 /* step 4: several Stories in one sheet */
 .shline{font-size:.78rem;font-weight:500;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}
@@ -371,8 +373,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
 .pv-grid tr.pv-more td,.pv-grid td.pv-none{color:var(--mute);text-decoration:none}
 .pv-grid td.pv-none{text-align:center}
 .pv-empty{margin:0;padding:12px 18px 4px;font-size:.85rem;color:var(--mute)}
-.pv-tabs{display:flex;gap:2px;padding:0 10px;background:#f2f3f5;border-top:1px solid #e3e6ea;overflow:hidden;min-height:31px}
-.pv-tabs span{flex:0 1 auto;min-width:0;padding:5px 8px 4px;font-size:.74rem;font-weight:600;background:#fff;color:var(--ink);border:1px solid #e3e6ea;border-top:2px solid var(--ink);border-radius:0 0 5px 5px;margin-top:-1px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-tabs{display:flex;flex-wrap:wrap;gap:0 2px;padding:0 10px 3px;background:#f2f3f5;border-top:1px solid #e3e6ea;overflow:hidden;min-height:31px}
+.pv-tabs span{flex:0 1 auto;min-width:0;padding:5px 8px 4px;font-size:.74rem;font-weight:600;background:#fff;color:var(--ink);border:1px solid #e3e6ea;border-top:2px solid var(--ink);border-radius:0 0 5px 5px;margin-top:-1px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv-tabs span.fixed{flex:none}
 .pv-tabs span.more{flex:none;border-top-color:transparent;background:transparent;border-color:transparent;color:var(--mute);font-weight:500}
 .pv-foot{margin:0;padding:12px 18px 16px;font-size:.84rem;color:var(--mute);font-variant-numeric:tabular-nums;border-top:1px solid var(--line)}
@@ -445,6 +447,76 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   #filterBar>button{grid-column:1 / -1;justify-self:start}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- modern colour: a Canva-like purple and teal, soft shapes ---------- */
+body::before{background:radial-gradient(46rem 34rem at 4% -8%,rgba(125,42,232,.13),transparent 70%),radial-gradient(40rem 30rem at 100% 0%,rgba(0,196,204,.15),transparent 70%),radial-gradient(44rem 30rem at 55% 112%,rgba(255,150,80,.10),transparent 70%)}
+.appbar{border-bottom:0;box-shadow:0 1px 0 var(--line)}
+.appbar::after{content:"";display:block;height:3px;background:var(--brand-grad)}
+section.step.cur .num{background:var(--brand-grad);box-shadow:0 0 0 4px var(--brand-tint)}
+section.step.done .num{background-color:var(--brand)}
+.pill,.chg.new{background:var(--brand)}
+.chg.changed{box-shadow:inset 0 0 0 1px var(--brand);color:var(--brand-d)}
+input[type=text]:focus,input[type=search]:focus,input[type=email]:focus,input[type=password]:focus,select:focus,textarea:focus{border-color:var(--brand);outline:4px solid rgba(125,42,232,.16)}
+.seg:has(input:checked){color:var(--brand-d)}
+.preview.saved{border-color:var(--brand-line);box-shadow:0 0 0 4px var(--brand-tint),var(--panel-shadow)}
+.pv-grid th{background:var(--brand)}
+/* ---------- step 5: pick a template, pick a Summary — cards with a small picture ---------- */
+.teambox .row.pick{display:block;margin:0}
+.teambox #platRow{margin-top:14px!important}.teambox #smRow{margin-top:24px}
+.pick-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 10px}
+.pick-h .flabel{font-size:1rem;font-weight:650;letter-spacing:-.01em}
+.tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
+.tcards.two{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.tcard{position:relative;display:flex;flex-direction:column;gap:7px;padding:11px 11px 13px;background:#fff;border:1.5px solid var(--line-2);border-radius:16px;cursor:pointer;font-weight:400;transition:border-color .18s,box-shadow .18s,transform .18s}
+.tcard:hover{border-color:var(--brand-line);box-shadow:0 10px 24px -14px rgba(125,42,232,.55);transform:translateY(-2px)}
+.tcard input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.tcard:has(input:checked){border-color:var(--brand);background:linear-gradient(180deg,#fff 0%,#faf6ff 100%);box-shadow:0 0 0 3px var(--brand-tint),0 12px 26px -16px rgba(125,42,232,.7)}
+.tcard:has(input:checked)::after{content:"";position:absolute;right:9px;top:9px;width:20px;height:20px;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center/12px no-repeat}
+.tcard:has(input:focus-visible){outline:3px solid var(--blue-ring);outline-offset:2px}
+.tcard:has(input:disabled){opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.tcard .tn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.96rem;font-weight:650;color:var(--ink);letter-spacing:-.01em;padding-right:22px}
+.tcard .td{font-size:.8rem;line-height:1.38;color:var(--mute)}
+.rec{font-style:normal;font-size:.7rem;font-weight:650;line-height:1;padding:3px 8px;border-radius:980px;background:rgba(0,196,204,.18);color:#00606b}
+.thumb{display:flex;flex-direction:column;gap:5px;padding:9px;border-radius:11px;background:#f4f0fc;border:1px solid rgba(125,42,232,.14);height:76px;overflow:hidden}
+.thumb .hd,.thumb .ln,.thumb .kp{display:flex;gap:3px}
+.thumb u{display:block;flex:1;height:11px;border-radius:3px;background:#cfd6e2;text-decoration:none}
+.thumb .w{flex:2}.thumb .p{background:#7D2AE8}.thumb .t{background:#00B8C4}.thumb .o{background:#FFA62B}.thumb .g{background:#34C38F}.thumb .n{background:#334155}.thumb .l{opacity:.5}
+.thumb .x{background:transparent;border:1.5px dashed #a78bfa}
+.thumb .ln u{height:6px;background:#e1e6ee}
+.thumb .mx u{height:8px}.thumb .mx{display:flex;gap:3px}
+.thumb .kp u{height:12px;background:#ddd2f7}
+.thumb .blk{display:flex;gap:5px;flex:1}.thumb .blk>span{flex:1;display:flex;flex-direction:column;gap:3px}.thumb .blk u{height:5px;flex:none;background:#e1e6ee}.thumb .blk u:first-child{height:8px}
+.thumb .blk .p:first-child{background:#7D2AE8}.thumb .blk .t:first-child{background:#00B8C4}.thumb .blk .o:first-child{background:#FFA62B}
+@media (max-width:520px){.tcards{grid-template-columns:repeat(2,1fr)}.tcards.two{grid-template-columns:1fr}}
+/* ---------- the team box: right under the Project list (what does this team test? + Summary format) ---------- */
+.teambox{margin:18px 0 4px;padding:16px 16px 14px;border-radius:18px;background:linear-gradient(180deg,#fbf9ff 0%,#f6f3fd 100%);border:1px solid var(--brand-line);box-shadow:0 0 0 4px var(--brand-tint)}
+.teambox #smRow{margin-top:20px}
+.teambox .pick-h .flabel{font-size:1rem}
+#ttSegs.tcards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#ttSegs .tcard{padding:9px 9px 11px;gap:6px}
+#ttSegs .thumb{height:58px;padding:7px;gap:4px}
+#ttSegs .td{display:none} /* the one line under the cards says what the chosen template gives */
+#ttSegs .tn{padding-right:20px}
+.teambox>#ttHelp{margin:10px 0 0;color:var(--ink-2)}
+#smCards .tcard{padding:9px 11px 11px}
+#smCards .thumb{height:74px}
+@media (max-width:640px){#ttSegs.tcards{grid-template-columns:repeat(2,minmax(0,1fr))}.teambox{padding:14px 12px 12px}}
+#tplChg{margin:10px 0 0}
+
+@media (prefers-reduced-motion:reduce){.tcard,.tcard:hover{transition:none;transform:none}}
+
+/* ---------- phones and touch screens: every control is at least 44px to hit ---------- */
+@media (max-width:640px),(pointer:coarse){
+  button,select,summary,input[type=text],input[type=search],input[type=email],input[type=password]{min-height:44px}
+  .lang button{min-height:44px;min-width:44px}
+  .msel>summary,details.msel summary,.combo-add{min-height:44px}
+  .seg{min-height:44px}
+  label.inl{min-height:44px;display:inline-flex;align-items:center}
+  #blocks td input[type=text]{min-height:44px}
+  #btnTtAsk,#btnTeamChange,#btnTplStarter{min-height:44px;padding:8px 6px}
+  .pill button{position:relative}
+  .pill button::after{content:"";position:absolute;inset:-11px}
+}
 </style>
 </head>
 <body>
@@ -460,10 +532,10 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
 <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8L12 3.5 16.5 8M5 20h14"/></symbol>
 </defs></svg>
-<header class="appbar"><div class="appbar-in"><span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6.5" fill="#1D1D1F"/><rect x="5.5" y="5.5" width="13" height="13" rx="2.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M5.5 9.5h13M9.5 9.5v9" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/><path d="M11.7 14.4l1.6 1.6 3.3-3.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>QA Workspace</span><div class="lang" role="group" aria-label="Language / ภาษา"><button type="button" id="langEn" lang="en" title="English" aria-pressed="true">EN</button><button type="button" id="langTh" lang="th" title="ภาษาไทย" aria-pressed="false">TH</button></div></div></header>
+<header class="appbar"><div class="appbar-in"><span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="brandG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7D2AE8"/><stop offset=".55" stop-color="#5B5BEF"/><stop offset="1" stop-color="#00B8C4"/></linearGradient></defs><rect width="24" height="24" rx="6.5" fill="url(#brandG)"/><rect x="5.5" y="5.5" width="13" height="13" rx="2.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M5.5 9.5h13M9.5 9.5v9" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/><path d="M11.7 14.4l1.6 1.6 3.3-3.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>QA Workspace</span><div class="lang" role="group" aria-label="Language / ภาษา"><button type="button" id="langEn" lang="en" title="English" aria-pressed="true">EN</button><button type="button" id="langTh" lang="th" title="ภาษาไทย" aria-pressed="false">TH</button></div></div></header>
 <main class="gate" id="gate" hidden aria-labelledby="gateTitle">
   <div class="gate-card">
-    <svg class="gate-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6.5" fill="#1D1D1F"/><rect x="5.5" y="5.5" width="13" height="13" rx="2.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M5.5 9.5h13M9.5 9.5v9" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/><path d="M11.7 14.4l1.6 1.6 3.3-3.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg class="gate-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6.5" fill="url(#brandG)"/><rect x="5.5" y="5.5" width="13" height="13" rx="2.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M5.5 9.5h13M9.5 9.5v9" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" fill="none"/><path d="M11.7 14.4l1.6 1.6 3.3-3.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <h1 id="gateTitle">Sign in to Jira</h1>
     <p class="gate-sub" id="gateSub">Use your own Jira account. Before you start, the page checks what your account is allowed to read.</p>
     <h1 id="gateChooseT" hidden>What do you want to do?</h1>
@@ -539,6 +611,12 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <div class="body">
       <div class="row"><input type="search" id="projQ" maxlength="100" placeholder="Type a Project name or key to search" style="flex:1;min-width:220px" aria-label="Search Projects"></div>
       <div class="list" id="projList" role="listbox" aria-label="Project list"></div>
+      <div id="teamBox" class="teambox" hidden>
+        <div class="row pick" id="ttRow" role="radiogroup" aria-labelledby="ttLbl"><div class="pick-h"><span class="flabel" id="ttLbl">What does this team test?</span><span class="hint" id="ttSub">Pick one — remembered for this Project.</span></div><div class="tcards" id="ttSegs"><label class="tcard"><input type="radio" name="tt" value="api"><span class="thumb" aria-hidden="true"><span class="hd"><u></u><u class="w"></u><u class="w"></u><u class="p"></u></span><span class="ln"><u></u><u class="w"></u><u class="w"></u><u></u></span><span class="ln"><u></u><u class="w"></u><u class="w"></u><u></u></span><span class="mx"><u class="o"></u><u class="o"></u><u class="o"></u><u class="o"></u></span></span><span class="tn"><span>API</span></span><span class="td" id="ttD_api">One Test Result column and the API Test Coverage Matrix</span></label><label class="tcard"><input type="radio" name="tt" value="mobile"><span class="thumb" aria-hidden="true"><span class="hd"><u></u><u class="w"></u><u class="p"></u><u class="t"></u><u class="p l"></u><u class="t l"></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u><u></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u><u></u></span></span><span class="tn"><span>Mobile</span></span><span class="td" id="ttD_mobile">Result and Tester for AND | IOS · no API matrix</span></label><label class="tcard"><input type="radio" name="tt" value="web"><span class="thumb" aria-hidden="true"><span class="hd"><u></u><u class="w"></u><u class="p"></u><u class="p l"></u><u class="t"></u><u class="t"></u><u class="t"></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u><u></u><u></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u><u></u><u></u></span></span><span class="tn"><span>Web portal</span></span><span class="td" id="ttD_web">Result, Tester, OS, Browser, Screen · no API matrix</span></label><label class="tcard"><input type="radio" name="tt" value="custom"><span class="thumb" aria-hidden="true"><span class="hd"><u></u><u class="w"></u><u class="x"></u><u class="x"></u><u class="x"></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u></span><span class="ln"><u></u><u class="w"></u><u></u><u></u><u></u></span></span><span class="tn"><span id="ttCustomT">Custom</span></span><span class="td" id="ttD_custom">Tick the Result columns yourself (iOS, Android, Web portal, API)</span></label></div></div>
+        <div class="row" id="platRow" role="group" aria-labelledby="platLbl" hidden><span class="flabel" id="platLbl">Test Result columns</span><label class="inl"><input type="checkbox" name="plat" value="iOS"><span>iOS</span></label><label class="inl"><input type="checkbox" name="plat" value="Android"><span>Android</span></label><label class="inl"><input type="checkbox" name="plat" value="Web portal"><span>Web portal</span></label><label class="inl"><input type="checkbox" name="plat" value="API"><span>API</span></label></div>
+        <p class="hint" id="ttHelp"></p>
+        <div class="row pick" id="smRow" role="radiogroup" aria-labelledby="smLbl"><div class="pick-h"><span class="flabel" id="smLbl">Summary format</span><span class="hint" id="smSub">The standard Summary is always in the file — add an overview page if you want one.</span></div><div class="tcards two" id="smCards"><label class="tcard"><input type="radio" name="sm" value="classic"><span class="thumb" aria-hidden="true"><span class="hd"><u class="n w"></u></span><span class="ln"><u class="w"></u><u></u><u></u><u></u></span><span class="ln"><u class="w"></u><u></u><u></u><u></u></span><span class="ln"><u class="w"></u><u></u><u></u><u></u></span><span class="hd"><u class="g"></u></span></span><span class="tn"><span id="smN_classic">Standard</span></span><span class="td" id="smD_classic">One Summary tab — a row for every Story with counts, Progress and Pass Rate</span></label><label class="tcard"><input type="radio" name="sm" value="overview"><span class="thumb" aria-hidden="true"><span class="hd"><u class="p w"></u></span><span class="kp"><u></u><u></u><u></u></span><span class="blk"><span><u class="p"></u><u></u><u></u><u></u></span><span><u class="t"></u><u></u><u></u><u></u></span><span><u class="o"></u><u></u><u></u><u></u></span></span></span><span class="tn"><span id="smN_over">Standard + Overview</span><em class="rec" id="smRec" hidden>Suits Mobile</em></span><span class="td" id="smD_over">Adds an Overview tab: project header, then a status table with % for each platform and overall</span></label></div></div>
+      </div>
       <div id="s2msg"></div>
     </div>
   </section>
@@ -582,14 +660,13 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <header><span class="num">5</span><h2 id="s5h">Create test case &amp; test coverage matrix</h2></header>
     <div class="body">
       <div id="tplBox">
-        <div class="row"><label for="tplSel" id="tplLbl">Story sheet</label><select id="tplSel"><option value="std">Standard (this page’s layout)</option></select><button type="button" class="ghost" id="btnTplAdd">Add a team template…</button><button type="button" class="ghost" id="btnTplDel" hidden>Remove</button><input type="file" id="tplFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden aria-hidden="true" tabindex="-1"></div>
-        <p class="hint tpl-help"><span id="tplHelp">Summary and Index are always standard; a team template changes only the sheet each Story gets. The choice is remembered per Project.</span> <button type="button" class="link" id="btnTplStarter">Download the standard sheet to start from</button></p>
+        <div class="msg warn" id="ttAsk" role="status" hidden><div style="flex:1;min-width:0"><span id="ttAskT"></span><button type="button" class="link" id="btnTtAsk">Choose</button></div></div>
+        <p class="hint tplchg" id="tplChg"><button type="button" class="link" id="btnTeamChange">Change template or Summary format</button></p>
+        <div class="row" style="margin-top:16px"><label for="tplSel" id="tplLbl">Story sheet</label><select id="tplSel"><option value="std">Standard (this page’s layout)</option></select><button type="button" class="ghost" id="btnTplAdd">Add a team template…</button><button type="button" class="ghost" id="btnTplDel" hidden>Remove</button><input type="file" id="tplFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden aria-hidden="true" tabindex="-1"></div>
+        <p class="hint tpl-help"><span id="tplHelp">Use your team’s own sheet for each Story. Summary and Index stay standard.</span> <button type="button" class="link" id="btnTplStarter">Download the standard sheet to start from</button></p>
         <div id="tplInfo"></div>
         <div id="tplSetup" class="tplsetup" hidden></div>
         <div id="tplMsg"></div>
-        <div class="row" id="platRow" role="group" aria-labelledby="platLbl" style="margin-top:12px"><span class="flabel" id="platLbl">Test Result per platform</span><label class="inl"><input type="checkbox" name="plat" value="iOS"><span>iOS</span></label><label class="inl"><input type="checkbox" name="plat" value="Android"><span>Android</span></label><label class="inl"><input type="checkbox" name="plat" value="Web portal"><span>Web portal</span></label><label class="inl"><input type="checkbox" name="plat" value="API"><span>API</span></label></div>
-        <p class="hint" id="platHelp" style="margin:6px 0 0">None ticked = one Test Result column. Each platform ticked gets its own Test Result column in every Story sheet; with 2 or more, Summary counts them all and each platform also gets its own tab (Summary iOS, Summary Android …). Remembered per Project.</p>
-        <p class="hint" id="platOff" style="margin:6px 0 0" hidden></p>
       </div>
       <dl class="kv" id="plan"></dl>
       <div class="row"><label for="fname">File name</label><input type="text" id="fname" size="38" maxlength="160" aria-describedby="fnameMsg"><button type="button" id="btnBuild"><svg class="ico" aria-hidden="true"><use href="#i-sheet"/></svg>Create .xlsx file</button><button type="button" class="ghost" id="btnTsv" aria-describedby="tsvHint"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>Copy Index as table</button></div>
@@ -802,7 +879,7 @@ async function pickProject(p) {
   $('#s2hint').textContent = p.key + (p.name ? ' — ' + p.name : ''); stepState(2, 'done');
   [...$('#projList').children].forEach((c) => { const on = c.dataset.key === p.key; c.classList.toggle('sel', on); c.setAttribute('aria-selected', String(on)); });
   ['#s3msg', '#s4msg', '#s5msg'].forEach((i) => setMsg(i, '')); stepState(4, 'off'); stepState(5, 'off');
-  S.mode = savedMode(p.key); S.plats = savedPlats(p.key); pickTplFor(); renderTpl(); renderPlats(); renderMode(); renderSprints(); renderPreview();
+  S.mode = savedMode(p.key); loadTT(p.key); pickTplFor(); renderTpl(); renderPlats(); renderMode(); renderSprints(); renderPreview();
   stepState(3, 'on');
   if (S.mode === 'sprint') await loadSprints(p, tok); else await loadScope();
 }
@@ -1201,18 +1278,55 @@ function openCombo(b, old) {
   const first = list.querySelector('input'); (first || nameIn).focus();
   P.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
-/* ---- step 5: Test Result per platform (remembered per Project; a team template has its own result column) ---- */
-const PLAT_KEY = 'qaws.plat';
+/* ---- step 5: what does this team test? (remembered per Project; a team template has its own result columns)
+   API = the original layout (one Test Result column and the API Test Coverage Matrix); Mobile = iOS + Android columns and a Summary tab each;
+   Web portal = one column for Web portal; Custom = the columns ticked. The API matrix comes only with API (or no column chosen). ---- */
+const PLAT_KEY = 'qaws.plat', TT_KEY = 'qaws.tt', SUM_KEY = 'qaws.sum', TTS = ['api', 'mobile', 'web', 'custom'];
+const TT_PLATS = { api: [], mobile: ['Android', 'iOS'], web: ['Web portal'] }; /* Mobile: Android first, as in the team's own template (AND | IOS) */
 const savedPlats = (key) => { const v = store.get(PLAT_KEY, {})[key]; return Array.isArray(v) ? PLATFORMS.filter((p) => v.includes(p)) : []; };
-const getPlats = () => (curTpl() ? [] : (S.plats || []).slice());
-function renderPlats() {
-  const off = !!curTpl(); document.querySelectorAll('input[name=plat]').forEach((cb) => { cb.checked = !off && (S.plats || []).includes(cb.value); cb.disabled = off; });
-  $('#platHelp').hidden = off; $('#platOff').hidden = !off; tx($('#platOff'), () => L('A team template has its own Test Result column — set the platforms in the team’s sheet.', 'template ของทีมมีคอลัมน์ผลของตัวเอง — กำหนด platform ใน sheet ของทีม'));
+function loadTT(key) { S.sum = store.get(SUM_KEY, {})[key] === 'overview' ? 'overview' : 'standard'; const t = store.get(TT_KEY, {})[key]; S.plats = savedPlats(key); if (TTS.includes(t)) { S.tt = t; S.ttChosen = true; } else if (S.plats.length) { S.tt = 'custom'; S.ttChosen = true; } else { S.tt = 'api'; S.ttChosen = false; } }
+const ovOn = () => !curTpl() && S.sum === 'overview'; /* the Summary format: an Overview tab on top of the standard Summary */
+const getPlats = () => (curTpl() ? [] : S.tt === 'custom' ? (S.plats || []).slice() : (TT_PLATS[S.tt || 'api'] || []).slice());
+const matrixFor = (pl) => !pl.length || pl.includes('API'); /* the Test Coverage Matrix is about API requests and responses */
+const TT_NAME = (t) => ({ api: 'API', mobile: 'Mobile (iOS + Android)', web: 'Web portal', custom: L('Custom', 'กำหนดเอง') })[t || 'api'];
+const s5Title = () => (updMode() ? L('Update the file you chose', 'อัปเดตไฟล์ที่เลือก') : matrixFor(getPlats()) ? L('Create test case & test coverage matrix', 'สร้าง Test case และ Test coverage matrix') : L('Create test cases', 'สร้าง Test case'));
+function ttWhat(pl, tt) { /* what the file will have, in one line */
+  if (tt === 'mobile') return L('the Mobile template: Test Result and Tester for AND | IOS, a Summary tab for each · no API coverage matrix', 'template Mobile: Test Result และ Tester แยก AND | IOS · มี tab Summary ของแต่ละตัว · ไม่มี Test Coverage Matrix ของ API');
+  if (tt === 'web') return L('the Web template: Test Result, Tester, OS, Browser, Screen · no API coverage matrix', 'template Web: Test Result, Tester, OS, Browser, Screen · ไม่มี Test Coverage Matrix ของ API');
+  const mx = matrixFor(pl);
+  const cols = !pl.length ? L('one Test Result column', 'Test Result คอลัมน์เดียว') : pl.length === 1 ? L('one Test Result column (' + pl[0] + ')', 'Test Result คอลัมน์เดียว (' + pl[0] + ')') : L('a Test Result column for each: ' + pl.join(', ') + ' · Summary counts them all, plus a Summary tab each', 'Test Result แยกคอลัมน์: ' + pl.join(', ') + ' · Summary นับรวม และมี tab Summary ของแต่ละตัว');
+  return cols + (mx ? L(' · with the Test Coverage Matrix (API)', ' · มี Test Coverage Matrix (API)') : L(' · no API coverage matrix', ' · ไม่มี Test Coverage Matrix ของ API'));
 }
+const ovTxt = (t) => (ovOn() ? t.replace(/^Summary \+/, 'Overview + Summary +').replace(/(\d+) Sheets in total$/, (m, n) => (+n + 1) + ' Sheets in total').replace(/รวม (\d+) sheet$/, (m, n) => 'รวม ' + (+n + 1) + ' sheet') : t);
+function renderTeamBox() { const b = $('#teamBox'); if (b) b.hidden = !S.project || updMode(); } /* the template and Summary questions: right under the Project list, once a Project is chosen */
+function goTeamBox() { const b = $('#teamBox'); if (!b || b.hidden) return; const r = document.querySelector('input[name=tt]:checked') || document.querySelector('input[name=tt]'); b.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (r) r.focus({ preventScroll: true }); }
+$('#btnTtAsk').addEventListener('click', goTeamBox); $('#btnTeamChange').addEventListener('click', goTeamBox);
+function renderPlats() {
+  const off = !!curTpl(), t = S.tt || 'api';
+  document.querySelectorAll('input[name=tt]').forEach((r) => { r.checked = !off && r.value === t; r.disabled = off; });
+  $('#platRow').hidden = off || t !== 'custom';
+  document.querySelectorAll('input[name=plat]').forEach((cb) => { cb.checked = (S.plats || []).includes(cb.value); cb.disabled = off; });
+  tx($('#ttHelp'), () => (off ? L('A team template has its own result columns — this choice is not used.', 'template ของทีมมีคอลัมน์ผลของตัวเอง — ไม่ใช้ตัวเลือกนี้') : (t === 'custom' ? L('Tick the Test Result columns you need. ', 'ติ๊กคอลัมน์ Test Result ที่ต้องใช้ ') : '') + L('The file gets ', 'ไฟล์จะได้ ') + ttWhat(getPlats(), t)));
+  document.querySelectorAll('input[name=sm]').forEach((r) => { r.checked = !off && r.value === (S.sum === 'overview' ? 'overview' : 'classic'); r.disabled = off; });
+  const rec = $('#smRec'); if (rec) rec.hidden = off || t !== 'mobile' || S.sum === 'overview';
+  const ask = $('#ttAsk'); ask.hidden = off || !!S.ttChosen || updMode();
+  tx($('#ttAskT'), () => L('Not chosen yet for this Project — the file will be made for API. Update cannot change it later.', 'Project นี้ยังไม่ได้เลือก template — ไฟล์จะทำแบบ API และอัปเดตภายหลังเปลี่ยนไม่ได้') + ' ');
+  $('#tplChg').hidden = off || updMode() || !S.ttChosen; /* the reminder already carries a button while nothing is chosen */
+  renderTeamBox();
+  if (!updMode()) tx($('#s5h'), s5Title);
+}
+const saveSum = () => { if (!S.project) return; const a = store.get(SUM_KEY, {}); a[S.project.key] = S.sum === 'overview' ? 'overview' : 'standard'; store.set(SUM_KEY, a); };
+const saveTT = () => { if (!S.project) return; const a = store.get(TT_KEY, {}); a[S.project.key] = S.tt; store.set(TT_KEY, a); const b = store.get(PLAT_KEY, {}); b[S.project.key] = S.plats || []; store.set(PLAT_KEY, b); };
+document.querySelectorAll('input[name=tt]').forEach((r) => r.addEventListener('change', () => {
+  if (!r.checked) return; S.tt = r.value; S.ttChosen = true; saveTT(); renderPlats(); clearDone(); if (S.blocks.length) renderPlan(); else renderPreview();
+  if (r.value === 'custom') { const f = document.querySelector('input[name=plat]'); if (f && !(S.plats || []).length) f.focus(); }
+}));
+document.querySelectorAll('input[name=sm]').forEach((r) => r.addEventListener('change', () => {
+  if (!r.checked) return; S.sum = r.value === 'overview' ? 'overview' : 'standard'; saveSum(); renderPlats(); clearDone(); if (S.blocks.length) renderPlan(); else renderPreview();
+}));
 document.querySelectorAll('input[name=plat]').forEach((cb) => cb.addEventListener('change', () => {
-  S.plats = PLATFORMS.filter((p) => document.querySelector('input[name=plat][value="' + p + '"]').checked);
-  if (S.project) { const all = store.get(PLAT_KEY, {}); all[S.project.key] = S.plats; store.set(PLAT_KEY, all); }
-  clearDone(); if (S.blocks.length) renderPlan(); else renderPreview();
+  S.plats = PLATFORMS.filter((p) => document.querySelector('input[name=plat][value="' + p + '"]').checked); S.tt = 'custom'; S.ttChosen = true;
+  saveTT(); renderPlats(); clearDone(); if (S.blocks.length) renderPlan(); else renderPreview();
 }));
 function renderBlocks() {
   if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = NO_FILTER(); if (updReady()) { const pres = ['new', 'changed', 'moved'].filter((v) => S.blocks.some((b) => b.rows.some((r) => r.chg === v))); if (pres.length) S.filter.chg = pres; } } /* a new list starts unfiltered (when updating a file: only what changed); a language switch keeps the filter */
@@ -1274,8 +1388,9 @@ function renderPlan() {
   renderPlats();
   const sheetsTxt = cNames.length ? L('Summary + Index + ' + pl(own, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key) + ' + pl(cNames.length, 'combined sheet', 'combined sheets') + ' (' + cNames.map((n) => '“' + n + '”: ' + [...cm.values()].filter((v) => v === n).length + ' Stories').join(', ') + '), ' + (nSheets + 2) + ' Sheets in total', 'Summary + Index + Story ' + own + ' sheet (ชื่อ sheet = Jira key) + sheet รวม ' + cNames.length + ' sheet (' + cNames.map((n) => '“' + n + '”: ' + [...cm.values()].filter((v) => v === n).length + ' Story').join(', ') + ') รวม ' + (nSheets + 2) + ' sheet')
     : L('Summary + Index + ' + pl(uniq, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key), ' + (uniq + 2) + ' Sheets in total', 'Summary + Index + Story ' + uniq + ' sheet (ชื่อ sheet = Jira key) รวม ' + (uniq + 2) + ' sheet');
-  $('#plan').replaceChildren(h('dt', { text: L('Sheets to create', 'Sheet ที่จะสร้าง') }), h('dd', { text: (pTabs.length ? sheetsTxt.replace(/^Summary \+ Index/, 'Summary + ' + pTabs.join(' + ') + ' + Index').replace(/รวม (\d+) sheet$/, (m0, n0) => 'รวม ' + (+n0 + pTabs.length) + ' sheet').replace(/(\d+) Sheets in total$/, (m0, n0) => (+n0 + pTabs.length) + ' Sheets in total') : sheetsTxt) }),
-    ...(PLs.length ? [h('dt', { text: 'Test Result' }), h('dd', { text: PLs.length > 1 ? L('one column per platform: ' + PLs.join(', ') + ' · Summary counts them all; each platform also has its own Summary tab', 'แยกคอลัมน์ต่อ platform: ' + PLs.join(', ') + ' · Summary นับรวมทุก platform และมี tab Summary ของแต่ละ platform') : L('one column for ' + PLs[0], 'คอลัมน์เดียวสำหรับ ' + PLs[0]) })] : []),
+  $('#plan').replaceChildren(h('dt', { text: L('Sheets to create', 'Sheet ที่จะสร้าง') }), h('dd', { text: ovTxt(pTabs.length ? sheetsTxt.replace(/^Summary \+ Index/, 'Summary + ' + pTabs.join(' + ') + ' + Index').replace(/รวม (\d+) sheet$/, (m0, n0) => 'รวม ' + (+n0 + pTabs.length) + ' sheet').replace(/(\d+) Sheets in total$/, (m0, n0) => (+n0 + pTabs.length) + ' Sheets in total') : sheetsTxt) }),
+    ...(curTpl() ? [] : [h('dt', { text: L('Summary format', 'รูปแบบ Summary') }), h('dd', { text: ovOn() ? L('Standard + an Overview tab (project header, then a status table with % for each platform and overall)', 'มาตรฐาน + tab Overview (หัวโปรเจกต์ และตารางสถานะพร้อม % แยกแต่ละ platform และรวม)') : L('Standard — a Summary with a row for every Story', 'มาตรฐาน — Summary 1 แถวต่อ Story') })]),
+    ...(curTpl() ? [] : [h('dt', { text: L('Team tests', 'ทีมนี้เทส') }), h('dd', { text: TT_NAME(S.tt) + ' — ' + ttWhat(PLs, S.tt) })]),
     ...(curTpl() ? [h('dt', { text: L('Story sheet', 'Sheet ของ Story') }), h('dd', { text: L('Team template “' + curTpl().name + '” — test cases as the team’s sheet has them', 'template ของทีม “' + curTpl().name + '” — test case ตามที่ sheet ของทีมมี') })]
       : [h('dt', { text: L('Test cases per Story', 'Test case ต่อ Story') }), h('dd', { text: L('1 row per Story (TC_<Jira key>_01) · initial status Not Start', '1 แถวต่อ Story (TC_<Jira key>_01) · สถานะเริ่มต้น Not Start') + (cNames.length ? L(' · a combined sheet has one such row for each of its Stories; Summary counts it as one row', ' · sheet รวมมีแถวแบบนี้ 1 แถวต่อ Story และ Summary นับเป็น 1 แถว') : '') })]),
     h('dt', { text: S.source === 'jira' ? L('Groups (' + modeWord(S.pulledMode || S.mode, true) + ')', 'กลุ่ม (' + modeWord(S.pulledMode || S.mode) + ')') : L('Groups', 'กลุ่ม') }), h('dd', { text: L(pl(c.length, 'group', 'groups') + ': ' + groups, c.length + ' กลุ่ม: ' + groups) }),
@@ -1381,7 +1496,7 @@ Sheet.prototype.xml = function () {
   const pane = fx || fy ? '><pane' + (fx ? ' xSplit="' + fx + '"' : '') + (fy ? ' ySplit="' + fy + '"' : '') + ' topLeftCell="' + tl + '" activePane="' + ap + '" state="frozen"/><selection pane="' + ap + '" activeCell="' + tl + '" sqref="' + tl + '"/></sheetView>' : '/>';
   /* printing: A4 landscape; Summary and Index fit one page wide, story sheets repeat their header rows (workbook-level Print_Titles) */
   const setup = this.setup ? '<pageSetup paperSize="9" orientation="landscape"' + (this.setup === 'fit' ? ' fitToWidth="1" fitToHeight="0"' : '') + '/>' : '';
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' + (this.urls.length ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' : '') + '><sheetPr><tabColor rgb="FF' + this.tab + '"/>' + (this.setup === 'fit' ? '<pageSetUpPr fitToPage="1"/>' : '') + '</sheetPr><sheetViews><sheetView workbookViewId="0"' + (this.sel ? ' tabSelected="1"' : '') + pane + '</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' + this.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows + '</sheetData>' + (this.merges.length ? '<mergeCells count="' + this.merges.length + '">' + this.merges.map((m) => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + this.cf.join('') + (this.dv.length ? '<dataValidations count="' + this.dv.length + '">' + this.dv.join('') + '</dataValidations>' : '') + (this.links.length || this.urls.length ? '<hyperlinks>' + this.links.join('') + this.urls.map((u, i) => '<hyperlink ref="' + u.ref + '" r:id="rId' + (i + 1) + '"/>').join('') + '</hyperlinks>' : '') + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup + '</worksheet>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' + (this.urls.length ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' : '') + '><sheetPr><tabColor rgb="FF' + this.tab + '"/>' + (this.setup === 'fit' ? '<pageSetUpPr fitToPage="1"/>' : '') + '</sheetPr><sheetViews><sheetView workbookViewId="0"' + (this.noGrid ? ' showGridLines="0"' : '') + (this.sel ? ' tabSelected="1"' : '') + pane + '</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' + this.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows + '</sheetData>' + (this.merges.length ? '<mergeCells count="' + this.merges.length + '">' + this.merges.map((m) => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + this.cf.join('') + (this.dv.length ? '<dataValidations count="' + this.dv.length + '">' + this.dv.join('') + '</dataValidations>' : '') + (this.links.length || this.urls.length ? '<hyperlinks>' + this.links.join('') + this.urls.map((u, i) => '<hyperlink ref="' + u.ref + '" r:id="rId' + (i + 1) + '"/>').join('') + '</hyperlinks>' : '') + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup + '</worksheet>';
 };
 
 /* colours: values read from the template tooling (Generator v1.0.2); fills of the original were only eyeballed */
@@ -1415,8 +1530,9 @@ const tcId = (key, n, pad) => 'TC_' + key + '_' + String(n).padStart(pad, '0');
    and each gets its own first test case (TC_<KEY>_01). Summary has one row for the sheet; Index keeps one row per Story. */
 /* platforms a project can test on: one Test Result column each (the order is fixed) */
 const PLATFORMS = ['iOS', 'Android', 'Web portal', 'API'];
-const platsOf = (m) => (m && Array.isArray(m.platforms) ? PLATFORMS.filter((p) => m.platforms.includes(p)) : []);
-const PLAT_NOTE = (pl) => 'This Summary counts the Test Result of every platform (' + pl.join(', ') + '): a test case counts once per platform. Each platform has its own tab: ' + pl.map((p) => 'Summary ' + p).join(', ') + '.';
+const platsOf = (m) => (m && Array.isArray(m.platforms) ? m.platforms.filter((p, i, a) => PLATFORMS.includes(p) && a.indexOf(p) === i) : []); /* in the order of the file's columns */
+const teamOf = (m) => (m && (m.team === 'mobile' || m.team === 'web') ? m.team : ''); /* the template a file was made with ('' = the original / API layout) */
+const PLAT_NOTE = (pl) => 'This Summary counts the Test Result of every platform (' + pl.join(', ') + '): Total counts a test case once per platform, and “Test cases” beside each total says how many test cases that is. Each platform has its own tab: ' + pl.map((p) => 'Summary ' + p).join(', ') + '.';
 const PLAT_TAB_NOTE = (p) => 'Counts only the column Test Result (' + p + ') of each story sheet. This tab is made again on every Update — write remarks in Summary (shown here in Remark).';
 const COMBO_SEP = ' — ';
 const comboLine = (key, title) => key + COMBO_SEP + cleanText(title).replace(/\r?\n/g, ' ');
@@ -1436,14 +1552,65 @@ function sheetItems(rows, nr) {
   out.forEach((it) => { if (!it.combined) return; it.summary = comboText(it.stories); it.total = it.stories.length * nr; it.counts = STAT.map((y) => (y[0] === 'Not Start' ? it.stories.length * nr : 0)); });
   return out;
 }
+/* ---- Mobile and Web portal templates ----
+   Read from the sheets TemplateApp and TemplateWB of a team's own workbook (Test Case N3 MVP6 Drop3). Columns A:G are the same as everywhere
+   (Test case no. … Link); Test Result starts at column H (one per platform), so Summary counts it the same way. No API Test Coverage Matrix.
+   The header rows stay as in every file made here (title in row 1, labels in rows 2-6, first case in row 7): Summary, Index and Update need no second layout. */
+const PLAT_SHORT = { iOS: 'IOS', Android: 'AND' }; /* the names that team uses in its headers */
+const TEAM_LIST = { Priority: ['High', 'Medium', 'Low'], 'Manual Sizing': ['XS', 'S', 'M', 'L', 'XL'], 'Positive / Negative': ['P', 'N'], 'Error Handling': ['Y', 'N'], 'Manual / Automate': ['Manual', 'Automatable'], OS: ['Android', 'iOS', 'Windows', 'macOS'], Browser: ['Chrome', 'Safari', 'Edge', 'Firefox'], Screen: ['Desktop', 'Tablet', 'Mobile'] }; /* suggestions only, not enforced */
+const TEAM_W = { 'Test Result': 12, Tester: 11, OS: 10, Browser: 12, Screen: 10, Priority: 10, 'Manual Sizing': 11, 'Positive / Negative': 13, 'Error Handling': 11, 'Manual / Automate': 14, Defect: 12, Remark: 28, 'BA/AD Comment': 28 };
+const TEAM_LINK = 'Story:\nFigma:\nConfluence:'; /* the Link cell of a first test case, as in the team's template */
+/* the columns after Link: Mobile = Test Result and Tester for each platform (AND | IOS); Web = one Test Result and Tester, then OS, Browser, Screen */
+function teamColumns(team, plats) {
+  const per = plats.length > 1, cols = [], grp = (name) => (plats.length ? plats : ['']).forEach((p) => cols.push({ label: per ? PLAT_SHORT[p] || p : name, group: per ? name : '' }));
+  grp('Test Result');
+  if (team === 'mobile') grp('Tester'); else cols.push({ label: 'Tester', group: '' });
+  if (team === 'web') ['OS', 'Browser', 'Screen'].forEach((x) => cols.push({ label: x, group: '' }));
+  ['Priority', 'Manual Sizing', 'Positive / Negative', 'Error Handling', 'Manual / Automate', 'Defect', 'Remark', 'BA/AD Comment'].forEach((x) => cols.push({ label: x, group: '' }));
+  return cols;
+}
+function ticketSheetT(sb, key, summary, pad, o) {
+  const plats = o.platforms || [], nr = Math.max(1, plats.length), multi = o.stories && o.stories.length ? o.stories : null, RES = Array.from({ length: nr }, (_, i) => TC_RESULT_COL + i);
+  const cols = TC_COLS.slice(0, TC_RESULT_COL).map((c) => ({ label: c[0], w: c[1], group: '' })).concat(teamColumns(o.team, plats).map((c) => Object.assign({ w: TEAM_W[c.group || c.label] || 12 }, c))), nc = cols.length;
+  const t = new Sheet(key, '5B9BD5'); t.freeze = TC_HEAD; t.setup = 'land'; t.cols = cols.map((c) => c.w); t.resCols = RES;
+  const band = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, bw: true, h: 'center' }, extra || {}));
+  const title = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, wrap: false, h: 'left', ind: 1 }, extra || {}));
+  t.set(1, 0, { v: key, s: title(multi ? { v: 'top' } : {}) });
+  if (multi) t.set(1, 1, { v: comboText(multi), s: title({ wrap: true, v: 'top' }) }); else t.set(1, 1, { v: cleanText(summary), s: title(RISKY.test(String(summary)) ? { quote: true } : {}) });
+  for (let c = 2; c < nc; c++) t.set(1, c, { v: '', s: title() }); t.merges.push('B1:' + colName(nc - 1) + '1'); t.rows.get(1).ht = 24;
+  if (multi) t.rows.get(1).ht = Math.max(24, rowHt([[comboText(multi), t.cols.slice(1, nc).reduce((a, w) => a + w, 0)]]) + 6);
+  for (let r = 2; r <= TC_HEAD; r++) { for (let c = 0; c < nc; c++) t.set(r, c, { v: '', s: band() }); t.rows.get(r).ht = r === TC_HEAD ? 24 : 18; }
+  for (let i = 0; i < 5; i++) { t.set(2, i, { v: cols[i].label, s: band() }); t.merges.push(colName(i) + '2:' + colName(i) + '6'); }
+  t.set(2, 5, { v: 'Reference (Optional)', s: band() }); t.merges.push('F2:G2'); t.set(3, 5, { v: 'Image', s: band() }); t.merges.push('F3:F6'); t.set(3, 6, { v: 'Link', s: band() }); t.merges.push('G3:G6');
+  for (let c = TC_RESULT_COL; c < nc;) { /* a group (Test Result / Tester per platform) = one label over its columns, each column's own name under it */
+    const x = cols[c]; let e = c; while (x.group && e + 1 < nc && cols[e + 1].group === x.group) e++;
+    if (x.group) { t.set(2, c, { v: x.group, s: band() }); if (e > c) t.merges.push(colName(c) + '2:' + colName(e) + '2'); for (let k = c; k <= e; k++) { t.set(3, k, { v: cols[k].label, s: band() }); t.merges.push(colName(k) + '3:' + colName(k) + '6'); } }
+    else { t.set(2, c, { v: x.label, s: band() }); t.merges.push(colName(c) + '2:' + colName(c) + '6'); }
+    c = e + 1;
+  }
+  const midTo = cols.findIndex((c) => c.label === 'Manual / Automate'), mid = (c) => c >= TC_RESULT_COL && c <= midTo;
+  const cell = (c, q) => sb.get(Object.assign({ border: true, h: mid(c) ? 'center' : 'left', v: mid(c) ? 'center' : 'top' }, mid(c) ? {} : { ind: 1 }, q ? { quote: true } : {}));
+  const starts = multi ? multi.map((x) => x.key) : [key]; /* the first case of each Story; the next rows are only formatted */
+  for (let r = TC_FIRST; r < TC_FIRST + starts.length - 1 + TC_READY; r++) {
+    const st = r - TC_FIRST < starts.length ? starts[r - TC_FIRST] : null;
+    for (let c = 0; c < nc; c++) { const val = st ? (c === 0 ? tcId(st, 1, pad) : RES.includes(c) ? 'Not Start' : c === 6 ? TEAM_LINK : '') : ''; t.set(r, c, { v: val, s: cell(c, val !== '' && RISKY.test(val)) }); }
+    if (st) t.rows.get(r).ht = 44;
+  }
+  const rng = colName(RES[0]) + TC_FIRST + ':' + colName(RES[nr - 1]) + TC_LAST;
+  t.dv.push(dvList(rng, STAT.map((s) => s[0]), true, 'Choose from the list — Summary only counts values in this list'));
+  cols.forEach((x, c) => { if (!x.group && TEAM_LIST[x.label]) t.dv.push(dvList(colName(c) + TC_FIRST + ':' + colName(c) + TC_LAST, TEAM_LIST[x.label], false)); });
+  STAT.forEach((s, i) => t.cf.push('<conditionalFormatting sqref="' + rng + '"><cfRule type="cellIs" dxfId="' + i + '" priority="' + (i + 1) + '" operator="equal"><formula>"' + xe(s[0]) + '"</formula></cfRule></conditionalFormatting>'));
+  return t;
+}
 function ticketSheet(sb, key, summary, pad, o) {
+  if (o && (o.team === 'mobile' || o.team === 'web') && !(o.cases && o.cases.length)) return ticketSheetT(sb, key, summary, pad, o);
   /* platforms (iOS, Android …): one Test Result column each, side by side from column H; every column after them moves right by sh */
   const plats = o && o.platforms && o.platforms.length && !(o.cases && o.cases.length) ? o.platforms : [], nr = Math.max(1, plats.length), sh = nr - 1;
   const RES = Array.from({ length: nr }, (_, i) => TC_RESULT_COL + i), X = (c) => (c >= TC_RESULT_COL + 1 ? c + sh : c); /* X: a column of the one-result layout in this layout */
   const t = new Sheet(key, '5B9BD5'); t.freeze = TC_HEAD; t.setup = 'land'; /* header rows stay visible while scrolling the cases, as in the original */
   t.cols = TC_COLS.slice(0, TC_RESULT_COL).map((c) => c[1]).concat(RES.map(() => TC_COLS[TC_RESULT_COL][1]), TC_COLS.slice(TC_RESULT_COL + 1).map((c) => c[1])); const nc = TC_COLS.length + sh;
-  t.resCols = RES;
-  for (let c = COV_FIRST; c <= COV_LAST; c++) t.cols.push(COV_W(c));
+  t.resCols = RES; const mx = !(o && o.matrix === false); /* the API Test Coverage Matrix (columns after the test cases) */
+  if (mx) for (let c = COV_FIRST; c <= COV_LAST; c++) t.cols.push(COV_W(c));
   /* header like the original: every column label is ONE merged cell over rows 2-6, white hairlines between navy cells */
   const band = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, bw: true, h: 'center' }, extra || {}));
   const title = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, wrap: false, h: 'left', ind: 1 }, extra || {}));
@@ -1453,7 +1620,7 @@ function ticketSheet(sb, key, summary, pad, o) {
   else t.set(1, 1, { v: cleanText(summary), s: title(RISKY.test(String(summary)) ? { quote: true } : {}) });
   for (let c = 2; c < nc; c++) t.set(1, c, { v: '', s: title() }); t.merges.push('B1:' + colName(nc - 1) + '1'); t.rows.get(1).ht = 24;
   if (multi) t.rows.get(1).ht = Math.max(24, rowHt([[comboText(multi), t.cols.slice(1, nc).reduce((a, w) => a + w, 0)]]) + 6); /* one line per Story */
-  t.set(1, X(COV_FIRST), { v: 'Test Coverage Matrix', s: title({ h: 'center', bw: true }) }); for (let c = COV_FIRST + 1; c <= COV_LAST; c++) t.set(1, X(c), { v: '', s: title({ h: 'center', bw: true }) }); t.merges.push(colName(X(COV_FIRST)) + '1:' + colName(X(COV_LAST)) + '1');
+  if (mx) { t.set(1, X(COV_FIRST), { v: 'Test Coverage Matrix', s: title({ h: 'center', bw: true }) }); for (let c = COV_FIRST + 1; c <= COV_LAST; c++) t.set(1, X(c), { v: '', s: title({ h: 'center', bw: true }) }); t.merges.push(colName(X(COV_FIRST)) + '1:' + colName(X(COV_LAST)) + '1'); }
   for (let r = 2; r <= TC_HEAD; r++) for (let c = 0; c < nc; c++) t.set(r, c, { v: '', s: band() });
   TC_COLS.forEach((c, i) => { if (i === 5 || i === 6 || (i === TC_RESULT_COL && plats.length)) return; t.set(2, X(i), { v: c[0], s: band() }); t.merges.push(colName(X(i)) + '2:' + colName(X(i)) + '6'); });
   if (plats.length) { /* "Test Result" over one column per platform, the platform's name under it */
@@ -1463,14 +1630,14 @@ function ticketSheet(sb, key, summary, pad, o) {
   t.set(2, 5, { v: 'Reference (Optional)', s: band() }); t.merges.push('F2:G2');
   t.set(3, 5, { v: 'Image', s: band() }); t.merges.push('F3:F6');
   t.set(3, 6, { v: 'Link', s: band() }); t.merges.push('G3:G6');
-  for (let r = 2; r <= TC_HEAD; r++) t.rows.get(r).ht = r === TC_HEAD ? 70 : 18; /* rows 5-6 (88 pt) hold the rotated coverage labels; the longest, Mismatch Length, needs about 80 pt */
+  for (let r = 2; r <= TC_HEAD; r++) t.rows.get(r).ht = r === TC_HEAD ? (mx ? 70 : 24) : 18; /* rows 5-6 (88 pt) hold the rotated coverage labels; the longest, Mismatch Length, needs about 80 pt */
   /* matrix header: one blue per level (dark → light), labels on white, soft blue grid, a navy medium line between Business Rule | API Request | API Response.
      Blank columns are ONE tall cell each (rows 3-6, or 5-6 under HTTP 200/400/500) with vertical text, so a label the tester types lines up with the printed ones. */
   const MX = { L2: '2F5597', L3: 'BDD7EE', L4: 'DDEBF7', ink: '1F3864', grid: '9DB4D6' }, EDGE_L = [18, 27, 39].map(X), EDGE_R = [51].map(X);
   const cv = (c, extra) => sb.get(Object.assign({ h: 'center', v: 'center', color: MX.ink, bdr: { c: MX.grid, l: EDGE_L.includes(c) ? 1 : 0, r: EDGE_R.includes(c) ? 1 : 0 } }, extra || {}));
   const rot = (c, last) => cv(c, Object.assign({ rot: 90, wrap: false, v: 'bottom' }, last ? { bdr: { c: MX.grid, l: EDGE_L.includes(c) ? 1 : 0, r: EDGE_R.includes(c) ? 1 : 0, bt: 1 } } : {})); /* last header row: navy line underneath */
   const lvl = (c, fill, b) => cv(c, Object.assign({ fill, b: b !== false }, fill === MX.L2 ? { color: 'FFFFFF', bdr: { c: 'FFFFFF', l: EDGE_L.includes(c) ? 1 : 0, r: EDGE_R.includes(c) ? 1 : 0 } } : {}));
-  for (let r = 2; r <= TC_HEAD; r++) for (let c = X(COV_FIRST); c <= X(COV_LAST); c++) t.set(r, c, { v: '', s: r === 2 ? lvl(c, MX.L2) : rot(c, true) }); /* every rows 3-6 cell that stays rotated belongs to a merge ending on row 6: the navy line is on all of them, so viewers that read only the top-left cell of a merge draw it too */
+  if (mx) { for (let r = 2; r <= TC_HEAD; r++) for (let c = X(COV_FIRST); c <= X(COV_LAST); c++) t.set(r, c, { v: '', s: r === 2 ? lvl(c, MX.L2) : rot(c, true) }); /* every rows 3-6 cell that stays rotated belongs to a merge ending on row 6: the navy line is on all of them, so viewers that read only the top-left cell of a merge draw it too */
   const put = (col, row, v, st) => t.set(row, col, { v, s: st });
   const span = (row, c1, c2, v, fill) => { for (let c = c1; c <= c2; c++) put(c, row, c === c1 ? v : '', lvl(c, fill)); t.merges.push(colName(c1) + row + ':' + colName(c2) + row); };
   span(2, X(18), X(26), 'Business Rule', MX.L2); span(2, X(27), X(38), 'API Request', MX.L2); span(2, X(39), X(51), 'API Response', MX.L2);
@@ -1482,7 +1649,7 @@ function ticketSheet(sb, key, summary, pad, o) {
     if (c === 32) continue;
     const blankTall = c < 32 || (c >= 39 && c <= 42); /* tester columns under Business Rule, API Request, API Response */
     t.merges.push(colName(X(c)) + (blankTall ? '3' : '5') + ':' + colName(X(c)) + '6');
-  }
+  } }
   /* one default case per story: TC_<KEY>_01 (the tester adds more rows below) */
   /* the first case is filled; the next rows are only formatted (no Test case no., no status), so Summary does not count them until the tester fills them */
   const mid = (c) => c >= TC_RESULT_COL && c <= X(14), cell = (c, q, lk) => sb.get(Object.assign({ border: true, h: mid(c) ? 'center' : 'left', v: mid(c) ? 'center' : 'top' }, mid(c) ? {} : { ind: 1 }, q ? { quote: true } : {}, lk ? { color: '0563C1', u: true } : {}));
@@ -1492,7 +1659,7 @@ function ticketSheet(sb, key, summary, pad, o) {
   for (let r = TC_FIRST; r < TC_FIRST + (cases ? cases.length + TC_READY : starts.length - 1 + TC_READY); r++) {
     const k = cases ? cases[r - TC_FIRST] : null, st = !cases && r - TC_FIRST < starts.length ? starts[r - TC_FIRST] : null;
     for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : st ? (c === 0 ? tcId(st, 1, pad) : RES.includes(c) ? 'Not Start' : '') : '', lk = k && k.links && k.links.get(c) && val !== ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true, lk) : cell(c, false, lk) }); if (lk) t.url(colName(c) + r, k.links.get(c)); }
-    for (let c = COV_FIRST; c <= COV_LAST; c++) { const val = (k && k.cov && k.cov.get(c)) || ''; t.set(r, X(c), { v: val, s: val !== '' && RISKY.test(val) ? cv(X(c), { quote: true }) : cv(X(c)) }); }
+    if (mx) for (let c = COV_FIRST; c <= COV_LAST; c++) { const val = (k && k.cov && k.cov.get(c)) || ''; t.set(r, X(c), { v: val, s: val !== '' && RISKY.test(val) ? cv(X(c), { quote: true }) : cv(X(c)) }); }
     if (k) { const ht = rowHt(wide.map((c) => [k.v[c], TC_COLS[c][1]])); if (ht) t.rows.get(r).ht = ht; }
   }
   const rng = colName(RES[0]) + TC_FIRST + ':' + colName(RES[nr - 1]) + TC_LAST;
@@ -1565,10 +1732,12 @@ function bookKit(sb, tc) {
       r++;
     });
     const sep = r; for (let c = 0; c < 23; c++) sm.set(sep, c, { v: '', s: sb.get({ border: true, fill: TEAL }) }); sm.rows.get(sep).ht = 6; r++;
-    const tot = r; sm.set(tot, 0, { v: '', s: sb.get({ border: true, fill: 'E2EFDA' }) }); sm.set(tot, 1, { v: 'Total Overview', s: sb.get({ b: true, fill: 'E2EFDA', h: 'center', border: true }) });
+    const tot = r; sm.set(tot, 1, { v: 'Total Overview', s: sb.get({ b: true, fill: 'E2EFDA', h: 'center', border: true }) });
     const n = b.rows.length, tn = b.rows.reduce((a, x) => a + (x.counts ? x.total : one), 0), tk = STAT.map((y, i) => b.rows.reduce((a, x) => a + (x.counts ? x.counts[i] : y[0] === 'Not Start' ? one : 0), 0));
     sm.set(tot, 12, { f: 'SUM(M' + f + ':M' + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: tn }); for (let i = 0; i < 9; i++) { const col = colName(13 + i); sm.set(tot, 13 + i, { f: 'SUM(' + col + f + ':' + col + sep + ')', s: sb.get({ border: true, h: 'center', b: true }), cv: tk[i] }); }
     rates(sm, tot, true, tn, b.rows.some((x) => x.counts) ? tk : undefined); sm.set(tot, 22, { v: '', s: sb.get({ border: true }) });
+    /* a test case counts once per platform: say how many test cases that is, beside the label */
+    sm.set(tot, 0, one > 1 ? { f: '"Test cases: "&M' + tot + '/' + one, s: sb.get({ border: true, fill: 'E2EFDA', b: true }), cv: 'Test cases: ' + tn / one } : { v: '', s: sb.get({ border: true, fill: 'E2EFDA' }) });
     if (n) {
       const last = f + n - 1;
       sm.cf.push('<conditionalFormatting sqref="A' + f + ':W' + last + '"><cfRule type="expression" dxfId="' + DX_MISSING + '" priority="' + (pr++) + '"><formula>ISTEXT($M' + f + ')</formula></cfRule></conditionalFormatting>');
@@ -1581,7 +1750,7 @@ function bookKit(sb, tc) {
   const grandList = (totals) => (col) => 'SUM(' + totals.map((t) => col + t).join(',') + ')';
   const summaryGrand = (sm, g, totals, all) => {
     const list = grandList(totals);
-    sm.set(g, 0, { v: '', s: sb.get({ border: true, fill: NAVY }) }); sm.set(g, 1, { v: GRAND_LABEL, s: sb.get({ b: true, fill: NAVY, color: 'FFFFFF', h: 'center', border: true }) });
+    sm.set(g, 0, one > 1 ? { f: '"Test cases: "&M' + g + '/' + one, s: sb.get({ border: true, fill: NAVY, color: 'FFFFFF', b: true }), cv: 'Test cases: ' + all / one } : { v: '', s: sb.get({ border: true, fill: NAVY }) }); sm.set(g, 1, { v: GRAND_LABEL, s: sb.get({ b: true, fill: NAVY, color: 'FFFFFF', h: 'center', border: true }) });
     sm.set(g, 12, { f: list('M'), s: sb.get({ border: true, h: 'center', b: true }), cv: all }); for (let i = 0; i < 9; i++) sm.set(g, 13 + i, { f: list(colName(13 + i)), s: sb.get({ border: true, h: 'center', b: true }), cv: STAT[i][0] === 'Not Start' ? all : 0 });
     rates(sm, g, true, all); sm.set(g, 22, { v: '', s: sb.get({ border: true }) }); return g + 2;
   };
@@ -1641,11 +1810,67 @@ function bookKit(sb, tc) {
 const critEq = (v) => '"=' + String(v).replace(/[~*?]/g, '~$&').replace(/"/g, '""') + '"';
 const GRAND_LABEL = 'Grand Total (all groups)', TOTAL_LABEL = 'Total Overview';
 
+/* ---- the Overview tab (Summary format "Standard + Overview"): a project header and, for each platform and for all together, a status table
+   with counts and %. Every number is read from the Summary tabs by their label (the Grand Total row, else the one Total Overview row), so an
+   Update that adds Stories needs no rebuilding of it. Type results in the story sheets — nothing here is typed. ---- */
+const OV_NAME = 'Overview', OV_TAB = '7D2AE8', OV_SOFT = 'F3EEFF', OV_LINE = 'D9C9FA', OV_FILL = ['6D28D9', '0E7C86', 'BE185D'], OV_ALL = 'C2410C';
+function overviewSheet(sb, o) {
+  const PL = o.plats || [], multi = PL.length > 1, NR = Math.max(1, PL.length), n = o.stories || 0;
+  const Q = (sh) => "'" + sh.replace(/'/g, "''") + "'!", ROW = (sh) => 'IFERROR(MATCH("' + GRAND_LABEL + '",' + Q(sh) + '$B:$B,0),MATCH("' + TOTAL_LABEL + '",' + Q(sh) + '$B:$B,0))', pick = (sh, col) => 'INDEX(' + Q(sh) + '$' + col + ':$' + col + ',' + ROW(sh) + ')';
+  const blocks = (multi ? PL.map((p, i) => ({ title: p, sheet: 'Summary ' + p, fill: OV_FILL[i % OV_FILL.length], per: 1 })) : []).concat([{ title: multi ? 'Overall' : PL.length === 1 ? PL[0] : 'Overall', sheet: 'Summary', fill: multi ? OV_ALL : OV_FILL[0], per: NR }]);
+  const nb = blocks.length, last = nb * 4 - 2;
+  const ov = new Sheet(OV_NAME, OV_TAB); ov.sel = true; ov.noGrid = true; ov.setup = 'fit'; ov.cols = [];
+  blocks.forEach((b, j) => { if (j) ov.cols.push(2); ov.cols.push(19, 11, 11); });
+  const st = (x) => sb.get(x), bd = { c: OV_LINE };
+  const band = (r, fill, ht) => { for (let c = 0; c <= last; c++) ov.set(r, c, { v: '', s: st({ fill }) }); ov.rows.get(r).ht = ht; ov.merges.push('A' + r + ':' + colName(last) + r); };
+  band(1, '6D28D9', 38); ov.set(1, 0, { v: 'Test Summary', s: st({ b: true, sz: 20, color: 'FFFFFF', fill: '6D28D9', wrap: false, ind: 1 }) });
+  band(2, '7C3AED', 22); ov.set(2, 0, { v: o.project || 'Test results at a glance', s: st(Object.assign({ sz: 11, color: 'FFFFFF', fill: '7C3AED', wrap: false, ind: 1 }, RISKY.test(String(o.project || '')) ? { quote: true } : {})) });
+  const R_K = 4, R_B = 11, oc = (nb - 1) * 4, prog = colName(oc + 1) + (R_B + 12), pass = colName(oc + 1) + (R_B + 13);
+  const kv = (r, label, cell, ht) => { ov.set(r, 0, { v: label, s: st({ b: true, fill: OV_SOFT, bdr: bd, ind: 1 }) }); ov.set(r, 1, cell); ov.set(r, 2, { v: '', s: cell.s }); ov.merges.push('B' + r + ':C' + r); if (ht) ov.rows.get(r).ht = ht; };
+  const vs = (x) => st(Object.assign({ b: true, bdr: bd, ind: 1 }, x || {})), txt = (t) => ({ v: t, s: vs(RISKY.test(String(t)) ? { quote: true } : {}) });
+  const pj = o.project || '—'; kv(R_K, 'Project', txt(pj), rowHt([[pj, 22]]));
+  kv(R_K + 1, 'Template', txt(o.template || 'API'));
+  kv(R_K + 2, 'Test cases', { f: 'IFERROR(N(' + pick('Summary', 'M') + ')/' + NR + ',0)', s: vs({ h: 'left' }), cv: n });
+  if (multi) { const tc = 'B' + (R_K + 2), why = (k) => 'Each test case runs on ' + NR + ' platforms, so Overall counts ' + k + ' results'; /* next to the number: why Overall shows more than Test cases */
+    ov.set(R_K + 2, 3, { f: 'IF(N(' + tc + ')=0,"","Each test case runs on ' + NR + ' platforms, so Overall counts "&(' + tc + '*' + NR + ')&" results")', s: st({ color: '595959', wrap: false, ind: 1 }), cv: n ? why(n * NR) : '' }); }
+  kv(R_K + 3, 'Progress', { f: prog, s: vs({ pct: 1, h: 'left' }), cv: n ? 0 : 'N/A' });
+  kv(R_K + 4, 'Pass Rate', { f: pass, s: vs({ pct: 1, h: 'left' }), cv: 'N/A' });
+  kv(R_K + 5, 'Status', { f: 'IF(ISNUMBER(' + prog + '),IF(' + prog + '>=1,"Completed",IF(' + prog + '=0,"Not started","In progress")),"No test cases")', s: vs({ color: '5B21B6' }), cv: n ? 'Not started' : 'No test cases' });
+  let pr = 1;
+  blocks.forEach((b, j) => {
+    const c0 = j * 4, cC = colName(c0 + 1), cP = colName(c0 + 2), tot = cC + (R_B + 11), want = b.per * n;
+    for (let c = 0; c < 3; c++) ov.set(R_B, c0 + c, { v: c ? '' : b.title, s: st({ b: true, sz: 12, color: 'FFFFFF', fill: b.fill, wrap: false, ind: 1 }) });
+    ov.merges.push(colName(c0) + R_B + ':' + cP + R_B); ov.rows.get(R_B).ht = 24;
+    ['Status', 'Count', '%'].forEach((t, c) => ov.set(R_B + 1, c0 + c, { v: t, s: st({ b: true, fill: OV_SOFT, h: 'center', bdr: bd }) }));
+    STAT.forEach((s, i) => {
+      const r = R_B + 2 + i;
+      ov.set(r, c0, { v: s[0], s: st({ fill: s[1], color: inkOn(s[1]), b: true, bdr: bd, ind: 1 }) });
+      ov.set(r, c0 + 1, { f: 'IFERROR(N(' + pick(b.sheet, colName(13 + i)) + '),0)', s: st({ h: 'center', bdr: bd }), cv: s[0] === 'Not Start' ? want : 0 });
+      ov.set(r, c0 + 2, { f: 'IF(' + tot + '=0,"N/A",' + cC + r + '/' + tot + ')', s: st({ h: 'center', pct: 1, bdr: bd }), cv: n ? (s[0] === 'Not Start' ? 1 : 0) : 'N/A' });
+    });
+    const rt = R_B + 11;
+    ov.set(rt, c0, { v: 'Total', s: st({ b: true, fill: OV_SOFT, bdr: bd, ind: 1 }) });
+    ov.set(rt, c0 + 1, { f: 'IFERROR(N(' + pick(b.sheet, 'M') + '),0)', s: st({ b: true, h: 'center', bdr: bd, fill: OV_SOFT }), cv: want });
+    ov.set(rt, c0 + 2, { f: 'IF(' + tot + '=0,"N/A",SUM(' + cP + (R_B + 2) + ':' + cP + (R_B + 10) + '))', s: st({ b: true, h: 'center', pct: 1, bdr: bd, fill: OV_SOFT }), cv: n ? 1 : 'N/A' });
+    [['Progress', 'C', n ? 0 : 'N/A'], ['Pass Rate', 'D', 'N/A']].forEach(([lab, col, cv], k) => {
+      const r = R_B + 12 + k;
+      ov.set(r, c0, { v: lab, s: st({ b: true, fill: OV_SOFT, bdr: bd, ind: 1 }) });
+      ov.set(r, c0 + 1, { f: 'IFERROR(' + pick(b.sheet, col) + ',"N/A")', s: st({ b: true, h: 'center', pct: 1, bdr: bd }), cv });
+      ov.set(r, c0 + 2, { v: '', s: st({ bdr: bd }) }); ov.merges.push(cC + r + ':' + cP + r);
+    });
+    ov.cf.push('<conditionalFormatting sqref="' + cP + (R_B + 2) + ':' + cP + (R_B + 10) + '"><cfRule type="dataBar" priority="' + (pr++) + '"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FFC4B5FD"/></dataBar></cfRule></conditionalFormatting>');
+  });
+  const note = st({ color: '595959', wrap: false });
+  ov.set(R_B + 15, 0, { v: 'Every number here is read from the Summary tabs — type test results in the story sheets, not here.', s: note });
+  if (multi) ov.set(R_B + 16, 0, { v: 'Overall counts every test case once for each platform; “Test cases” above counts it once.', s: note });
+  return ov;
+}
+
 function buildWorkbook(blocks, opt) {
   opt = Object.assign({ pad: 2 }, opt || {});
   /* opt.combo: Map Jira key (upper case) -> combined sheet name; a Story not in it has its own sheet (named by its key) */
   blocks = blocks.map((b) => Object.assign({}, b, { rows: b.rows.map((x) => Object.assign({}, x, { sheet: (opt.combo && opt.combo.get(String(x.key).toUpperCase())) || '' })) }));
-  const PL = (opt.platforms || []).filter((p) => PLATFORMS.includes(p)), NR = Math.max(1, PL.length), RCs = Array.from({ length: NR }, (_, i) => TC_RESULT_COL + i);
+  const TM = teamOf({ team: opt.team }), PL = (opt.platforms || []).filter((p) => PLATFORMS.includes(p)), NR = Math.max(1, PL.length), RCs = Array.from({ length: NR }, (_, i) => TC_RESULT_COL + i);
   const sb = new StyleBook(); const kit = bookKit(sb, { resCols: RCs });
   /* ---- Index ---- */
   const ix = kit.indexSheet(blocks.length === 1);
@@ -1666,24 +1891,27 @@ function buildWorkbook(blocks, opt) {
     if (blocks.length > 1) rr = k.summaryGrand(t, rr, tt, nStories);
     k.summaryLegend(t, rr, [PLAT_TAB_NOTE(p)]); return t;
   }) : [];
+  /* Summary format "Standard + Overview": one more tab in front */
+  const ov = opt.sum === 'overview' ? overviewSheet(sb, { plats: PL, stories: nStories, project: opt.project ? cleanText(opt.project.key + (opt.project.name ? ' — ' + opt.project.name : '')) : '', template: TM === 'mobile' ? 'Mobile (' + PL.join(' + ') + ')' : TM === 'web' ? 'Web portal' : PL.length ? 'Custom (' + PL.join(' + ') + ')' : 'API' }) : null;
+  if (ov) sm.sel = false;
   /* one sheet per unique Jira key (never a second sheet for the same key, even if the story sits in two blocks) */
   const tickets = []; const seenKey = new Set(); let combined = 0;
   blocks.forEach((b) => b.rows.forEach((x) => {
-    if (x.sheet) { const S1 = ':' + x.sheet.toUpperCase(); if (seenKey.has(S1)) return; seenKey.add(S1); combined++; tickets.push(ticketSheet(sb, x.sheet, '', opt.pad, { platforms: PL, stories: blocks.flatMap((bb) => bb.rows).filter((y) => y.sheet && y.sheet.toUpperCase() === x.sheet.toUpperCase()) })); return; }
-    const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases ? { cases: x.cases } : { platforms: PL }));
+    if (x.sheet) { const S1 = ':' + x.sheet.toUpperCase(); if (seenKey.has(S1)) return; seenKey.add(S1); combined++; tickets.push(ticketSheet(sb, x.sheet, '', opt.pad, { platforms: PL, matrix: matrixFor(PL), team: TM, stories: blocks.flatMap((bb) => bb.rows).filter((y) => y.sheet && y.sheet.toUpperCase() === x.sheet.toUpperCase()) })); return; }
+    const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases ? { cases: x.cases } : { platforms: PL, matrix: matrixFor(PL), team: TM }));
   }));
-  const sheets = [sm].concat(platTabs, [ix], tickets);
+  const sheets = (ov ? [ov] : []).concat([sm], platTabs, [ix], tickets);
   /* a file made from Jira remembers where it came from (very hidden sheet), so it can be updated later without exporting a new file */
   const meta = opt.meta ? metaSheet(opt.meta) : null; if (meta) sheets.push(meta);
   const files = [
     { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
     { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + sheets.map((s, i) => '<sheet name="' + xe(s.name) + '" sheetId="' + (i + 1) + '"' + (s === meta ? ' state="veryHidden"' : '') + ' r:id="rId' + (i + 1) + '"/>').join('') + '</sheets>' + (tickets.length ? '<definedNames>' + tickets.map((s, i) => '<definedName name="_xlnm.Print_Titles" localSheetId="' + (i + 2 + platTabs.length) + '">' + xe("'" + s.name + "'!$1:$" + TC_HEAD) + '</definedName>').join('') + '</definedNames>' : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + sheets.map((s, i) => '<sheet name="' + xe(s.name) + '" sheetId="' + (i + 1) + '"' + (s === meta ? ' state="veryHidden"' : '') + ' r:id="rId' + (i + 1) + '"/>').join('') + '</sheets>' + (tickets.length ? '<definedNames>' + tickets.map((s, i) => '<definedName name="_xlnm.Print_Titles" localSheetId="' + (i + 2 + platTabs.length + (ov ? 1 : 0)) + '">' + xe("'" + s.name + "'!$1:$" + TC_HEAD) + '</definedName>').join('') + '</definedNames>' : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
     { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' }
   ];
   sheets.forEach((s, i) => { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: s.xml() }); if (s.urls.length) files.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: s.relsXml() }); });
   files.push({ name: 'xl/styles.xml', data: sb.xml(kit.dxfs) });
-  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, combined, platforms: PL, extra: platTabs.length, firstId: blocks.length && blocks[0].rows.length ? tcId(blocks[0].rows[0].key, 1, opt.pad) : '' } };
+  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, combined, platforms: PL, extra: platTabs.length, overview: !!ov, firstId: blocks.length && blocks[0].rows.length ? tcId(blocks[0].rows[0].key, 1, opt.pad) : '' } };
 }
 /* ---------------- "Update a file you exported before" ----------------
    The file the team already works in is read, the Story titles that changed in Jira are written into it, new Stories get
@@ -2052,7 +2280,7 @@ function setRemark(g, r, col, line, kind) {
 async function applyUpdate(info, plan) {
   const book = info.book, rep = { titles: 0, remarks: 0, sheets: 0, groups: 0, missing: [], skipped: [], formulas: [], layoutChanged: false };
   const T = (plan.meta && plan.meta.tpl) || (info.meta && info.meta.tpl) || null;
-  const PL = T ? [] : platsOf(plan.meta || info.meta), STD = PL.length > 1 ? { resCols: PL.map((_, i) => TC_RESULT_COL + i) } : null; /* the platforms the file was made with */
+  const TM = T ? '' : teamOf(plan.meta || info.meta), PL = T ? [] : platsOf(plan.meta || info.meta), STD = PL.length > 1 ? { resCols: PL.map((_, i) => TC_RESULT_COL + i) } : null; /* the platforms the file was made with */
   const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index'); let sg = grid(book, sm), ig = grid(book, ix);
   let SL = summaryLayout(sg), IL = indexLayout(ig); rep.layoutChanged = !SL.standard || !IL.standard;
   const remark = (r, h, line, kind) => { const o = setRemark(sg, r, h.remark, line, kind); if (o === 'changed') rep.remarks++; else if (o === 'skipped' && h.remark != null) rep.formulas.push('Summary!' + colName(h.remark) + r); };
@@ -2124,8 +2352,8 @@ async function applyUpdate(info, plan) {
     const model = T ? sheetByName(book, TPL_MODEL) : null; if (T && (!model || !model.path)) throw syncErr('tpl_model_gone');
     if (!T) { const done = new Set(), all = added.flatMap((b) => b.rows); added.forEach((b) => b.rows.forEach((x) => {
       if (x.moved) return;
-      if (x.sheet) { const S1 = x.sheet.toUpperCase(); if (done.has(S1)) return; done.add(S1); newSheets.push(ticketSheet(sb, x.sheet, '', plan.pad || 2, { platforms: PL, stories: all.filter((y) => !y.moved && y.sheet && y.sheet.toUpperCase() === S1) })); return; }
-      if (!sheetByName(book, x.key)) newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2, { platforms: PL }));
+      if (x.sheet) { const S1 = x.sheet.toUpperCase(); if (done.has(S1)) return; done.add(S1); newSheets.push(ticketSheet(sb, x.sheet, '', plan.pad || 2, { platforms: PL, matrix: matrixFor(PL), team: TM, stories: all.filter((y) => !y.moved && y.sheet && y.sheet.toUpperCase() === S1) })); return; }
+      if (!sheetByName(book, x.key)) newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2, { platforms: PL, matrix: matrixFor(PL), team: TM }));
     })); }
     const ixTmp = kit.indexSheet(false); let r = occupiedBottom(book, ix, ig) + 2; const groupsBefore = IL.heads.length;
     added.forEach((b, i) => { r = kit.indexBlock(ixTmp, b, groupsBefore + i, r); });
@@ -2203,7 +2431,7 @@ function platTabs(book, PL) {
     if (ex && ex.path) { book.docs.delete(ex.path); book.dirty.delete(ex.path); book.files.set(ex.path, new TextEncoder().encode(xml)); }
     else { addSheet(book, t.name, xml, false); added = true; }
   });
-  if (added) orderSheets(book, ['Summary'].concat(PL.map((p) => 'Summary ' + p)));
+  if (added) orderSheets(book, (sheetByName(book, 'Overview') ? ['Overview'] : []).concat(['Summary'], PL.map((p) => 'Summary ' + p)));
   return made.length;
 }
 /* the title in a team sheet: the cell still reads as the template made it (with the old title), so it is safe to rewrite */
@@ -2868,8 +3096,9 @@ function storyCounts(book, key, tc) {
 function refreshTotals(book, sg, tc) {
   const rows = [...sg.rows.keys()].sort((a, b) => a - b), want = (r) => String(sg.get(r, 1)).trim();
   const put = (r, ci, v) => { const c = sg.cellEl(r, ci); sg.touch(); [...c.childNodes].filter((x) => x.localName === 'v').forEach((x) => c.removeChild(x)); const ve = c.ownerDocument.createElementNS(NS.main, 'v'); if (typeof v === 'string') c.setAttribute('t', 'str'); else c.removeAttribute('t'); ve.textContent = String(v); c.appendChild(ve); };
+  const nR = tc && tc.resCols && tc.resCols.length > 1 ? tc.resCols.length : 1;
   const write = (r, n, k) => {
-    if (!sg.hasF(r, 12)) return; put(r, 12, n); k.forEach((x, i) => { if (sg.hasF(r, 13 + i)) put(r, 13 + i, x); });
+    if (!sg.hasF(r, 12)) return; put(r, 12, n); if (nR > 1 && sg.hasF(r, 0)) put(r, 0, 'Test cases: ' + n / nR); k.forEach((x, i) => { if (sg.hasF(r, 13 + i)) put(r, 13 + i, x); });
     const done = k[0] + k[1] + k[2] + k[5] + k[6], den = k[0] + k[1] + k[2];
     if (sg.hasF(r, 2)) put(r, 2, n ? done / n : 'N/A'); if (sg.hasF(r, 3)) put(r, 3, den ? (k[0] + k[1]) / den : 'N/A');
     for (let i = 0; i < 8; i++) if (sg.hasF(r, 4 + i)) put(r, 4 + i, n ? k[i] / n : 'N/A');
@@ -3147,12 +3376,12 @@ function starterTemplate() {
 function selfCheck(res) {
   const bad = [];
   res.files.forEach((f) => { if (/\.(xml|rels)$/.test(f.name)) { const d = new DOMParser().parseFromString(f.data, 'application/xml'); if (d.getElementsByTagName('parsererror').length) bad.push(f.name); } });
-  const f = res.files.find((x) => x.name === 'xl/worksheets/sheet1.xml').data; const nf = (f.match(/<f>/g) || []).length;
+  const f = res.files.find((x) => x.name === 'xl/worksheets/sheet' + (res.stats.overview ? 2 : 1) + '.xml').data; const nf = (f.match(/<f>/g) || []).length; /* the Summary: sheet 2 when an Overview tab comes first */
   if (nf !== res.stats.formulas) bad.push('formula count ' + nf + '≠' + res.stats.formulas);
   const names = res.stats.sheets;
   if (new Set(names.map((n) => n.toUpperCase())).size !== names.length) bad.push('sheet name duplicate');
   if (names.some((n) => !n || n.length > 31 || /[\[\]:*?\/\\']/.test(n))) bad.push('sheet name invalid');
-  if (names.length !== 2 + (res.stats.extra || 0) + res.stats.unique) bad.push('sheet count ' + names.length + '≠' + (2 + (res.stats.extra || 0) + res.stats.unique));
+  const want = 2 + (res.stats.extra || 0) + (res.stats.overview ? 1 : 0) + res.stats.unique; if (names.length !== want) bad.push('sheet count ' + names.length + '≠' + want);
   return bad;
 }
 
@@ -3200,7 +3429,7 @@ async function buildNow() {
     $('#btnBuild').disabled = true; setMsg('#s5msg', '', () => L('Creating the file from the team template…', 'กำลังสร้างไฟล์จาก template ของทีม…'));
     try { res = await buildFromTemplate(tpl, c, { meta, project: S.project ? S.project.key : '', site: siteHost() }); const keys = [...new Set(c.flatMap((b) => b.rows.map((x) => x.key)))].filter((k, i, a) => a.findIndex((y) => y.toUpperCase() === k.toUpperCase()) === i); bad = await checkTemplateBuild(res.bytes, keys); }
     catch (e) { setMsg('#s5msg', 'bad', () => syncText(e)); return; } finally { $('#btnBuild').disabled = false; }
-  } else { res = buildWorkbook(c, Object.assign(buildOpts(), { meta, combo: cm, platforms: plats })); bad = selfCheck(res); }
+  } else { res = buildWorkbook(c, Object.assign(buildOpts(), { meta, combo: cm, platforms: plats, team: S.tt, sum: ovOn() ? 'overview' : '', project: S.project ? { key: S.project.key, name: S.project.name || '' } : null })); bad = selfCheck(res); }
   if (bad.length) { const d = bad.join(', '); setMsg('#s5msg', 'bad', () => L('The file is incomplete (' + d + ') — it was not delivered', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้ส่งไฟล์ออก')); return; }
   const st = res.stats, info = () => L('Summary + Index + ' + pl(st.unique, 'Story sheet', 'Story sheets') + (st.combined ? ' (' + pl(st.combined, 'combined sheet', 'combined sheets') + ')' : '') + (st.extra ? ' + ' + st.platforms.map((x) => 'Summary ' + x).join(', ') : '') + ' · ' + pl(st.blocks, 'group', 'groups') + ' · ' + pl(st.stories, 'Story', 'Stories') + (tpl ? ' · team template “' + tpl.name + '”' : ' · 1 test case row per Story'), 'Summary + Index + Story ' + st.unique + ' sheet' + (st.combined ? ' (sheet รวม ' + st.combined + ')' : '') + (st.extra ? ' + ' + st.platforms.map((x) => 'Summary ' + x).join(', ') : '') + ' · ' + st.blocks + ' กลุ่ม · ' + st.stories + ' Story · 1 แถว test case ต่อ Story');
   const filename = fn.name; $('#btnBuild').disabled = true; buildHanded = true;
@@ -3227,7 +3456,7 @@ $('#btnConnect').addEventListener('click', connect);
 $('#siteSel').addEventListener('change', (e) => {
   S.site = S.sites.find((x) => x.id === e.target.value) || S.site; tx($('#s1hint'), connHint);
   /* another site means another set of Projects: drop everything chosen downstream so no stale Project / Sprint / Story stays */
-  pickTok++; pullTok++; S.project = null; S.sprintField = null; S.sprints = []; S.blocks = []; S.pullNotes = []; S.pulledSig = null; S.sprintBusy = false; $('#btnStories').disabled = false;
+  pickTok++; pullTok++; S.project = null; renderTeamBox(); S.sprintField = null; S.sprints = []; S.blocks = []; S.pullNotes = []; S.pulledSig = null; S.sprintBusy = false; $('#btnStories').disabled = false;
   $('#s2hint').textContent = ''; ['#s3msg', '#s4msg', '#s5msg'].forEach((i) => setMsg(i, '')); stepState(2, 'on'); stepState(3, 'off'); renderSprints(); renderBlocks();
   loadProjects($('#projQ').value.trim());
 });
@@ -3315,10 +3544,10 @@ function renderPreview() {
   $('#pvEmpty').hidden = n > 0;
   const cm = cmp, sheetNames = []; rows.forEach((r) => { const nm = cm.get(r.key.toUpperCase()) || r.key; if (!sheetNames.includes(nm)) sheetNames.push(nm); });
   const ns = sheetNames.length, nc = new Set(cm.values()).size;
-  const PLv = getPlats(), ptab = PLv.length > 1 ? PLv.map((x) => ['Summary ' + x, '#FF66CC']) : [], shown = ptab.length ? 1 : 2;
-  const tabs = [['Summary', '#FF66CC']].concat(ptab, [['Index', '#C55A11']], sheetNames.slice(0, shown).map((t) => [t, '#5B9BD5'])); /* the real tab colours of the file */
-  $('#pvTabs').replaceChildren(...tabs.map(([t, c], i) => h('span', { class: i < 2 + ptab.length ? 'fixed' : '', style: '--c:' + c, text: t, title: t })), ...(ns > shown ? [h('span', { class: 'more', text: '+' + (ns - shown) })] : []));
-  $('#pvFoot').textContent = n ? L(pl(ns + 2 + ptab.length, 'sheet', 'sheets') + ' in the file: Summary, ' + ptab.map((x) => x[0] + ', ').join('') + 'Index and ' + pl(ns, 'story sheet', 'story sheets') + (nc ? ' (' + nc + ' combined, ' + pl(n, 'Story', 'Stories') + ' in all)' : ''), ns + 2 + ptab.length + ' sheet ในไฟล์: Summary, ' + ptab.map((x) => x[0] + ', ').join('') + 'Index และ Story ' + ns + ' sheet' + (nc ? ' (sheet รวม ' + nc + ' · รวม ' + n + ' Story)' : '')) : L('Summary and Index are always included.', 'มี Summary และ Index เสมอ');
+  const PLv = getPlats(), ptab = PLv.length > 1 ? PLv.map((x) => ['Summary ' + x, '#FF66CC']) : [], OV = ovOn() ? [['Overview', '#7D2AE8']] : [], shown = ptab.length ? 1 : 2;
+  const tabs = OV.concat([['Summary', '#FF66CC']], ptab, [['Index', '#C55A11']], sheetNames.slice(0, shown).map((t) => [t, '#5B9BD5'])); /* the real tab colours of the file */
+  $('#pvTabs').replaceChildren(...tabs.map(([t, c], i) => h('span', { class: i < 2 + ptab.length + OV.length ? 'fixed' : '', style: '--c:' + c, text: t, title: t })), ...(ns > shown ? [h('span', { class: 'more', text: '+' + (ns - shown) })] : []));
+  $('#pvFoot').textContent = n ? L(pl(ns + 2 + ptab.length + OV.length, 'sheet', 'sheets') + ' in the file: ' + (OV.length ? 'Overview, ' : '') + 'Summary, ' + ptab.map((x) => x[0] + ', ').join('') + 'Index and ' + pl(ns, 'story sheet', 'story sheets') + (nc ? ' (' + nc + ' combined, ' + pl(n, 'Story', 'Stories') + ' in all)' : ''), (ns + 2 + ptab.length + OV.length) + ' sheet ในไฟล์: ' + (OV.length ? 'Overview, ' : '') + 'Summary, ' + ptab.map((x) => x[0] + ', ').join('') + 'Index และ Story ' + ns + ' sheet' + (nc ? ' (sheet รวม ' + nc + ' · รวม ' + n + ' Story)' : '')) : L('Summary and Index are always included.', 'มี Summary และ Index เสมอ');
   pvCount = n;
 }
 
@@ -3361,7 +3590,7 @@ function setTpl(id) {
 }
 const tplWhere = (m) => L('Test case ID in column ' + colName(m.idCol) + ', result in column ' + colName(m.resCol) + ', test cases from row ' + m.first + (m.last ? ' to ' + m.last : ''), 'Test case ID คอลัมน์ ' + colName(m.idCol) + ' · ผลทดสอบคอลัมน์ ' + colName(m.resCol) + ' · test case เริ่มแถว ' + m.first + (m.last ? ' ถึง ' + m.last : ''));
 function renderTpl() {
-  const box = $('#tplBox'); if (!box) return; box.hidden = updMode();
+  renderTeamBox(); const box = $('#tplBox'); if (!box) return; box.hidden = updMode();
   const sel = $('#tplSel'), list = S.tpls.slice().sort((a, b) => a.name.localeCompare(b.name));
   sel.replaceChildren(h('option', { value: 'std', text: L('Standard (this page’s layout)', 'มาตรฐาน (รูปแบบของหน้านี้)') }), ...list.map((t) => h('option', { value: t.id, text: L('Team template: ', 'template ของทีม: ') + t.name })));
   sel.value = S.tplId; const t = curTpl();
@@ -3680,7 +3909,7 @@ function makeMeta(c, cm, plats) {
   const inFile = new Set(); const stories = {};
   c.forEach((b) => b.rows.forEach((r) => { const K = r.key.toUpperCase(); if (inFile.has(K)) return; inFile.add(K); stories[r.key] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: blockScopeId(r, b) }; if (cm && cm.has(K)) stories[r.key].sh = cm.get(K); }));
   const excluded = S.blocks.flatMap((b) => b.rows.filter((r) => !r.err && r.vis !== false && !r.inc && !inFile.has(r.key.toUpperCase())).map((r) => r.key));
-  return { app: 'qa-workspace', v: 1, fid: newFid(), site: siteHost(), project: { key: S.project.key, name: S.project.name || '' }, mode: S.mode, issueType: typeSpec(), scope: S.blocks.filter((b) => b.scope).map((b) => ({ mode: S.mode, id: String(b.scope.id), name: b.scope.name })), stories, excluded: [...new Set(excluded)], gone: [], created: nowIso(), synced: nowIso(), ...(plats && plats.length ? { platforms: plats } : {}) };
+  return { app: 'qa-workspace', v: 1, fid: newFid(), site: siteHost(), project: { key: S.project.key, name: S.project.name || '' }, mode: S.mode, issueType: typeSpec(), scope: S.blocks.filter((b) => b.scope).map((b) => ({ mode: S.mode, id: String(b.scope.id), name: b.scope.name })), stories, excluded: [...new Set(excluded)], gone: [], created: nowIso(), synced: nowIso(), ...(plats && plats.length ? { platforms: plats } : {}), ...(!curTpl() && (S.tt === 'mobile' || S.tt === 'web') ? { team: S.tt } : {}), ...(ovOn() ? { sum: 'overview' } : {}) };
 }
 function blockScopeId(r, b) { const src = S.blocks.find((x) => x.rows.includes(r)) || b; return src && src.scope ? String(src.scope.id) : ''; }
 /* files made or updated on this computer: the daily check in Jira uses this list (titles only, no test data) */
@@ -3705,7 +3934,7 @@ function setJob(j) {
 function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx');
-  $('#s5h').textContent = u ? L('Update the file you chose', 'อัปเดตไฟล์ที่เลือก') : L('Create test case & test coverage matrix', 'สร้าง Test case และ Test coverage matrix');
+  tx($('#s5h'), s5Title);
   { const sub = $('#pageSub'); const tool = S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
     if (tool) { sub.textContent = tool[0]; sub.dataset.sum = '1'; } else if (sub.dataset.sum) { delete sub.dataset.sum; const e = STATIC.find((x) => x[0] === '.sub'); if (e && sub._en) sub.textContent = LANG === 'th' ? e[2] : sub._en.text; } }
   $('#pageTitle').textContent = S.job === 'sum' ? L('Add a Summary and Index to a team’s test-case file', 'เพิ่ม Summary และ Index ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create an Excel template from Jira', 'สร้าง Excel template จาก Jira');
@@ -4152,7 +4381,7 @@ function updPlan() {
   rows.forEach(({ r }) => { if (!r.err && r.vis !== false && !r.inc && ['new', 'skip'].includes(r.chg)) excluded.add(r.key); });
   const goneAll = new Set(((m && m.gone) || []).filter((k) => !back.some((x) => x.toUpperCase() === k.toUpperCase()))); gone.forEach((x) => goneAll.add(x.key));
   const scope = ((m && m.scope) || []).slice(); S.blocks.forEach((b) => { if (b.scope && !scope.some((x) => String(x.id) === String(b.scope.id) && (x.mode || (m && m.mode)) === S.mode)) scope.push({ mode: S.mode, id: String(b.scope.id), name: b.scope.name }); });
-  const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: typeSpec(), scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl; if (platsOf(m).length) meta.platforms = platsOf(m);
+  const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: typeSpec(), scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl; if (platsOf(m).length) meta.platforms = platsOf(m); if (teamOf(m)) meta.team = teamOf(m); if (m && m.sum === 'overview') meta.sum = 'overview';
   const same = act.filter(({ r }) => r.chg === 'same').length;
   return { date, pad: 2, changed, added, gone, back, meta, same, combo: cm, any: !!(changed.length || added.length || gone.length || back.length), legacy: !m };
 }
@@ -4170,7 +4399,8 @@ function renderUpdPlan() {
     ...dd(L('New Stories', 'Story ใหม่'), nNew ? L(nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — a new sheet each, in ' + pl(p.added.length, 'new group', 'new groups') + ' at the end of Summary and Index: ' + p.added.map((b) => b.name).join(', '), nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — สร้าง sheet ใหม่ให้ อยู่ใน ' + p.added.length + ' กลุ่มใหม่ท้าย Summary และ Index: ' + p.added.map((b) => b.name).join(', ')) : '0'),
     ...(p.combo.size ? dd(L('Combined sheets (new)', 'sheet รวม (ใหม่)'), [...new Set(p.combo.values())].map((nm) => '“' + nm + '”: ' + [...p.combo].filter(([, v]) => v === nm).map(([k]) => k).join(', ')).join(' · ')) : []),
     ...dd(L('No longer in the ' + modeWord(S.mode), 'ไม่อยู่ใน ' + modeWord(S.mode) + ' แล้ว'), p.gone.length ? L(p.gone.length + ' — the sheet is kept; the Summary Remark says so: ' + p.gone.map((x) => x.key).join(', '), p.gone.length + ' — sheet ยังอยู่ เขียนไว้ใน Remark ของ Summary: ' + p.gone.map((x) => x.key).join(', ')) : '0'),
-    ...(platsOf(p.meta).length ? dd(L('Platforms', 'Platform'), platsOf(p.meta).join(', ') + (platsOf(p.meta).length > 1 ? L(' — new sheets get a Test Result column for each; ' + platsOf(p.meta).map((x) => 'Summary ' + x).join(', ') + ' are made again', ' — sheet ใหม่ได้คอลัมน์ Test Result ของแต่ละ platform และสร้าง ' + platsOf(p.meta).map((x) => 'Summary ' + x).join(', ') + ' ใหม่') : '')) : []),
+    ...(teamOf(p.meta) ? dd(L('Template', 'Template'), TT_NAME(teamOf(p.meta)) + L(' — new sheets use the same template as the file', ' — sheet ใหม่ใช้ template เดียวกับไฟล์')) : []),
+    ...(platsOf(p.meta).length ? dd(L('Platforms', 'Platform'), platsOf(p.meta).join(', ') + (platsOf(p.meta).length > 1 ? L(' — new sheets get a Test Result column for each; ' + platsOf(p.meta).map((x) => 'Summary ' + x).join(', ') + ' are made again', ' — sheet ใหม่ได้คอลัมน์ Test Result ของแต่ละ platform และสร้าง ' + platsOf(p.meta).map((x) => 'Summary ' + x).join(', ') + ' ใหม่') : '') + (matrixFor(platsOf(p.meta)) ? '' : L(' · no API coverage matrix (as in the file)', ' · ไม่มี Test Coverage Matrix ของ API (เหมือนในไฟล์)'))) : []),
     ...dd(L('Not touched', 'ไม่แตะ'), L('test cases, results, testers’ remarks and everything else in the file', 'test case ผลทดสอบ remark ของ tester และทุกอย่างที่เหลือในไฟล์')));
 }
 /* ---- Update the file ---- */
@@ -4313,7 +4543,7 @@ const STATIC = [
   ['#tplLbl', 'text', 'Sheet ของ Story'],
   ['#btnTplAdd', 'text', 'เพิ่ม template ของทีม…'],
   ['#btnTplDel', 'text', 'ลบ'],
-  ['#tplHelp', 'text', 'Summary และ Index เป็นแบบมาตรฐานเสมอ — template ของทีมเปลี่ยนแค่ sheet ของแต่ละ Story และจำไว้ให้ทีละ Project'],
+  ['#tplHelp', 'text', 'ใช้ sheet แบบของทีมให้แต่ละ Story — Summary และ Index ยังเป็นแบบมาตรฐาน'],
   ['#btnTplStarter', 'text', 'ดาวน์โหลด sheet มาตรฐานไว้เป็นจุดเริ่ม'],
   ['#gateTitle', 'text', 'ล็อกอิน Jira'],
   ['#gateSub', 'text', 'ใช้บัญชี Jira ของคุณเอง ก่อนเริ่มงาน หน้านี้จะตรวจว่าบัญชีของคุณมีสิทธิ์อ่านอะไรได้บ้าง'],
@@ -4329,8 +4559,23 @@ const STATIC = [
   ['#modeLbl', 'text', 'ดึงตาม'],
   ['#modeHelp', 'text', 'แต่ละ Project ใช้แบบของตัวเองได้: ตาม Sprint หรือตาม Module — ใน Jira เก็บเป็น Epic, Version, Component หรือ Label หน้าเว็บจะจำไว้ให้ทีละ Project'],
   ['#allTypesT', 'text', 'ทุก type'],
-  ['#platLbl', 'text', 'Test Result แยก platform'],
-  ['#platHelp', 'text', 'ไม่ติ๊ก = Test Result คอลัมน์เดียว ติ๊ก platform ไหนจะได้คอลัมน์ Test Result ของ platform นั้นในทุก sheet ของ Story ถ้าติ๊ก 2 ตัวขึ้นไป Summary จะนับรวมทุก platform และมี tab ของแต่ละ platform (Summary iOS, Summary Android …) จำไว้ให้ทีละ Project'],
+  ['#platLbl', 'text', 'คอลัมน์ Test Result'],
+  ['#ttLbl', 'text', 'ทีมนี้เทสอะไร'],
+  ['#ttSub', 'text', 'เลือก 1 แบบ — จำไว้ให้ทีละ Project'],
+  ['#btnTtAsk', 'text', 'เลือก'],
+  ['#btnTeamChange', 'text', 'เปลี่ยน template หรือรูปแบบ Summary'],
+  ['#ttD_api', 'text', 'Test Result 1 คอลัมน์ และ Test Coverage Matrix ของ API'],
+  ['#ttD_mobile', 'text', 'Result และ Tester แยก AND | IOS · ไม่มี Matrix ของ API'],
+  ['#ttD_web', 'text', 'Result, Tester, OS, Browser, Screen · ไม่มี Matrix ของ API'],
+  ['#ttD_custom', 'text', 'ติ๊กคอลัมน์ Result เอง (iOS, Android, Web portal, API)'],
+  ['#smLbl', 'text', 'รูปแบบ Summary'],
+  ['#smN_classic', 'text', 'มาตรฐาน'],
+  ['#smN_over', 'text', 'มาตรฐาน + Overview'],
+  ['#smSub', 'text', 'ไฟล์มี Summary มาตรฐานเสมอ — จะเพิ่มหน้าสรุปภาพรวมด้วยหรือไม่ก็ได้'],
+  ['#smD_classic', 'text', 'Summary 1 tab — 1 แถวต่อ Story พร้อมจำนวน, Progress และ Pass Rate'],
+  ['#smD_over', 'text', 'เพิ่ม tab Overview: หัวโปรเจกต์ และตารางสถานะพร้อม % แยกแต่ละ platform และรวม'],
+  ['#smRec', 'text', 'เหมาะกับ Mobile'],
+  ['#ttCustomT', 'text', 'กำหนดเอง'],
   ['#fChgLbl', 'text', 'การเปลี่ยนแปลง'],
   ['#sprintHelp', 'text', 'เลือกได้หลาย Sprint (ทีละ 1) — แต่ละ Sprint จะเป็น 1 กลุ่มในหน้า Index'],
   ['#sprintName', 'placeholder', 'ไม่เจอ Sprint ในรายการ? พิมพ์ชื่อให้ตรงทุกตัวอักษร'],
@@ -4383,7 +4628,7 @@ function relabel() {
     document.documentElement.lang = LANG;
     $('#langEn').setAttribute('aria-pressed', String(LANG === 'en')); $('#langTh').setAttribute('aria-pressed', String(LANG === 'th'));
     applyStatic(); connLabel(!!S.connected);
-    document.querySelectorAll('#s1hint, #connHint, #pvSaved, #lgRememberT, #platOff, .msg').forEach((el) => { if (el._t) el.textContent = el._t(); });
+    document.querySelectorAll('#s1hint, #connHint, #pvSaved, #lgRememberT, #ttHelp, #ttAskT, #s5h, .msg').forEach((el) => { if (el._t) el.textContent = el._t(); });
     renderSprints(); renderMode(); jobLabels(); renderUpdInfo(); renderRemind(); renderChecks(); renderTpl(); renderGateWatch(); renderSum(); renderMrg();
     if (S.blocks.length) renderBlocks();
     if ($('#manual').value.trim()) manualHint();
