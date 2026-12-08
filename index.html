@@ -197,6 +197,32 @@ body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
 .inl{display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:.9rem;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .inl input{flex:none;margin:0}
 .tyline{font-size:.78rem;font-weight:400;color:var(--mute);margin-top:2px}
+/* step 4: several Stories in one sheet */
+.shline{font-size:.78rem;font-weight:500;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}
+.combo{margin:6px 0 8px}
+.combo-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.combo-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;background:var(--fill);border-radius:10px;padding:3px 4px 3px 10px;font-size:.88rem;max-width:100%}
+.combo-chip .combo-name{font-weight:600;overflow-wrap:anywhere}
+.combo-chip .combo-keys{color:var(--mute);overflow-wrap:anywhere}
+.combo-chip.few{background:var(--warn-bg)}
+.combo-warn{color:var(--warn);font-size:.8rem}
+.combo-chip button{min-height:28px;padding:0 10px;border-radius:8px;background:transparent;color:var(--ink);font-size:.84rem}
+.combo-chip button:hover:not(:disabled){background:rgba(0,0,0,.07);color:var(--ink)}
+.combo-chip .combo-x{width:28px;padding:0;font-size:1.05rem}
+.combo-add{min-height:34px;padding:6px 14px;font-size:.9rem}
+.combo-panel{margin-top:10px;padding:14px 16px 16px;border:1px solid var(--line-2);border-radius:14px;background:var(--glass-solid);max-width:760px}
+.combo-panel h3{margin:0 0 4px;font-size:1rem}
+.combo-panel .hint{margin:0}
+.combo-list{display:grid;gap:2px;max-height:280px;overflow:auto;margin:10px 0 12px;padding:4px;border-radius:10px;background:var(--fill-2)}
+.combo-opt{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 10px;align-items:baseline;padding:6px 8px;border-radius:8px;cursor:pointer;font-weight:400;font-size:.92rem}
+.combo-opt:hover{background:rgba(0,0,0,.04)}
+.combo-opt input{margin:0;align-self:center}
+.combo-opt .k{font-weight:600;white-space:nowrap}
+.combo-opt .t{overflow-wrap:anywhere;color:var(--ink-2)}
+.combo-opt .o{grid-column:3;color:var(--warn);font-size:.8rem}
+.combo-name-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.combo-name-row input{flex:1 1 220px;min-width:0;max-width:320px}
+.combo-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .sumsec{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8)}
 .sumsec h3{margin:0 0 4px;font-size:1rem;font-weight:600}
 .sumsec>.hint{margin:0 0 10px}
@@ -885,6 +911,7 @@ async function fetchStories() {
   if (replaceGuard('pull', '#s3msg')) return;
   const type = typeSpec(); if (type !== TYPE_ALL) $('#issueType').value = type; $('#btnStories').disabled = true;
   const tok = pickTok, pull = ++pullTok, project = S.project, alive = () => tok === pickTok && pull === pullTok;
+  const memo = new Map(S.blocks.flatMap((b) => b.rows).filter((r) => r.sheet).map((r) => [r.key.toUpperCase(), r.sheet])); /* pulling again keeps the combined sheets chosen in step 4 */
   S.blocks = []; S.pullNotes = []; S.pulledSig = null; stepState(3, 'on'); renderBlocks(); /* never leave a previous list on screen while pulling or after a failure */
   try {
     const blocks = [], notes = [];
@@ -897,7 +924,7 @@ async function fetchStories() {
         if (!issuesOf(r)) { unreadable('#s3msg'); return; }
         r.issues.forEach((it) => {
           const f = it.fields || {}; if (!wantType(type, f)) return; const par = f.parent && f.parent.fields; const isEpic = par && par.issuetype && (par.issuetype.hierarchyLevel === 1 || par.issuetype.name === 'Epic');
-          rows.push({ key: str(it.key), summary: str(f.summary), jsum: str(f.summary), epic: isEpic ? str(par.summary) : '', status: str(f.status && f.status.name), type: str(f.issuetype && f.issuetype.name), inc: true });
+          rows.push({ key: str(it.key), summary: str(f.summary), jsum: str(f.summary), epic: isEpic ? str(par.summary) : '', status: str(f.status && f.status.name), type: str(f.issuetype && f.issuetype.name), sheet: memo.get(str(it.key).toUpperCase()) || '', inc: true });
         });
         token = r && !r.isLast ? r.nextPageToken : null; pages++;
       } while (token && pages < 10);
@@ -982,8 +1009,9 @@ function validate() {
       else if (r.key.length > 31) err = L('Sheet name is longer than 31 characters', 'ชื่อ sheet ยาวเกิน 31 ตัวอักษร');
       else if (used.has(K)) {
         const o = used.get(K);
-        const oK = U && known(S.blocks[o.bi]), bK = U && known(b), same = o.bi === bi;
-        if (U && !same && inFile.has(K) && oK && !bK) { o.row.moveTo = b.name.trim() || 'Sprint'; used.delete(K); }
+        const oK = U && known(S.blocks[o.bi]), bK = U && known(b), same = o.bi === bi, combo = U && (U.stories.get(K) || {}).sheet;
+        if (combo && !same) { const home = homeOf(K) || (oK ? o.name : b.name.trim()); if (home === b.name.trim()) { o.row.inGroup = home; used.delete(K); } else { r.inGroup = home; own = false; } }
+        else if (U && !same && inFile.has(K) && oK && !bK) { o.row.moveTo = b.name.trim() || 'Sprint'; used.delete(K); }
         else if (U && !same && inFile.has(K) && !oK && bK) { r.moveTo = o.name.trim() || 'Sprint'; own = false; }
         /* in two Sprints the file already has: it stays in the group the file has it in (said on the other row), no new sheet, no error */
         else if (U && !same && inFile.has(K) && oK && bK) { const home = homeOf(K) || o.name; if (home === b.name.trim()) { o.row.inGroup = home; used.delete(K); } else { r.inGroup = home; own = false; } }
@@ -998,7 +1026,7 @@ function validate() {
 /* update the rows in place (no re-render: keeps keyboard focus and scroll position) */
 function refreshRows() {
   validate();
-  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); if (r._typed && r.type) r._kd.append(h('div', { class: 'tyline', text: r.type })); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
+  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); keyExtras(r, r._kd); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
   renderPlan();
 }
 /* ---- step 4 filter: Epic / Module and Jira status ----
@@ -1051,9 +1079,122 @@ FILTERS.forEach(([k, sel]) => {
 });
 document.addEventListener('click', (e) => { if (e.target.isConnected && !e.target.closest('details.msel')) closeFilters(null); });
 $('#btnClearFilter').addEventListener('click', () => { S.filter = NO_FILTER(); closeFilters(null); applyFilter(); refreshRows(); $('#fEpic summary').focus(); });
+/* ---- step 4: several Stories in one sheet ----
+   r.sheet = the name of a combined sheet chosen here ('' = the Story's own sheet, named by its key). A combined sheet belongs to one group.
+   Only a name that 2 or more Stories in the file share counts (comboMap); a Story left alone gets its own sheet.
+   When updating a file, only Stories that get a new sheet now can be combined. A team template: 1 Story = 1 sheet. */
+const comboOn = () => !(updMode() ? S.upd && S.upd.info && S.upd.info.meta && S.upd.info.meta.tpl : curTpl());
+const comboFresh = (r) => !updMode() || ['new', 'skip', 'deleted'].includes(r.chg);
+function comboMap(c) {
+  const by = new Map(), seen = new Set();
+  c.forEach((b) => b.rows.forEach((r) => { const K = String(r.key).toUpperCase(); if (!r.sheet || seen.has(K)) return; seen.add(K); const n = r.sheet.toUpperCase(); if (!by.has(n)) by.set(n, []); by.get(n).push(r); }));
+  const m = new Map(); by.forEach((rs) => { if (rs.length >= 2) rs.forEach((r) => m.set(String(r.key).toUpperCase(), rs[0].sheet)); }); return m;
+}
+/* a name in two groups (after pulling again) stays in the first; rows that cannot be combined lose it */
+function normCombos() {
+  const home = new Map();
+  S.blocks.forEach((b, bi) => b.rows.forEach((r) => {
+    if (!r.sheet) return; if (!comboFresh(r)) { r.sheet = ''; return; }
+    const n = r.sheet.toUpperCase(); if (!home.has(n)) home.set(n, bi); else if (home.get(n) !== bi) r.sheet = '';
+  }));
+}
+const COMBO_RESERVED = ['summary', 'index', 'qa summary', 'qa index', 'history'];
+function comboNameErr(t, old) {
+  if (!t) return L('Type a name for the sheet', 'พิมพ์ชื่อ sheet');
+  if (t.length > 31) return L('A sheet name can have at most 31 characters', 'ชื่อ sheet ยาวได้ไม่เกิน 31 ตัวอักษร');
+  if (/[\[\]:*?\/\\']/.test(t)) return L('A sheet name cannot contain : \\ / ? * [ ] or \'', 'ชื่อ sheet ใช้ : \\ / ? * [ ] หรือ \' ไม่ได้');
+  if (KEY_RE.test(t)) return L('This looks like a Jira key — a Jira key is the name of a Story’s own sheet. Use another name (for example “' + t + ' +1”)', 'ชื่อนี้เหมือน Jira key (Jira key ใช้เป็นชื่อ sheet ของ Story แต่ละรายการ) — ใช้ชื่ออื่น เช่น “' + t + ' +1”');
+  const low = t.toLowerCase();
+  if (COMBO_RESERVED.includes(low) || low.startsWith(META_SHEET)) return L('The file uses this name itself — choose another', 'ไฟล์ใช้ชื่อนี้อยู่แล้ว — ใช้ชื่ออื่น');
+  if (S.blocks.some((b) => b.rows.some((r) => r.sheet && r.sheet.toLowerCase() === low && (!old || r.sheet.toLowerCase() !== old.toLowerCase())))) return L('Another combined sheet already has this name', 'มี sheet รวมอื่นใช้ชื่อนี้แล้ว');
+  if (updMode() && S.upd && S.upd.info && S.upd.info.book.sheets.some((x) => x.name.toLowerCase() === low)) return L('The file already has a sheet with this name', 'ในไฟล์มี sheet ชื่อนี้อยู่แล้ว');
+  return '';
+}
+function comboDefault(keys, old) {
+  const base = keys.length >= 2 ? keys[0] + ' +' + (keys.length - 1) : 'Combined';
+  let t = base.slice(0, 31), i = 2;
+  while (comboNameErr(t, old) && i < 100) { const suf = ' (' + i++ + ')'; t = base.slice(0, 31 - suf.length) + suf; }
+  return t;
+}
+/* under the Jira ID: the issue type (when the list mixes types) and the sheet the Story is written in */
+function keyExtras(r, kd) {
+  if (r._typed && r.type) kd.append(h('div', { class: 'tyline', text: r.type }));
+  const inFile = updMode() && S.upd && S.upd.info ? (S.upd.info.stories.get(String(r.key).toUpperCase()) || {}).sheet : '';
+  if (inFile) kd.append(h('div', { class: 'shline', text: L('In sheet “' + inFile + '” in the file', 'อยู่ใน sheet “' + inFile + '” ในไฟล์') }));
+  else if (r.sheet) kd.append(h('div', { class: 'shline', text: L('Sheet: ', 'sheet: ') + r.sheet }));
+}
+function comboBox(b, bi) {
+  b._bi = bi;
+  b._combo = h('div', { class: 'combo-bar', role: 'group', 'aria-label': L('Sheets of group ', 'sheet ของกลุ่ม ') + (b.name.trim() || 'Sprint') });
+  b._panel = h('div', { class: 'combo-panel', hidden: true, role: 'group', 'aria-labelledby': 'cmb' + bi + 'h' });
+  b._panel.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !b._panel.hidden) { e.stopPropagation(); closeCombo(b); } });
+  fillCombo(b);
+  return h('div', { class: 'combo' }, b._combo, b._panel);
+}
+function renderCombos() { S.blocks.forEach((b) => { if (b._combo && b._combo.isConnected) fillCombo(b); }); }
+function fillCombo(b) {
+  const on = comboOn(), names = [], inFile = (r) => r.inc && !r.err && r.vis !== false;
+  b.rows.forEach((r) => { if (r.sheet && !names.includes(r.sheet)) names.push(r.sheet); });
+  const chips = names.map((nm) => {
+    const rs = b.rows.filter((r) => r.sheet === nm), few = on && rs.filter(inFile).length < 2;
+    return h('span', { class: 'combo-chip' + (few || !on ? ' few' : '') },
+      h('span', { class: 'combo-name', text: nm }), h('span', { class: 'combo-keys', text: rs.map((r) => r.key).join(', ') }),
+      ...(few ? [h('span', { class: 'combo-warn', text: L('fewer than 2 of these go in the file — each gets its own sheet', 'ไม่ถึง 2 Story ที่อยู่ในไฟล์ — แต่ละ Story จะได้ sheet ของตัวเอง') })] : []),
+      h('button', { type: 'button', class: 'combo-edit', text: L('Edit', 'แก้'), 'aria-label': L('Edit combined sheet ', 'แก้ sheet รวม ') + nm, disabled: !on, onclick: () => openCombo(b, nm) }),
+      h('button', { type: 'button', class: 'combo-x', text: '×', 'aria-label': L('Split “' + nm + '” back into one sheet per Story', 'แยก “' + nm + '” กลับเป็น 1 Story ต่อ 1 sheet'), title: L('Split back into one sheet per Story', 'แยกกลับเป็น 1 Story ต่อ 1 sheet'), onclick: () => { rs.forEach((r) => { r.sheet = ''; }); comboChanged(b, null); } }));
+  });
+  const eligible = b.rows.filter((r) => !r.err && comboFresh(r) && inFile(r)).length;
+  const btn = h('button', { type: 'button', class: 'ghost combo-add', disabled: !on || eligible < 2, text: names.length ? L('Combine more Stories…', 'รวม Story เพิ่ม…') : L('Write several Stories in one sheet…', 'รวมหลาย Story เป็น sheet เดียว…'), onclick: () => openCombo(b, null) });
+  const why = !on ? L('Combined sheets work with the standard sheet — with a team template every Story has its own sheet', 'sheet รวมใช้ได้กับ sheet มาตรฐาน — template ของทีมได้ 1 Story ต่อ 1 sheet')
+    : updMode() && eligible < 2 && b.rows.length ? L('Only Stories that get a new sheet can be combined — the others keep the sheet they have in the file', 'รวมได้เฉพาะ Story ที่จะได้ sheet ใหม่ — Story อื่นใช้ sheet เดิมในไฟล์') : '';
+  b._combo.replaceChildren(h('span', { class: 'flabel', text: 'Sheet' }), ...(chips.length ? chips : [h('span', { class: 'hint', text: L('1 Story = 1 sheet', '1 Story ต่อ 1 sheet') })]), btn, ...(why ? [h('span', { class: 'hint', text: why })] : []));
+}
+function closeCombo(b) { if (!b._panel) return; b._panel.hidden = true; b._panel.replaceChildren(); const a = b._combo && b._combo.querySelector('.combo-add'); if (a && !a.disabled) a.focus(); }
+function comboChanged(b, name) {
+  clearDone(); renderBlocks();
+  const bar = b._combo; if (!bar) return;
+  const t = name ? [...bar.querySelectorAll('.combo-edit')].find((x) => x.getAttribute('aria-label').endsWith(' ' + name)) : null;
+  (t || bar.querySelector('.combo-add')).focus();
+}
+function openCombo(b, old) {
+  S.blocks.forEach((x) => { if (x !== b && x._panel && !x._panel.hidden) { x._panel.hidden = true; x._panel.replaceChildren(); } });
+  const P = b._panel, id = 'cmb' + b._bi;
+  const rows = b.rows.filter((r) => !r.err && comboFresh(r) && ((r.inc && r.vis !== false) || (old && r.sheet === old)));
+  const picked = new Set(old ? rows.filter((r) => r.sheet === old).map((r) => r.key.toUpperCase()) : []); let auto = !old;
+  const nameIn = h('input', { type: 'text', id: id + 'n', maxlength: '31', value: old || '', autocomplete: 'off', 'aria-describedby': id + 'm' });
+  const msg = h('div', { id: id + 'm', class: 'field-msg', role: 'status', 'aria-live': 'polite' }), count = h('span', { class: 'hint' });
+  const keysPicked = () => rows.filter((r) => picked.has(r.key.toUpperCase())).map((r) => r.key);
+  const refresh = () => { const n = keysPicked().length; if (auto) nameIn.value = comboDefault(keysPicked(), old); count.textContent = L(n + (n === 1 ? ' Story' : ' Stories') + ' ticked', 'ติ๊กแล้ว ' + n + ' Story'); };
+  const list = h('div', { class: 'combo-list', role: 'group', 'aria-labelledby': id + 'h' }, ...rows.map((r) => {
+    const K = r.key.toUpperCase(), cb = h('input', { type: 'checkbox', checked: picked.has(K), 'aria-label': r.key + ' ' + (r.summary || '') });
+    cb.addEventListener('change', () => { if (cb.checked) picked.add(K); else picked.delete(K); msg.textContent = ''; msg.className = 'field-msg'; refresh(); });
+    const other = r.sheet && r.sheet !== old ? L('now in “' + r.sheet + '” — moves here', 'อยู่ใน “' + r.sheet + '” — จะย้ายมาที่นี่') : '';
+    return h('label', { class: 'combo-opt' }, cb, h('span', { class: 'k', text: r.key }), h('span', { class: 't', text: r.summary || '—' }), ...(other ? [h('span', { class: 'o', text: other })] : []));
+  }));
+  nameIn.addEventListener('input', () => { auto = false; msg.textContent = ''; msg.className = 'field-msg'; });
+  const fail = (t, el) => { msg.className = 'field-msg bad'; msg.textContent = t; if (el) el.focus(); };
+  const ok = h('button', { type: 'button', class: 'combo-ok', text: old ? L('Save', 'บันทึก') : L('Combine into one sheet', 'รวมเป็น sheet เดียว'), onclick: () => {
+    const ks = keysPicked(), t = cleanText(nameIn.value).replace(/\s+/g, ' ').trim();
+    if (ks.length < 2) return fail(L('Tick at least 2 Stories', 'ติ๊กอย่างน้อย 2 Story'), list.querySelector('input'));
+    const e = comboNameErr(t, old); if (e) return fail(e, nameIn);
+    if (old) b.rows.forEach((r) => { if (r.sheet === old) r.sheet = ''; });
+    rows.forEach((r) => { if (picked.has(r.key.toUpperCase())) r.sheet = t; });
+    P.hidden = true; P.replaceChildren(); comboChanged(b, t);
+  } });
+  const cancel = h('button', { type: 'button', class: 'ghost', text: L('Cancel', 'ยกเลิก'), onclick: () => closeCombo(b) });
+  P.replaceChildren(
+    h('h3', { id: id + 'h', text: old ? L('Edit combined sheet “' + old + '”', 'แก้ sheet รวม “' + old + '”') : L('Write several Stories in one sheet', 'รวมหลาย Story เป็น sheet เดียว') }),
+    h('p', { class: 'hint', text: L('Tick the Stories whose test cases go in one sheet (at least 2). The sheet lists them at the top and has a first test case for each (TC_<key>_01). Summary counts the sheet as one row; Index still lists every Story and links to this sheet.', 'ติ๊ก Story ที่จะเขียน test case ใน sheet เดียวกัน (อย่างน้อย 2) หัว sheet แสดงทุก Story และมี test case แรกให้ Story ละ 1 แถว (TC_<key>_01) Summary นับ sheet นี้เป็น 1 แถว ส่วน Index ยังแสดงทุก Story และลิงก์มาที่ sheet นี้') }),
+    list,
+    h('div', { class: 'combo-name-row' }, h('label', { for: id + 'n', text: L('Sheet name', 'ชื่อ sheet') }), nameIn, count),
+    msg, h('div', { class: 'combo-acts' }, ok, cancel));
+  refresh(); P.hidden = false;
+  const first = list.querySelector('input'); (first || nameIn).focus();
+  P.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 function renderBlocks() {
   if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = NO_FILTER(); if (updReady()) { const pres = ['new', 'changed', 'moved'].filter((v) => S.blocks.some((b) => b.rows.some((r) => r.chg === v))); if (pres.length) S.filter.chg = pres; } } /* a new list starts unfiltered (when updating a file: only what changed); a language switch keeps the filter */
-  applyFilter();
+  normCombos(); applyFilter();
   const typeCol = new Set(S.blocks.flatMap((b) => b.rows.map((r) => fnorm(r.type))).filter(Boolean)).size > 1; /* show the issue type under the Jira ID only when the list mixes types */
   validate(); const box = $('#blocks'); box.replaceChildren();
   S.blocks.forEach((b, bi) => {
@@ -1066,14 +1207,14 @@ function renderBlocks() {
       const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = r.edD = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = r.edD = true; updateS4Msg(); } });
       const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : r.moveTo ? ' — ' + L('moves to “' + r.moveTo + '”', 'ย้ายไป “' + r.moveTo + '”') : r.inGroup ? ' — ' + L('in “' + r.inGroup + '” in this file', 'อยู่ใน “' + r.inGroup + '” ในไฟล์นี้') : '') });
       const U = updReady(); if (U && CHG[r.chg]) { kd.dataset.chg = CHG[r.chg](); kd.dataset.kind = r.chg; }
-      r._typed = typeCol; if (typeCol && r.type) kd.append(h('div', { class: 'tyline', text: r.type }));
+      r._typed = typeCol; keyExtras(r, kd);
       const dcell = h('td', {}, ds); if (U && r.chg === 'changed' && r.was) dcell.append(h('div', { class: 'was', text: L('was: ', 'เดิม: ') + r.was, title: r.was }));
       const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'), hidden: r.vis === false }, h('td', {}, cb), kd, h('td', {}, ep), dcell, h('td', { text: r.status }), ...(U ? [h('td', {}, h('span', { class: 'chg ' + (r.chg || ''), text: CHG[r.chg] ? CHG[r.chg]() : '' }))] : []));
       r._tr = tr; r._cb = cb; r._kd = kd; tb.append(tr);
     });
     b._none = h('p', { class: 'hint nomatch', hidden: b.rows.some((r) => r.vis !== false), text: L('No story in this group matches the filter', 'ไม่มี Story ในกลุ่มนี้ตรงกับตัวกรอง') });
     box.append(h('div', { class: 'blockhead' }, h('label', { for: 'bn' + bi, text: L('Group name', 'ชื่อกลุ่ม') }), nm, h('span', { class: 'hint', text: itemsText(b.rows.length) + L(' · used as this group\u2019s heading in the Index sheet', ' · ใช้เป็นหัวกลุ่มในหน้า Index') }), note),
-      h('div', { class: 'tablewrap' }, h('table', { class: updReady() ? 'upd' : '' }, h('thead', {}, h('tr', {}, (LANG === 'th' ? ['เลือก', 'Jira ID', 'Epic / Module', 'Description', 'สถานะใน Jira'] : ['Include', 'Jira ID', 'Epic / Module', 'Description', 'Jira status']).concat(updReady() ? [L('Change', 'การเปลี่ยนแปลง')] : []).map((t) => h('th', { text: t })))), tb)), b._none);
+      comboBox(b, bi), h('div', { class: 'tablewrap' }, h('table', { class: updReady() ? 'upd' : '' }, h('thead', {}, h('tr', {}, (LANG === 'th' ? ['เลือก', 'Jira ID', 'Epic / Module', 'Description', 'สถานะใน Jira'] : ['Include', 'Jira ID', 'Epic / Module', 'Description', 'Jira status']).concat(updReady() ? [L('Change', 'การเปลี่ยนแปลง')] : []).map((t) => h('th', { text: t })))), tb)), b._none);
   });
   const total = S.blocks.reduce((n, b) => n + b.rows.length, 0);
   stepState(4, total ? 'on' : 'off'); stepState(5, total ? 'on' : 'off');
@@ -1103,18 +1244,21 @@ function buildOpts() { return { pad: 2 }; }
 function chosen() { return S.blocks.map((b) => ({ name: b.name.trim() || 'Sprint', rows: b.rows.filter((r) => r.inc && !r.err && r.vis !== false) })).filter((b) => b.rows.length); }
 function renderPlan() {
   clearDone();
-  if (updReady()) { renderUpdPlan(); const total = S.blocks.reduce((a, b) => a + b.rows.length, 0), hid = S.blocks.reduce((a, b) => a + b.rows.filter((r) => r.vis === false).length, 0), n = chosen().reduce((a, b) => a + b.rows.length, 0); $('#selCount').textContent = total ? L('Selected ' + n + ' of ' + itemsText(total), 'เลือก ' + n + ' จาก ' + total + ' รายการ') + (filterOn() ? L(' · filter shows ' + (total - hid) + ' — hidden rows are left as they are', ' · ตัวกรองแสดง ' + (total - hid) + ' รายการ — แถวที่ซ่อนจะไม่ถูกเปลี่ยน') : '') : ''; updateS4Msg(); renderPreview(); return; }
+  if (updReady()) { renderCombos(); renderUpdPlan(); const total = S.blocks.reduce((a, b) => a + b.rows.length, 0), hid = S.blocks.reduce((a, b) => a + b.rows.filter((r) => r.vis === false).length, 0), n = chosen().reduce((a, b) => a + b.rows.length, 0); $('#selCount').textContent = total ? L('Selected ' + n + ' of ' + itemsText(total), 'เลือก ' + n + ' จาก ' + total + ' รายการ') + (filterOn() ? L(' · filter shows ' + (total - hid) + ' — hidden rows are left as they are', ' · ตัวกรองแสดง ' + (total - hid) + ' รายการ — แถวที่ซ่อนจะไม่ถูกเปลี่ยน') : '') : ''; updateS4Msg(); renderPreview(); return; }
   const c = chosen(), n = c.reduce((a, b) => a + b.rows.length, 0), all = S.blocks.flatMap((b) => b.rows), hid = all.filter((r) => r.vis === false).length, skipped = all.length - n;
   const uniq = new Set(c.flatMap((b) => b.rows.map((x) => x.key.toUpperCase()))).size;
   const groups = c.map((b) => b.name + ' (' + b.rows.length + ')').join(', ');
-  $('#plan').replaceChildren(h('dt', { text: L('Sheets to create', 'Sheet ที่จะสร้าง') }), h('dd', { text: L('Summary + Index + ' + pl(uniq, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key), ' + (uniq + 2) + ' Sheets in total', 'Summary + Index + Story ' + uniq + ' sheet (ชื่อ sheet = Jira key) รวม ' + (uniq + 2) + ' sheet') }),
+  const cm = comboOn() ? comboMap(c) : new Map(), cNames = [...new Set(cm.values())], own = uniq - cm.size, nSheets = own + cNames.length;
+  const sheetsTxt = cNames.length ? L('Summary + Index + ' + pl(own, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key) + ' + pl(cNames.length, 'combined sheet', 'combined sheets') + ' (' + cNames.map((n) => '“' + n + '”: ' + [...cm.values()].filter((v) => v === n).length + ' Stories').join(', ') + '), ' + (nSheets + 2) + ' Sheets in total', 'Summary + Index + Story ' + own + ' sheet (ชื่อ sheet = Jira key) + sheet รวม ' + cNames.length + ' sheet (' + cNames.map((n) => '“' + n + '”: ' + [...cm.values()].filter((v) => v === n).length + ' Story').join(', ') + ') รวม ' + (nSheets + 2) + ' sheet')
+    : L('Summary + Index + ' + pl(uniq, 'Story sheet', 'Story sheets') + ' (Sheet name = Jira key), ' + (uniq + 2) + ' Sheets in total', 'Summary + Index + Story ' + uniq + ' sheet (ชื่อ sheet = Jira key) รวม ' + (uniq + 2) + ' sheet');
+  $('#plan').replaceChildren(h('dt', { text: L('Sheets to create', 'Sheet ที่จะสร้าง') }), h('dd', { text: sheetsTxt }),
     ...(curTpl() ? [h('dt', { text: L('Story sheet', 'Sheet ของ Story') }), h('dd', { text: L('Team template “' + curTpl().name + '” — test cases as the team’s sheet has them', 'template ของทีม “' + curTpl().name + '” — test case ตามที่ sheet ของทีมมี') })]
-      : [h('dt', { text: L('Test cases per Story', 'Test case ต่อ Story') }), h('dd', { text: L('1 row per Story (TC_<Jira key>_01) · initial status Not Start', '1 แถวต่อ Story (TC_<Jira key>_01) · สถานะเริ่มต้น Not Start') })]),
+      : [h('dt', { text: L('Test cases per Story', 'Test case ต่อ Story') }), h('dd', { text: L('1 row per Story (TC_<Jira key>_01) · initial status Not Start', '1 แถวต่อ Story (TC_<Jira key>_01) · สถานะเริ่มต้น Not Start') + (cNames.length ? L(' · a combined sheet has one such row for each of its Stories; Summary counts it as one row', ' · sheet รวมมีแถวแบบนี้ 1 แถวต่อ Story และ Summary นับเป็น 1 แถว') : '') })]),
     h('dt', { text: S.source === 'jira' ? L('Groups (' + modeWord(S.pulledMode || S.mode, true) + ')', 'กลุ่ม (' + modeWord(S.pulledMode || S.mode) + ')') : L('Groups', 'กลุ่ม') }), h('dd', { text: L(pl(c.length, 'group', 'groups') + ': ' + groups, c.length + ' กลุ่ม: ' + groups) }),
     h('dt', { text: L('Stories included', 'Story ที่รวม') }), h('dd', { text: itemsText(n) + (skipped ? L(' · skipped ', ' · ข้าม ') + skipped : '') + (hid ? L(' (' + hid + ' hidden by the filter)', ' (ซ่อนด้วยตัวกรอง ' + hid + ')') : '') }));
   const total = S.blocks.reduce((a, b) => a + b.rows.length, 0);
   $('#selCount').textContent = total ? L('Selected ' + n + ' of ' + itemsText(total), 'เลือก ' + n + ' จาก ' + total + ' รายการ') + (filterOn() ? L(' · filter shows ' + (total - hid) + ' — hidden rows are not put in the file', ' · ตัวกรองแสดง ' + (total - hid) + ' รายการ — แถวที่ซ่อนจะไม่อยู่ในไฟล์') : '') : '';
-  updateS4Msg(); renderPreview();
+  updateS4Msg(); renderPreview(); renderCombos();
 }
 /* a ✓ message describes the file / copy made from the list as it was; once the list or the name changes it would be false */
 const clearDone = () => { if (S.relabeling) return; if ($('#s5msg .msg.ok')) setMsg('#s5msg', ''); $('#pvSaved').hidden = true; $('#preview').classList.remove('saved'); };
@@ -1243,15 +1387,37 @@ const IDX_HEAD = (bi) => ['Epic', 'User Story' + (bi + 1), 'Description', 'TCM s
 const IDX_STATUS = ['Not Started', 'In Progress', 'Completed', 'Pending Review', 'Reviewed', 'N/A'];
 const tcId = (key, n, pad) => 'TC_' + key + '_' + String(n).padStart(pad, '0');
 
+/* several Stories written in one sheet (chosen in step 4): the title bar lists them one per line ("KEY — title"),
+   and each gets its own first test case (TC_<KEY>_01). Summary has one row for the sheet; Index keeps one row per Story. */
+const COMBO_SEP = ' — ';
+const comboLine = (key, title) => key + COMBO_SEP + cleanText(title).replace(/\r?\n/g, ' ');
+const comboText = (stories) => stories.map((x) => comboLine(x.key, x.summary)).join('\n');
+/* the line of one Story in a combined title / description (or -1): it starts with the key and the separator */
+const comboFind = (lines, key) => lines.findIndex((l) => l.toUpperCase().startsWith(String(key).toUpperCase() + COMBO_SEP));
+/* the Summary rows of a group: one per sheet, at the place of its first Story */
+function sheetItems(rows) {
+  const out = [], at = new Map();
+  rows.forEach((x) => {
+    if (!x.sheet) { out.push(x); return; }
+    const K = x.sheet.toUpperCase(); let it = at.get(K);
+    if (!it) { it = { key: x.sheet, combined: true, stories: [] }; at.set(K, it); out.push(it); }
+    it.stories.push(x);
+  });
+  out.forEach((it) => { if (!it.combined) return; it.summary = comboText(it.stories); it.total = it.stories.length; it.counts = STAT.map((y) => (y[0] === 'Not Start' ? it.stories.length : 0)); });
+  return out;
+}
 function ticketSheet(sb, key, summary, pad, o) {
   const t = new Sheet(key, '5B9BD5'); t.freeze = TC_HEAD; t.setup = 'land'; /* header rows stay visible while scrolling the cases, as in the original */ t.cols = TC_COLS.map((c) => c[1]); const nc = TC_COLS.length;
   for (let c = COV_FIRST; c <= COV_LAST; c++) t.cols.push(COV_W(c));
   /* header like the original: every column label is ONE merged cell over rows 2-6, white hairlines between navy cells */
   const band = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, bw: true, h: 'center' }, extra || {}));
   const title = (extra) => sb.get(Object.assign({ b: true, color: 'FFFFFF', fill: NAVY, wrap: false, h: 'left', ind: 1 }, extra || {}));
-  t.set(1, 0, { v: key, s: title() });
-  t.set(1, 1, { v: cleanText(summary), s: title(RISKY.test(String(summary)) ? { quote: true } : {}) });
+  const multi = o && o.stories && o.stories.length ? o.stories : null;
+  t.set(1, 0, { v: key, s: title(multi ? { v: 'top' } : {}) });
+  if (multi) t.set(1, 1, { v: comboText(multi), s: title({ wrap: true, v: 'top' }) });
+  else t.set(1, 1, { v: cleanText(summary), s: title(RISKY.test(String(summary)) ? { quote: true } : {}) });
   for (let c = 2; c < nc; c++) t.set(1, c, { v: '', s: title() }); t.merges.push('B1:R1'); t.rows.get(1).ht = 24;
+  if (multi) t.rows.get(1).ht = Math.max(24, rowHt([[comboText(multi), t.cols.slice(1, nc).reduce((a, w) => a + w, 0)]]) + 6); /* one line per Story */
   t.set(1, COV_FIRST, { v: 'Test Coverage Matrix', s: title({ h: 'center', bw: true }) }); for (let c = COV_FIRST + 1; c <= COV_LAST; c++) t.set(1, c, { v: '', s: title({ h: 'center', bw: true }) }); t.merges.push('S1:AZ1');
   for (let r = 2; r <= TC_HEAD; r++) for (let c = 0; c < nc; c++) t.set(r, c, { v: '', s: band() });
   TC_COLS.forEach((c, i) => { if (i === 5 || i === 6) return; t.set(2, i, { v: c[0], s: band() }); t.merges.push(colName(i) + '2:' + colName(i) + '6'); });
@@ -1283,9 +1449,10 @@ function ticketSheet(sb, key, summary, pad, o) {
   const cell = (c, q, lk) => sb.get(Object.assign({ border: true, h: c >= 7 && c <= 14 ? 'center' : 'left', v: c >= 7 && c <= 14 ? 'center' : 'top' }, c >= 7 && c <= 14 ? {} : { ind: 1 }, q ? { quote: true } : {}, lk ? { color: '0563C1', u: true } : {}));
   /* merged files: the real test cases (text only), then the usual ready-formatted rows for the testers to carry on */
   const cases = o && o.cases && o.cases.length ? o.cases : null, wide = [0, 1, 2, 3, 4, 6, 15, 16, 17];
-  for (let r = TC_FIRST; r < TC_FIRST + (cases ? cases.length + TC_READY : TC_READY); r++) {
-    const k = cases ? cases[r - TC_FIRST] : null;
-    for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : r === TC_FIRST ? (c === 0 ? tcId(key, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : '', lk = k && k.links && k.links.get(c) && val !== ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true, lk) : cell(c, false, lk) }); if (lk) t.url(colName(c) + r, k.links.get(c)); }
+  const starts = multi ? multi.map((x) => x.key) : [key]; /* the first case of each Story */
+  for (let r = TC_FIRST; r < TC_FIRST + (cases ? cases.length + TC_READY : starts.length - 1 + TC_READY); r++) {
+    const k = cases ? cases[r - TC_FIRST] : null, st = !cases && r - TC_FIRST < starts.length ? starts[r - TC_FIRST] : null;
+    for (let c = 0; c < nc; c++) { const val = k ? k.v[c] : st ? (c === 0 ? tcId(st, 1, pad) : c === TC_RESULT_COL ? 'Not Start' : '') : '', lk = k && k.links && k.links.get(c) && val !== ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cell(c, true, lk) : cell(c, false, lk) }); if (lk) t.url(colName(c) + r, k.links.get(c)); }
     for (let c = COV_FIRST; c <= COV_LAST; c++) { const val = (k && k.cov && k.cov.get(c)) || ''; t.set(r, c, { v: val, s: val !== '' && RISKY.test(val) ? cv(c, { quote: true }) : cv(c) }); }
     if (k) { const ht = rowHt(wide.map((c) => [k.v[c], TC_COLS[c][1]])); if (ht) t.rows.get(r).ht = ht; }
   }
@@ -1327,7 +1494,7 @@ function bookKit(sb, tc) {
     ix.set(r, 0, { v: cleanText(b.name), s: text(b.name, { b: true, color: 'FFFFFF', fill: SLATE, wrap: false }) }); for (let c = 1; c < 8; c++) ix.set(r, c, { v: '', s: sb.get({ border: true, fill: SLATE }) }); ix.merges.push('A' + r + ':H' + r); ix.rows.get(r).ht = 20; r++;
     (b.head || IDX_HEAD(bi)).forEach((t, c) => ix.set(r, c, { v: t, s: sb.get({ b: true, fill: CYAN, h: 'center', border: true }) })); ix.rows.get(r).ht = 24; r++;
     const first = r;
-    b.rows.forEach((x) => { ix.set(r, 0, { v: cleanText(x.epic), s: text(x.epic) }); ix.set(r, 1, { v: cleanText(x.key), s: text(x.key, Object.assign({ h: 'center' }, LINK)) }); ix.link('B' + r, x.key); ix.set(r, 2, { v: cleanText(x.summary), s: text(x.summary) }); for (let c = 3; c < 8; c++) ix.set(r, c, { v: x.ixVals && x.ixVals[c - 3] ? cleanText(x.ixVals[c - 3]) : '', s: sb.get({ border: true, h: 'center' }) }); const hx = rowHt([[cleanText(x.epic), ix.cols[0]], [cleanText(x.summary), ix.cols[2]]]); if (hx) ix.rows.get(r).ht = hx; r++; });
+    b.rows.forEach((x) => { ix.set(r, 0, { v: cleanText(x.epic), s: text(x.epic) }); ix.set(r, 1, { v: cleanText(x.key), s: text(x.key, Object.assign({ h: 'center' }, LINK)) }); ix.link('B' + r, x.sheet || x.key); ix.set(r, 2, { v: cleanText(x.summary), s: text(x.summary) }); for (let c = 3; c < 8; c++) ix.set(r, c, { v: x.ixVals && x.ixVals[c - 3] ? cleanText(x.ixVals[c - 3]) : '', s: sb.get({ border: true, h: 'center' }) }); const hx = rowHt([[cleanText(x.epic), ix.cols[0]], [cleanText(x.summary), ix.cols[2]]]); if (hx) ix.rows.get(r).ht = hx; r++; });
     if (b.rows.length) ix.dv.push(dvList('D' + first + ':G' + (r - 1), IDX_STATUS, false));
     return r + 1;
   };
@@ -1432,6 +1599,8 @@ const GRAND_LABEL = 'Grand Total (all groups)', TOTAL_LABEL = 'Total Overview';
 
 function buildWorkbook(blocks, opt) {
   opt = Object.assign({ pad: 2 }, opt || {});
+  /* opt.combo: Map Jira key (upper case) -> combined sheet name; a Story not in it has its own sheet (named by its key) */
+  blocks = blocks.map((b) => Object.assign({}, b, { rows: b.rows.map((x) => Object.assign({}, x, { sheet: (opt.combo && opt.combo.get(String(x.key).toUpperCase())) || '' })) }));
   const sb = new StyleBook(); const kit = bookKit(sb);
   /* ---- Index ---- */
   const ix = kit.indexSheet(blocks.length === 1);
@@ -1440,13 +1609,16 @@ function buildWorkbook(blocks, opt) {
   /* ---- Summary ---- */
   const sm = kit.summarySheet(blocks.length === 1);
   r = 1; let pr = 1; const totals = [];
-  blocks.forEach((b) => { const o = kit.summaryBlock(sm, b, r, pr); r = o.r; pr = o.pr; totals.push(o.tot); });
+  blocks.forEach((b) => { const o = kit.summaryBlock(sm, { name: b.name, rows: sheetItems(b.rows) }, r, pr); r = o.r; pr = o.pr; totals.push(o.tot); });
   /* more than one group: one grand total of the groups' Total Overview rows */
   if (blocks.length > 1) r = kit.summaryGrand(sm, r, totals, blocks.reduce((a, b) => a + b.rows.length, 0));
   kit.summaryLegend(sm, r);
   /* one sheet per unique Jira key (never a second sheet for the same key, even if the story sits in two blocks) */
-  const tickets = []; const seenKey = new Set();
-  blocks.forEach((b) => b.rows.forEach((x) => { const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases ? { cases: x.cases } : null)); }));
+  const tickets = []; const seenKey = new Set(); let combined = 0;
+  blocks.forEach((b) => b.rows.forEach((x) => {
+    if (x.sheet) { const S1 = ':' + x.sheet.toUpperCase(); if (seenKey.has(S1)) return; seenKey.add(S1); combined++; tickets.push(ticketSheet(sb, x.sheet, '', opt.pad, { stories: blocks.flatMap((bb) => bb.rows).filter((y) => y.sheet && y.sheet.toUpperCase() === x.sheet.toUpperCase()) })); return; }
+    const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases ? { cases: x.cases } : null));
+  }));
   const sheets = [sm, ix].concat(tickets);
   /* a file made from Jira remembers where it came from (very hidden sheet), so it can be updated later without exporting a new file */
   const meta = opt.meta ? metaSheet(opt.meta) : null; if (meta) sheets.push(meta);
@@ -1458,7 +1630,7 @@ function buildWorkbook(blocks, opt) {
   ];
   sheets.forEach((s, i) => { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: s.xml() }); if (s.urls.length) files.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: s.relsXml() }); });
   files.push({ name: 'xl/styles.xml', data: sb.xml(kit.dxfs) });
-  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, firstId: tickets.length ? tcId(tickets[0].name, 1, opt.pad) : '' } };
+  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, combined, firstId: blocks.length && blocks[0].rows.length ? tcId(blocks[0].rows[0].key, 1, opt.pad) : '' } };
 }
 /* ---------------- "Update a file you exported before" ----------------
    The file the team already works in is read, the Story titles that changed in Jira are written into it, new Stories get
@@ -1468,6 +1640,9 @@ function buildWorkbook(blocks, opt) {
 const META_SHEET = '_qaws', META_MARK = 'qa-workspace-sync v1 (do not edit this sheet)', META_CHUNK = 30000;
 const UPDATED_RE = /^\[Updated \d{2}\/\d{2}\/\d{4}\]\s*/;
 const REMARK_UPDATED = /^Story updated \d{2}\/\d{2}\/\d{4}\b/, REMARK_GONE = /^Not in .* on Jira \(checked \d{2}\/\d{2}\/\d{4}\)/;
+/* the Remark of a combined sheet's row holds lines for several Stories: each line starts with its key, so one Story's line never removes another's */
+const comboRe = (key, kind) => new RegExp('^' + escRe(key) + (kind === 'upd' ? ': Story updated \\d{2}/\\d{2}/\\d{4}\\b' : ': Not in .* on Jira \\(checked \\d{2}/\\d{2}/\\d{4}\\)'), 'i');
+const COMBO_W = TC_COLS.slice(1).reduce((a, c) => a + c[1], 0); /* width of the merged title bar B1:R1 (characters) */
 function metaSheet(meta) {
   const t = new Sheet(META_SHEET, '808080'); t.cols = [60]; const st = 0; const json = JSON.stringify(meta);
   t.set(1, 0, { v: META_MARK, s: st });
@@ -1770,6 +1945,12 @@ async function readExisting(bytes) {
     const title = g.get(1, 0).trim().toUpperCase() === s.name.toUpperCase() ? g.get(1, 1) : fromSummary();
     stories.set(s.name.toUpperCase(), { key: s.name, title: title.replace(UPDATED_RE, '').trim() });
   });
+  /* Stories written in a combined sheet (the note says which sheet): present while that sheet is in the file */
+  if (meta) Object.entries(meta.stories).forEach(([key, v]) => {
+    const K = key.toUpperCase(); if (!v || typeof v.sh !== 'string' || !v.sh || stories.has(K)) return;
+    const sh = sheetByName(book, v.sh); if (!sh || !sh.path || !isWorksheet(book, sh)) return;
+    stories.set(K, { key, title: normTitle(v.s), sheet: sh.name });
+  });
   const IL = indexLayout(grid(book, ix));
   const groups = IL.heads.map((h) => ({ name: h.name, keys: h.keys }));
   return { book, meta, stories, groups, sheetCount: book.sheets.filter((s) => s.state === 'visible').length };
@@ -1821,8 +2002,26 @@ async function applyUpdate(info, plan) {
   const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index'); let sg = grid(book, sm), ig = grid(book, ix);
   let SL = summaryLayout(sg), IL = indexLayout(ig); rep.layoutChanged = !SL.standard || !IL.standard;
   const remark = (r, h, line, kind) => { const o = setRemark(sg, r, h.remark, line, kind); if (o === 'changed') rep.remarks++; else if (o === 'skipped' && h.remark != null) rep.formulas.push('Summary!' + colName(h.remark) + r); };
+  /* a Story written in a combined sheet: its line in the sheet's title bar and in the Summary row of that sheet, and Remark lines that name the Story */
+  const comboOf = (key) => { const v = info.stories.get(String(key).toUpperCase()); return v && v.sheet ? v.sheet : null; };
   /* 1. titles that changed in Jira */
   plan.changed.forEach((x) => {
+    const cs = comboOf(x.key);
+    if (cs) {
+      const sh = sheetByName(book, cs), K = x.key;
+      if (sh && sh.path) {
+        const g = grid(book, sh), lines = String(g.get(1, 1)).split(/\r?\n/), i = g.get(1, 0).trim().toUpperCase() === cs.toUpperCase() ? comboFind(lines, K) : -1;
+        if (i < 0) rep.missing.push(K); /* the title bar was rewritten by hand: not touched */
+        else { lines[i] = K + COMBO_SEP + '[Updated ' + plan.date + '] ' + cleanText(x.summary).replace(/\r?\n/g, ' '); const t = lines.join('\n'); if (g.setText(1, 1, t)) { rep.titles++; g.lift(1, rowHt([[t, COMBO_W]]) + 6); } else rep.formulas.push(cs + '!B1'); }
+      } else rep.missing.push(K);
+      SL.rowsOf(cs).forEach(({ r, h }) => {
+        const d = String(sg.get(r, h.desc) == null ? '' : sg.get(r, h.desc)).split(/\r?\n/), j = comboFind(d, K);
+        if (j >= 0) { d[j] = comboLine(K, x.summary); const t = d.join('\n'); if (sg.setText(r, h.desc, t)) sg.lift(r, rowHt([[t, 64]])); else rep.formulas.push('Summary!' + colName(h.desc) + r); }
+        remark(r, h, K + ': Story updated ' + plan.date + ' — title was: ' + (x.old || '(blank)'), comboRe(K, 'upd'));
+      });
+      IL.rowsOf(x.key).forEach(({ r, h }) => { if (h.desc == null) return; if (ig.setText(r, h.desc, x.summary)) ig.lift(r, rowHt([[cleanText(x.summary), 70]])); else rep.formulas.push('Index!' + colName(h.desc) + r); });
+      return;
+    }
     const sh = sheetByName(book, x.key);
     if (sh && sh.path) {
       const g = grid(book, sh);
@@ -1834,11 +2033,11 @@ async function applyUpdate(info, plan) {
     IL.rowsOf(x.key).forEach(({ r, h }) => { if (h.desc == null) return; if (ig.setText(r, h.desc, x.summary)) ig.lift(r, rowHt([[cleanText(x.summary), 70]])); else rep.formulas.push('Index!' + colName(h.desc) + r); });
   });
   /* 2. back in the Sprint / Module: our "Not in …" line goes away; no longer in it: the sheet stays, the Remark says so */
-  (plan.back || []).forEach((key) => SL.rowsOf(key).forEach(({ r, h }) => remark(r, h, null, REMARK_GONE)));
-  plan.gone.forEach((x) => { const rs = SL.rowsOf(x.key); rs.forEach(({ r, h }) => remark(r, h, 'Not in ' + x.where + ' on Jira (checked ' + plan.date + ') — sheet kept', REMARK_GONE)); if (!rs.length) rep.skipped.push(x.key); });
+  (plan.back || []).forEach((key) => { const cs = comboOf(key); SL.rowsOf(cs || key).forEach(({ r, h }) => remark(r, h, null, cs ? comboRe(key, 'gone') : REMARK_GONE)); });
+  plan.gone.forEach((x) => { const cs = comboOf(x.key), rs = SL.rowsOf(cs || x.key); rs.forEach(({ r, h }) => remark(r, h, cs ? x.key + ': Not in ' + x.where + ' on Jira (checked ' + plan.date + ') — kept in this sheet' : 'Not in ' + x.where + ' on Jira (checked ' + plan.date + ') — sheet kept', cs ? comboRe(x.key, 'gone') : REMARK_GONE)); if (!rs.length) rep.skipped.push(x.key); });
   /* 3a. Stories carried over to a new Sprint: their row leaves its old group in Summary and Index (the Remark and the Index
      statuses go with it to the new group); a group with no Story left is removed */
-  const tcT = T ? tplTc(T) : null, movedKeys = new Set(plan.added.flatMap((b) => b.rows.filter((x) => x.moved).map((x) => x.key.toUpperCase()))), carried = new Map();
+  const tcT = T ? tplTc(T) : null, movedKeys = new Set(plan.added.flatMap((b) => b.rows.filter((x) => x.moved && !comboOf(x.key)).map((x) => x.key.toUpperCase()))), carried = new Map();
   if (movedKeys.size) {
     const sDel = new Set(), iDel = new Set(); let gone = 0;
     movedKeys.forEach((k) => {
@@ -1864,18 +2063,22 @@ async function applyUpdate(info, plan) {
   }
   /* 3. new stories: own sheet + one new group at the end of Index and Summary, below everything that is already there
      (a moved Story keeps its sheet and gets its row here, with today's counts as the cached values) */
-  const added = plan.added.map((b) => ({ name: b.name, rows: b.rows.filter((x) => x.moved || !sheetByName(book, x.key)).map((x) => { if (!x.moved) return x; const c = carried.get(x.key.toUpperCase()) || {}, n = storyCounts(book, x.key, tcT); return Object.assign({}, x, { remark: c.remark || '', ixVals: c.ix || null }, n || {}); }) })).filter((b) => b.rows.length);
+  const added = plan.added.map((b) => ({ name: b.name, rows: b.rows.filter((x) => (x.moved && !comboOf(x.key)) || (!x.moved && !sheetByName(book, x.key))).map((x) => (x.sheet && sheetByName(book, x.sheet) ? Object.assign({}, x, { sheet: '' }) : x)).map((x) => { /* a combined sheet name that the file already has: the Story gets its own sheet */ if (!x.moved) return x; const c = carried.get(x.key.toUpperCase()) || {}, n = storyCounts(book, x.key, tcT); return Object.assign({}, x, { remark: c.remark || '', ixVals: c.ix || null }, n || {}); }) })).filter((b) => b.rows.length);
   const newSheets = [];
   if (added.length) {
     const sb = new StyleBook(), kit = bookKit(sb, T ? tplTc(T) : null);
     const model = T ? sheetByName(book, TPL_MODEL) : null; if (T && (!model || !model.path)) throw syncErr('tpl_model_gone');
-    if (!T) added.forEach((b) => b.rows.forEach((x) => { if (!x.moved && !sheetByName(book, x.key)) newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2)); }));
+    if (!T) { const done = new Set(), all = added.flatMap((b) => b.rows); added.forEach((b) => b.rows.forEach((x) => {
+      if (x.moved) return;
+      if (x.sheet) { const S1 = x.sheet.toUpperCase(); if (done.has(S1)) return; done.add(S1); newSheets.push(ticketSheet(sb, x.sheet, '', plan.pad || 2, { stories: all.filter((y) => !y.moved && y.sheet && y.sheet.toUpperCase() === S1) })); return; }
+      if (!sheetByName(book, x.key)) newSheets.push(ticketSheet(sb, x.key, x.summary, plan.pad || 2));
+    })); }
     const ixTmp = kit.indexSheet(false); let r = occupiedBottom(book, ix, ig) + 2; const groupsBefore = IL.heads.length;
     added.forEach((b, i) => { r = kit.indexBlock(ixTmp, b, groupsBefore + i, r); });
     /* conditional-format priorities after the existing ones */
     const pr0 = Math.max(0, ...[...sg.doc.getElementsByTagNameNS(NS.main, 'cfRule')].map((c) => +c.getAttribute('priority') || 0)) + 1;
     const smTmp = kit.summarySheet(false); let sr = occupiedBottom(book, sm, sg) + 2, pr = pr0; const newTotals = [];
-    added.forEach((b) => { const o = kit.summaryBlock(smTmp, b, sr, pr); sr = o.r; pr = o.pr; newTotals.push(o.tot); });
+    added.forEach((b) => { const o = kit.summaryBlock(smTmp, { name: b.name, rows: sheetItems(b.rows) }, sr, pr); sr = o.r; pr = o.pr; newTotals.push(o.tot); });
     /* the Grand Total sums column letters, so it is only built or changed when Summary still has the standard columns */
     const oldTotals = SL.standard ? [...sg.rows.keys()].filter((x) => sg.get(x, 1).trim() === TOTAL_LABEL).sort((a, b) => a - b) : [], totals = oldTotals.concat(newTotals);
     const grands = SL.standard ? [...sg.rows.keys()].filter((x) => sg.get(x, 1).trim() === GRAND_LABEL) : [];
@@ -2885,7 +3088,7 @@ function browserSave(filename, bytes) {
 /* a double click is two clicks within about half a second on the same choices: the second one must not make (or save) the same file again.
    Only an attempt that reached "hand the file over" holds the lock; a refused one (a message on the page) or any change of choices does not. */
 let buildLock = null, buildHanded = false;
-const buildSig = () => JSON.stringify([S.job, $('#fname').value, S.upd && S.upd.name, S.tplId, S.blocks.map((b) => [b.name, b.rows.map((r) => [r.key, r.inc, r.epic, r.summary])])]);
+const buildSig = () => JSON.stringify([S.job, $('#fname').value, S.upd && S.upd.name, S.tplId, S.blocks.map((b) => [b.name, b.rows.map((r) => [r.key, r.inc, r.epic, r.summary, r.sheet || ''])])]);
 async function build() { const sig = buildSig(); if (buildLock === sig) return; buildLock = sig; buildHanded = false; try { await buildNow(); } finally { if (buildHanded) setTimeout(() => { if (buildLock === sig) buildLock = null; }, 600); else buildLock = null; } }
 async function buildNow() {
   if (updMode()) {
@@ -2898,16 +3101,16 @@ async function buildNow() {
   const c = chosen(); if (!c.length) { setMsg('#s5msg', 'bad', NONE_MSG); return; }
   if (S.source === 'jira' && S.pulledSig != null && S.pulledSig !== sprintSig()) { setMsg('#s5msg', 'bad', () => L('The selection in step 3 changed after these Stories were pulled, so the file would not match it. Click “Pull User Stories” first.', 'สิ่งที่เลือกในขั้นที่ 3 เปลี่ยนหลังดึง Story ชุดนี้ ไฟล์จะไม่ตรงกับที่เลือก — กด “ดึง User Stories” ก่อน')); $('#btnStories').focus(); return; }
   const fn = showFname(); if (!fn.ok) { $('#fname').focus(); return; }
-  const meta = S.source === 'jira' && S.project ? makeMeta(c) : null, tpl = curTpl();
+  const tpl = curTpl(), cm = tpl ? new Map() : comboMap(c), meta = S.source === 'jira' && S.project ? makeMeta(c, cm) : null;
   if (meta && tpl) meta.tpl = { name: tpl.name, model: TPL_MODEL, idCol: tpl.map.idCol, resCol: tpl.map.resCol, first: tpl.map.first, last: tpl.map.last || null, title: tpl.title || [] };
   let res, bad;
   if (tpl) {
     $('#btnBuild').disabled = true; setMsg('#s5msg', '', () => L('Creating the file from the team template…', 'กำลังสร้างไฟล์จาก template ของทีม…'));
     try { res = await buildFromTemplate(tpl, c, { meta, project: S.project ? S.project.key : '', site: siteHost() }); const keys = [...new Set(c.flatMap((b) => b.rows.map((x) => x.key)))].filter((k, i, a) => a.findIndex((y) => y.toUpperCase() === k.toUpperCase()) === i); bad = await checkTemplateBuild(res.bytes, keys); }
     catch (e) { setMsg('#s5msg', 'bad', () => syncText(e)); return; } finally { $('#btnBuild').disabled = false; }
-  } else { res = buildWorkbook(c, Object.assign(buildOpts(), { meta })); bad = selfCheck(res); }
+  } else { res = buildWorkbook(c, Object.assign(buildOpts(), { meta, combo: cm })); bad = selfCheck(res); }
   if (bad.length) { const d = bad.join(', '); setMsg('#s5msg', 'bad', () => L('The file is incomplete (' + d + ') — it was not delivered', 'ไฟล์ไม่สมบูรณ์ (' + d + ') — ไม่ได้ส่งไฟล์ออก')); return; }
-  const st = res.stats, info = () => L('Summary + Index + ' + pl(st.unique, 'Story sheet', 'Story sheets') + ' · ' + pl(st.blocks, 'group', 'groups') + ' · ' + pl(st.stories, 'Story', 'Stories') + (tpl ? ' · team template “' + tpl.name + '”' : ' · 1 test case row per Story'), 'Summary + Index + Story ' + st.unique + ' sheet · ' + st.blocks + ' กลุ่ม · ' + st.stories + ' Story · 1 แถว test case ต่อ Story');
+  const st = res.stats, info = () => L('Summary + Index + ' + pl(st.unique, 'Story sheet', 'Story sheets') + (st.combined ? ' (' + pl(st.combined, 'combined sheet', 'combined sheets') + ')' : '') + ' · ' + pl(st.blocks, 'group', 'groups') + ' · ' + pl(st.stories, 'Story', 'Stories') + (tpl ? ' · team template “' + tpl.name + '”' : ' · 1 test case row per Story'), 'Summary + Index + Story ' + st.unique + ' sheet' + (st.combined ? ' (sheet รวม ' + st.combined + ')' : '') + ' · ' + st.blocks + ' กลุ่ม · ' + st.stories + ' Story · 1 แถว test case ต่อ Story');
   const filename = fn.name; $('#btnBuild').disabled = true; buildHanded = true;
   try {
     if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes);
@@ -3000,9 +3203,11 @@ function renderPreview() {
     $('#pvBody').replaceChildren(...list);
   }
   $('#pvEmpty').hidden = n > 0;
-  const tabs = [['Summary', '#FF66CC'], ['Index', '#C55A11']].concat(rows.slice(0, 2).map((r) => [r.key, '#5B9BD5'])); /* the real tab colours of the file */
-  $('#pvTabs').replaceChildren(...tabs.map(([t, c], i) => h('span', { class: i < 2 ? 'fixed' : '', style: '--c:' + c, text: t, title: t })), ...(n > 2 ? [h('span', { class: 'more', text: '+' + (n - 2) })] : []));
-  $('#pvFoot').textContent = n ? L(pl(n + 2, 'sheet', 'sheets') + ' in the file: Summary, Index and ' + pl(n, 'story sheet', 'story sheets'), n + 2 + ' sheet ในไฟล์: Summary, Index และ Story ' + n + ' sheet') : L('Summary and Index are always included.', 'มี Summary และ Index เสมอ');
+  const cm = comboOn() && !curTpl() ? comboMap(chosen()) : new Map(), sheetNames = []; rows.forEach((r) => { const nm = cm.get(r.key.toUpperCase()) || r.key; if (!sheetNames.includes(nm)) sheetNames.push(nm); });
+  const ns = sheetNames.length, nc = new Set(cm.values()).size;
+  const tabs = [['Summary', '#FF66CC'], ['Index', '#C55A11']].concat(sheetNames.slice(0, 2).map((t) => [t, '#5B9BD5'])); /* the real tab colours of the file */
+  $('#pvTabs').replaceChildren(...tabs.map(([t, c], i) => h('span', { class: i < 2 ? 'fixed' : '', style: '--c:' + c, text: t, title: t })), ...(ns > 2 ? [h('span', { class: 'more', text: '+' + (ns - 2) })] : []));
+  $('#pvFoot').textContent = n ? L(pl(ns + 2, 'sheet', 'sheets') + ' in the file: Summary, Index and ' + pl(ns, 'story sheet', 'story sheets') + (nc ? ' (' + nc + ' combined, ' + pl(n, 'Story', 'Stories') + ' in all)' : ''), ns + 2 + ' sheet ในไฟล์: Summary, Index และ Story ' + ns + ' sheet' + (nc ? ' (sheet รวม ' + nc + ' · รวม ' + n + ' Story)' : '')) : L('Summary and Index are always included.', 'มี Summary และ Index เสมอ');
   pvCount = n;
 }
 
@@ -3360,9 +3565,9 @@ const ddmmyyyy = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.ge
 const newFid = () => { const a = new Uint8Array(8); (crypto.getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.random() * 256; })); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 const normTitle = (t) => cleanText(t).replace(/\s+/g, ' ').trim();
 /* meta for a NEW file: the stories in it (Jira's own title, not an edit made in step 4), the scope that was pulled, and the rows left out on purpose */
-function makeMeta(c) {
+function makeMeta(c, cm) {
   const inFile = new Set(); const stories = {};
-  c.forEach((b) => b.rows.forEach((r) => { const K = r.key.toUpperCase(); if (inFile.has(K)) return; inFile.add(K); stories[r.key] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: blockScopeId(r, b) }; }));
+  c.forEach((b) => b.rows.forEach((r) => { const K = r.key.toUpperCase(); if (inFile.has(K)) return; inFile.add(K); stories[r.key] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: blockScopeId(r, b) }; if (cm && cm.has(K)) stories[r.key].sh = cm.get(K); }));
   const excluded = S.blocks.flatMap((b) => b.rows.filter((r) => !r.err && r.vis !== false && !r.inc && !inFile.has(r.key.toUpperCase())).map((r) => r.key));
   return { app: 'qa-workspace', v: 1, fid: newFid(), site: siteHost(), project: { key: S.project.key, name: S.project.name || '' }, mode: S.mode, issueType: typeSpec(), scope: S.blocks.filter((b) => b.scope).map((b) => ({ mode: S.mode, id: String(b.scope.id), name: b.scope.name })), stories, excluded: [...new Set(excluded)], gone: [], created: nowIso(), synced: nowIso() };
 }
@@ -3770,7 +3975,7 @@ function annotate() {
   S.blocks.forEach((b) => b.rows.forEach((r) => {
     const K = r.key.toUpperCase(); pulled.add(K); const k = known.get(K), sheet = info.stories.has(K), j = normTitle(r.jsum != null ? r.jsum : r.summary);
     r.chg = !k ? (excl.has(K) ? 'skip' : 'new') : !sheet ? 'deleted' : k.s === j ? 'same' : 'changed'; r.was = k ? k.s : '';
-    if (r.chg === 'same' && newSprint(b)) r.chg = 'moved'; /* carried over into a Sprint the file does not have yet: its row moves there */
+    if (r.chg === 'same' && newSprint(b) && !(info.stories.get(K) || {}).sheet) r.chg = 'moved'; /* carried over into a Sprint the file does not have yet: its row moves there (a Story in a combined sheet stays with its sheet) */
     if (r.chg === 'skip' || r.chg === 'deleted') { if (!r.chgSeen) r.inc = false; } r.chgSeen = true;
   }));
   /* stories in the file that are no longer in a pulled Sprint / Module */
@@ -3806,15 +4011,18 @@ function updPlan() {
   const rows = S.blocks.flatMap((b) => b.rows.map((r) => ({ r, b }))), act = rows.filter(({ r }) => r.inc && !r.err && r.vis !== false);
   const chSeen = new Set(), changed = act.filter(({ r }) => r.chg === 'changed' && !chSeen.has(r.key.toUpperCase()) && chSeen.add(r.key.toUpperCase())).map(({ r }) => ({ key: r.key, summary: r.summary, old: (known.get(r.key.toUpperCase()) || {}).s || '' })); /* a carried-over Story is in two Sprints: one title change */
   const fileGroups = new Set(info.groups.map((g) => g.name)), fileIds = new Set(((m && m.scope) || []).map((x) => String(x.id)));
+  const fresh = (r) => ['new', 'skip', 'deleted'].includes(r.chg); /* rows that get a new sheet now — the only ones that can be combined */
+  const cm = comboOn() ? comboMap(S.blocks.map((b) => ({ name: b.name, rows: b.rows.filter((r) => r.inc && !r.err && r.vis !== false && fresh(r)) }))) : new Map();
   const added = []; const seen = new Set();
   S.blocks.forEach((b) => {
     const known1 = (b.scope && fileIds.has(String(b.scope.id))) || fileGroups.has(b.name.trim());
     /* a Sprint the file does not have yet: Stories that already have a sheet (carried over from an earlier Sprint) move into its
        group — their row leaves the old group, so each Story is counted once, in its latest Sprint */
     const carry = S.mode === 'sprint' && !known1, old = (r) => ['same', 'changed', 'moved'].includes(r.chg);
-    const rs = b.rows.filter((r) => r.inc && !r.err && r.vis !== false && (['new', 'skip', 'deleted'].includes(r.chg) || (carry && old(r))) && !seen.has(r.key.toUpperCase()));
+    const inCombo = (r) => !!(info.stories.get(r.key.toUpperCase()) || {}).sheet;
+    const rs = b.rows.filter((r) => r.inc && !r.err && r.vis !== false && (fresh(r) || (carry && old(r) && !inCombo(r))) && !seen.has(r.key.toUpperCase()));
     rs.forEach((r) => seen.add(r.key.toUpperCase())); if (!rs.length) return;
-    added.push({ name: (b.name.trim() || 'Sprint') + (known1 ? ' (added ' + short + ')' : ''), rows: rs.map((r) => ({ key: r.key, summary: r.summary, epic: r.epic, status: r.status, moved: old(r) })), scope: b.scope });
+    added.push({ name: (b.name.trim() || 'Sprint') + (known1 ? ' (added ' + short + ')' : ''), rows: rs.map((r) => ({ key: r.key, summary: r.summary, epic: r.epic, status: r.status, moved: old(r), sheet: fresh(r) ? cm.get(r.key.toUpperCase()) || '' : '' })), scope: b.scope });
   });
   const gone = (u.gone || []).filter((x) => !x.noted).map((x) => ({ key: x.key, where: x.where }));
   const back = u.back || [];
@@ -3822,7 +4030,8 @@ function updPlan() {
   const stories = {}; Object.assign(stories, m ? JSON.parse(JSON.stringify(m.stories)) : {});
   if (!m) info.stories.forEach((v) => { stories[v.key] = { s: v.title, g: null }; });
   const findKey = (key) => Object.keys(stories).find((k) => k.toUpperCase() === key.toUpperCase());
-  const put = (r, b) => { const k = findKey(r.key) || r.key; stories[k] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: b && b.scope ? String(b.scope.id) : (stories[k] && stories[k].g) || null }; };
+  const put = (r, b) => { const k = findKey(r.key) || r.key, prev = stories[k] || {}; const o = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: b && b.scope ? String(b.scope.id) : prev.g || null };
+    const sh = fresh(r) ? cm.get(r.key.toUpperCase()) || '' : prev.sh || ''; if (sh) o.sh = sh; stories[k] = o; }; /* a Story that gets a new sheet now: the combined sheet chosen in step 4 (if any); otherwise the sheet it already has */
   act.forEach(({ r, b }) => { if (r.chg === 'changed' || ['new', 'skip', 'deleted'].includes(r.chg)) put(r, b); else if (r.chg === 'same' && b.scope) { const k = findKey(r.key); if (k && !stories[k].g) stories[k].g = String(b.scope.id); } });
   added.forEach((blk) => { if (blk.scope) blk.rows.forEach((x) => { if (!x.moved) return; const k = findKey(x.key); if (k) stories[k].g = String(blk.scope.id); }); }); /* a moved Story belongs to its new Sprint */
   /* legacy file: link every story to the group it was pulled in, so "no longer in the Sprint" works next time */
@@ -3834,7 +4043,7 @@ function updPlan() {
   const scope = ((m && m.scope) || []).slice(); S.blocks.forEach((b) => { if (b.scope && !scope.some((x) => String(x.id) === String(b.scope.id) && (x.mode || (m && m.mode)) === S.mode)) scope.push({ mode: S.mode, id: String(b.scope.id), name: b.scope.name }); });
   const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: typeSpec(), scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl;
   const same = act.filter(({ r }) => r.chg === 'same').length;
-  return { date, pad: 2, changed, added, gone, back, meta, same, any: !!(changed.length || added.length || gone.length || back.length), legacy: !m };
+  return { date, pad: 2, changed, added, gone, back, meta, same, combo: cm, any: !!(changed.length || added.length || gone.length || back.length), legacy: !m };
 }
 const keyList = (ks, n) => ks.slice(0, n || 8).join(', ') + (ks.length > (n || 8) ? ', …' : '');
 function renderUpdPlan() {
@@ -3848,6 +4057,7 @@ function renderUpdPlan() {
     ...dd(L('Titles changed in Jira', 'ชื่อ Story ที่เปลี่ยนใน Jira'), p.changed.length ? L(p.changed.length + ' (' + keyList(p.changed.map((x) => x.key)) + ') — title bar of the sheet reads “[Updated ' + p.date + ']”, the old title goes in the Summary Remark', p.changed.length + ' (' + keyList(p.changed.map((x) => x.key)) + ') — หัว sheet จะขึ้น “[Updated ' + p.date + ']” และชื่อเดิมเขียนไว้ใน Remark ของ Summary') : '0'),
     ...(mv.length ? dd(L('Moved to the new ' + modeWord(S.mode), 'ย้ายไป ' + modeWord(S.mode) + ' ใหม่'), L(mv.length + ' (' + keyList(mv) + ') — already have a sheet (carried over); in Summary and Index their row moves from the old group to ' + mvTo.join(', ') + ', with its Remark and Index statuses; a group left with no Story is removed. Test cases are not touched.', mv.length + ' (' + keyList(mv) + ') — มี sheet อยู่แล้ว (ยกมาจาก ' + modeWord(S.mode) + ' ก่อน) ใน Summary และ Index แถวจะย้ายจากกลุ่มเดิมไป ' + mvTo.join(', ') + ' พร้อม Remark และสถานะใน Index กลุ่มที่ไม่เหลือ Story จะถูกลบ test case ไม่ถูกแตะ')) : []),
     ...dd(L('New Stories', 'Story ใหม่'), nNew ? L(nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — a new sheet each, in ' + pl(p.added.length, 'new group', 'new groups') + ' at the end of Summary and Index: ' + p.added.map((b) => b.name).join(', '), nNew + ' (' + keyList(p.added.flatMap((b) => b.rows.filter((r) => !r.moved).map((r) => r.key))) + ') — สร้าง sheet ใหม่ให้ อยู่ใน ' + p.added.length + ' กลุ่มใหม่ท้าย Summary และ Index: ' + p.added.map((b) => b.name).join(', ')) : '0'),
+    ...(p.combo.size ? dd(L('Combined sheets (new)', 'sheet รวม (ใหม่)'), [...new Set(p.combo.values())].map((nm) => '“' + nm + '”: ' + [...p.combo].filter(([, v]) => v === nm).map(([k]) => k).join(', ')).join(' · ')) : []),
     ...dd(L('No longer in the ' + modeWord(S.mode), 'ไม่อยู่ใน ' + modeWord(S.mode) + ' แล้ว'), p.gone.length ? L(p.gone.length + ' — the sheet is kept; the Summary Remark says so: ' + p.gone.map((x) => x.key).join(', '), p.gone.length + ' — sheet ยังอยู่ เขียนไว้ใน Remark ของ Summary: ' + p.gone.map((x) => x.key).join(', ')) : '0'),
     ...dd(L('Not touched', 'ไม่แตะ'), L('test cases, results, testers’ remarks and everything else in the file', 'test case ผลทดสอบ remark ของ tester และทุกอย่างที่เหลือในไฟล์')));
 }
