@@ -1,6 +1,6 @@
 # QA Workspace
 
-Single-page tool for testers: pick a Jira **Project**, then the **Sprint(s)** or **Module(s)** (an Epic, a Component or a Label), review the Stories, and download one `.xlsx` test-case workbook. Later, when the BA changes Stories, **update that same file** instead of exporting a new one — what testers already wrote is not touched.
+Single-page tool for testers: pick a Jira **Project**, then the **Sprint(s)** or **Module(s)** (an Epic, a Version, a Component or a Label), review the Stories, and download one `.xlsx` test-case workbook. Later, when the BA changes Stories, **update that same file** instead of exporting a new one — what testers already wrote is not touched.
 
 The workbook has a **Summary** sheet (status counts, Progress, Pass Rate), an **Index** sheet, and **one sheet per Story** named by its Jira key. Each Story sheet starts with a default row `TC_<KEY>_01`, a Test Result column tied to the Summary formulas, and a Test Coverage Matrix. A file made from Jira also has one *very hidden* sheet, `_qaws`, that remembers where it came from (Project, how it was pulled, the Story titles) so it can be updated later.
 
@@ -47,8 +47,8 @@ Python from python.org on macOS starts without certificates (`CERTIFICATE_VERIFY
 ## Use it
 
 1. Sign in (above), choose the **Project** (step 2).
-2. **Pull by** (step 3): **Sprint**, or a Module kept in Jira as an **Epic**, a **Component** or a **Label**. Each Project can use its own; the page remembers the choice per Project. Choose one or more, then **Pull User Stories**. Each Sprint / Module becomes one group.
-3. **Review** (step 4): filter by **Epic / Module** and **Jira status** (several values each). Only rows that are shown *and* ticked go into the file.
+2. **Pull by** (step 3): **Sprint**, or a Module kept in Jira as an **Epic**, a **Version** (Jira's Fix version, searched by its id), a **Component** or a **Label**. Each Project can use its own; the page remembers the choice per Project. Choose one or more, then **Pull User Stories**. Each Sprint / Module becomes one group. **Issue type** (below the list) is `Story` by default; type several separated by commas (`Story, Task, Bug`) or tick **All types** to pull every type except Epic and Sub-task (the page drops those from what Jira returns, so it does not depend on a Jira function).
+3. **Review** (step 4): filter by **Epic / Module** and **Jira status** (several values each); when the list mixes issue types, each Jira ID shows its type underneath and an **Issue type** filter appears. Only rows that are shown *and* ticked go into the file.
 4. **Story sheet** (step 5): **Standard**, or your team template (below). **Create .xlsx file**. The suggested name is `TCM_<Project>_<Sprints>_<year>.xlsx`. Upload it to SharePoint / OneDrive or Google Drive as a **new** file (Google Sheets opens it as it is).
 
 ### Team template (your own test-case sheet)
@@ -146,7 +146,8 @@ Verified (automated, Chromium via Playwright, Python 3.13), 33 suites, 1231 chec
 - **เปิดใช้:** `git clone` (หรือ `git pull` ถ้ามีแล้ว) → `python3 server.py` เบราว์เซอร์จะเปิด http://127.0.0.1:8080 ให้เอง terminal ใช้แค่เปิดโปรแกรม
 - **ครั้งต่อไปไม่ต้องใช้ terminal:** ดับเบิลคลิก **QA Workspace.command** (Mac) / **QA Workspace.bat** (Windows) ที่อยู่ข้าง server.py — ดึงเวอร์ชันล่าสุดแล้วเปิดโปรแกรมให้ ถ้าเปิดอยู่แล้วจะเปิดหน้าเว็บเดิม
 - **หน้าล็อกอิน:** กรอก Jira site, อีเมล, API token → **ล็อกอินและตรวจสิทธิ์** แล้วหน้าเว็บถามว่า **วันนี้จะทำอะไร** (สร้างไฟล์ใหม่ / อัปเดตไฟล์ที่เคย export / เพิ่ม Summary และ Index ให้ไฟล์ของทีม / รวมไฟล์ของ tester) เลือกแล้วค่อยเข้าหน้าทำงาน ปุ่มสี่ตัวเดิมยังอยู่ด้านบนให้สลับได้ ก่อนหน้านั้นหน้าเว็บตรวจให้ว่า token ใช้ได้ บัญชียังใช้งานได้ และมีสิทธิ์ **Browse Projects** อ่าน Story ได้กี่ Project ถ้าไม่ผ่านจะบอกว่าต้องขออะไรจาก Jira admin (หรือทำต่อโดยไม่ใช้ Jira ด้วย CSV) token อยู่ในหน่วยความจำของโปรแกรมเท่านั้น — ติ๊ก **จำไว้ในเครื่องนี้** ได้ (Mac: เก็บใน Keychain · Windows: เข้ารหัสด้วยบัญชี Windows) กด **ออกจากระบบ** เพื่อลบ
-- **ดึงตาม:** Sprint หรือ Module (Epic / Component / Label) แต่ละ Project ใช้แบบของตัวเองได้ หน้าเว็บจำไว้ให้
+- **ดึงตาม:** Sprint หรือ Module (Epic / Version / Component / Label) แต่ละ Project ใช้แบบของตัวเองได้ หน้าเว็บจำไว้ให้
+- **Issue type:** ค่าเริ่มต้นคือ Story จะดึงหลาย type ให้คั่นด้วยจุลภาค (Story, Task, Bug) หรือติ๊ก **ทุก type** เพื่อดึงทุก type ยกเว้น Epic และ Sub-task ถ้ารายการมีหลาย type ขั้นที่ 4 จะแสดง type ใต้ Jira ID และมีตัวกรอง Issue type ให้ติ๊กเอาออกได้
 - **template ของทีม:** ขั้นที่ 5 → **เพิ่ม template ของทีม…** → เลือกไฟล์ .xlsx ของทีม → เลือก sheet test case หน้าเว็บหาคอลัมน์ Test case ID / ผลทดสอบ / แถวแรก–แถวสุดท้ายให้ → **บันทึก template** ใส่ `{{KEY}}` `{{SUMMARY}}` `{{EPIC}}` `{{STATUS}}` `{{GROUP}}` `{{PROJECT}}` `{{DATE}}` `{{LINK}}` ตรงที่ต้องการ แต่ละ Story ได้สำเนา sheet ของทีม Summary / Index ยังเป็นแบบมาตรฐานแต่นับตามคอลัมน์ของทีม จำไว้ทีละ Project (เก็บในเบราว์เซอร์นี้)
 - **อัปเดตไฟล์ที่เคย export:** ดาวน์โหลดไฟล์ของทีมเป็น .xlsx → เลือก **อัปเดตไฟล์ที่เคย export** ด้านบน → เลือกไฟล์ หน้าเว็บจะเลือก Project / Sprint และดึงจาก Jira ให้เอง → ขั้นที่ 4 แสดง **ใหม่ / ชื่อเปลี่ยน / ไม่เปลี่ยน** → กด **อัปเดตไฟล์**
   - กด **อัปเดตไฟล์** เบราว์เซอร์จะเปิดหน้าต่าง Save ด้วยชื่อไฟล์ของทีม (เขียนทับไฟล์ที่ดาวน์โหลดไว้ได้) ถ้าเลือกสำเนาเก่าที่เคยอัปเดตไปแล้ว หน้าเว็บจะเตือนสีแดงก่อน

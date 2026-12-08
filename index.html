@@ -194,6 +194,9 @@ body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
 .sumtbl input[type=text]{width:100%;max-width:260px}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:.92rem;line-height:1.4;cursor:pointer}
 .chk input{margin-top:3px;flex:none}
+.inl{display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:.9rem;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.inl input{flex:none;margin:0}
+.tyline{font-size:.78rem;font-weight:400;color:var(--mute);margin-top:2px}
 .sumsec{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.8)}
 .sumsec h3{margin:0 0 4px;font-size:1rem;font-weight:600}
 .sumsec>.hint{margin:0 0 10px}
@@ -401,9 +404,9 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
   #blocks tbody td:nth-child(6){display:none}
   #blocks td input[type=text]{border-bottom-style:dashed}
   .tablewrap{max-height:none}
-  .segs{display:flex;flex-wrap:nowrap;width:100%}
-  .seg{flex:1 1 auto;min-width:0;justify-content:center;padding:4px 10px}
-  @media (max-width:360px){.seg{padding:4px 5px;font-size:.82rem}}
+  .segs{display:flex;flex-wrap:wrap;width:100%}
+  .seg{flex:1 1 auto;min-width:max-content;justify-content:center;padding:4px 10px} /* five ways to pull: on a narrow screen they wrap onto a second row instead of squeezing a word out of its pill */
+  @media (max-width:360px){.seg{padding:4px 8px;font-size:.82rem}}
   /* each filter keeps its label beside its list */
   #filterBar{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;align-items:center}
   #filterBar details.msel>summary{max-width:100%}
@@ -512,9 +515,9 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <header><span class="num">3</span><h2 id="s3h">Choose a Sprint</h2><span class="hint" id="s3hint">Sprint names differ per Project, so choose from the list</span></header>
     <div class="body">
       <div class="row"><span class="flabel" id="modeLbl">Pull by</span><div class="segs" role="radiogroup" aria-labelledby="modeLbl" id="modeSegs">
-        <label class="seg"><input type="radio" name="pmode" value="sprint" checked><span>Sprint</span></label><label class="seg"><input type="radio" name="pmode" value="epic"><span>Epic</span></label><label class="seg"><input type="radio" name="pmode" value="component"><span>Component</span></label><label class="seg"><input type="radio" name="pmode" value="label"><span>Label</span></label>
+        <label class="seg"><input type="radio" name="pmode" value="sprint" checked><span>Sprint</span></label><label class="seg"><input type="radio" name="pmode" value="epic"><span>Epic</span></label><label class="seg"><input type="radio" name="pmode" value="version"><span>Version</span></label><label class="seg"><input type="radio" name="pmode" value="component"><span>Component</span></label><label class="seg"><input type="radio" name="pmode" value="label"><span>Label</span></label>
       </div></div>
-      <p class="hint" id="modeHelp">Each Project can use its own way: by Sprint, or by Module — kept in Jira as an Epic, a Component or a Label. The page remembers the choice per Project.</p>
+      <p class="hint" id="modeHelp">Each Project can use its own way: by Sprint, or by Module — kept in Jira as an Epic, a Version, a Component or a Label. The page remembers the choice per Project.</p>
       <div id="sprintBox">
       <div class="row"><label for="sprintSel">Sprint</label><select id="sprintSel" disabled style="min-width:min(300px,100%);max-width:100%"><option value="">— Choose a Project first —</option></select><span class="hint" id="sprintCount"></span></div>
       <div id="sprintChosen" class="chosen" aria-live="polite"></div>
@@ -526,8 +529,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
       <div id="scopeChosen" class="chosen" aria-live="polite"></div>
       <p class="hint" id="scopeHelp" style="margin:6px 0 0"></p>
       </div>
-      <div class="row" style="margin-top:10px"><label for="issueType">Issue type</label><input type="text" id="issueType" value="Story" size="14" maxlength="60" aria-describedby="issueTypeHint"><button type="button" id="btnStories"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Pull User Stories</button></div>
-      <p class="hint" id="issueTypeHint" style="margin:6px 0 0">Issue type = the Jira issue type to pull. Keep “Story” unless your team uses another name (for example “User Story”).</p>
+      <div class="row" style="margin-top:10px"><label for="issueType">Issue type</label><input type="text" id="issueType" value="Story" size="22" maxlength="120" aria-describedby="issueTypeHint"><label class="inl" for="allTypes"><input type="checkbox" id="allTypes"><span id="allTypesT">All types</span></label><button type="button" id="btnStories"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Pull User Stories</button></div>
+      <p class="hint" id="issueTypeHint" style="margin:6px 0 0">Issue type = the Jira issue type to pull. Keep “Story” unless your team uses another name (for example “User Story”). To pull several types, separate them with commas (Story, Task, Bug). Tick “All types” to pull every type except Epic and Sub-task — in step 4 you can untick the types you do not need.</p>
       <div id="s3msg"></div>
     </div>
   </section>
@@ -536,7 +539,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)!imp
     <header><span class="num">4</span><h2 id="s4h" tabindex="-1">Review Stories</h2><span class="hint" id="s4hint"></span></header>
     <div class="body">
       <a class="skip" id="skipTo5" href="#fname">Skip to step 5</a>
-      <div class="row" id="filterBar" style="margin-bottom:10px"><span class="flabel" id="fEpicLbl">Epic / Module</span><details class="msel" id="fEpic"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fEpicLbl"></div></details><span class="flabel" id="fStatusLbl">Jira status</span><details class="msel" id="fStatus"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fStatusLbl"></div></details><span class="flabel" id="fChgLbl" hidden>Change</span><details class="msel" id="fChg" hidden><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fChgLbl"></div></details><button type="button" class="ghost" id="btnClearFilter" hidden>Clear filters</button></div>
+      <div class="row" id="filterBar" style="margin-bottom:10px"><span class="flabel" id="fEpicLbl">Epic / Module</span><details class="msel" id="fEpic"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fEpicLbl"></div></details><span class="flabel" id="fStatusLbl">Jira status</span><details class="msel" id="fStatus"><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fStatusLbl"></div></details><span class="flabel" id="fTypeLbl" hidden>Issue type</span><details class="msel" id="fType" hidden><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fTypeLbl"></div></details><span class="flabel" id="fChgLbl" hidden>Change</span><details class="msel" id="fChg" hidden><summary><span class="msel-txt"></span></summary><div class="msel-pop" role="group" aria-labelledby="fChgLbl"></div></details><button type="button" class="ghost" id="btnClearFilter" hidden>Clear filters</button></div>
       <div class="row" id="selBar" style="margin-bottom:10px"><button type="button" class="ghost" id="btnSelAll">Select all</button><button type="button" class="ghost" id="btnSelNone">Select none</button><span class="hint" id="selCount" aria-live="polite"></span></div>
       <div id="blocks"></div>
       <div id="s4msg"></div>
@@ -880,7 +883,7 @@ const listLines = (bad, skip = true) => {
 async function fetchStories() {
   const picked = scopePicked(); if (!picked.length) { const w = modeWord(S.mode); setMsg('#s3msg', 'warn', () => L('Select at least 1 ' + w + ' first', 'เลือก ' + w + ' อย่างน้อย 1 รายการก่อน')); return; }
   if (replaceGuard('pull', '#s3msg')) return;
-  const type = $('#issueType').value.trim() || 'Story'; $('#issueType').value = type; $('#btnStories').disabled = true;
+  const type = typeSpec(); if (type !== TYPE_ALL) $('#issueType').value = type; $('#btnStories').disabled = true;
   const tok = pickTok, pull = ++pullTok, project = S.project, alive = () => tok === pickTok && pull === pullTok;
   S.blocks = []; S.pullNotes = []; S.pulledSig = null; stepState(3, 'on'); renderBlocks(); /* never leave a previous list on screen while pulling or after a failure */
   try {
@@ -889,12 +892,12 @@ async function fetchStories() {
       const rows = []; let token = null, pages = 0;
       do {
         { const nm = sp.name, k = rows.length; setMsg('#s3msg', '', () => L('Pulling “' + nm + '” … ' + k + ' issues', 'กำลังดึง “' + nm + '” … ' + k + ' issue')); }
-        const r = await jql('project = ' + jqlStr(project.key) + ' AND ' + sp.clause + ' AND issuetype = ' + jqlStr(type) + ' ORDER BY key ASC', ['summary', 'issuetype', 'status', 'parent'], 100, token);
+        const r = await jql('project = ' + jqlStr(project.key) + ' AND ' + sp.clause + typeClause(type) + ' ORDER BY key ASC', ['summary', 'issuetype', 'status', 'parent'], 100, token);
         if (!alive()) return;
         if (!issuesOf(r)) { unreadable('#s3msg'); return; }
         r.issues.forEach((it) => {
-          const f = it.fields || {}; const par = f.parent && f.parent.fields; const isEpic = par && par.issuetype && (par.issuetype.hierarchyLevel === 1 || par.issuetype.name === 'Epic');
-          rows.push({ key: str(it.key), summary: str(f.summary), jsum: str(f.summary), epic: isEpic ? str(par.summary) : '', status: str(f.status && f.status.name), inc: true });
+          const f = it.fields || {}; if (!wantType(type, f)) return; const par = f.parent && f.parent.fields; const isEpic = par && par.issuetype && (par.issuetype.hierarchyLevel === 1 || par.issuetype.name === 'Epic');
+          rows.push({ key: str(it.key), summary: str(f.summary), jsum: str(f.summary), epic: isEpic ? str(par.summary) : '', status: str(f.status && f.status.name), type: str(f.issuetype && f.issuetype.name), inc: true });
         });
         token = r && !r.isLast ? r.nextPageToken : null; pages++;
       } while (token && pages < 10);
@@ -905,7 +908,7 @@ async function fetchStories() {
     if (tot > MAX_STORIES) { setMsg('#s3msg', 'bad', () => L('Too many stories — ' + tot + ' were found but the maximum is ' + MAX_STORIES + ' per workbook (every story becomes its own sheet). Choose fewer Sprints or a narrower issue type.', 'Story มากเกินไป — พบ ' + tot + ' รายการ แต่สูงสุดคือ ' + MAX_STORIES + ' ต่อ 1 workbook (1 Story = 1 sheet) เลือก Sprint ให้น้อยลง หรือใช้ issue type ที่แคบลง')); return; }
     S.source = 'jira'; S.blocks = blocks; S.pullNotes = notes; S.pulledSig = sprintSig(); S.pulledMode = S.mode; S.pulledAt = Date.now(); setMsg('#s3msg', ''); if (tot) stepState(3, 'done');
     if (updReady()) annotate();
-    if (!tot) setMsg('#s3msg', 'warn', () => L('No issues of type “' + type + '” were found in the selected ' + modeWord(S.mode, true) + ' (or you have no permission to view them) — try a different issue type or use CSV / Type it in', 'ไม่พบ issue ประเภท “' + type + '” ใน Sprint ที่เลือก (หรือคุณไม่มีสิทธิ์ดู) — ลอง issue type อื่น หรือใช้ “นำเข้า CSV” / “พิมพ์เอง”'));
+    if (!tot) setMsg('#s3msg', 'warn', () => (type === TYPE_ALL ? L('No issues were found in the selected ' + modeWord(S.mode, true) + ' (or you have no permission to view them) — try another ' + modeWord(S.mode) + ' or use CSV / Type it in', 'ไม่พบ issue ใน ' + modeWord(S.mode) + ' ที่เลือก (หรือคุณไม่มีสิทธิ์ดู) — ลอง ' + modeWord(S.mode) + ' อื่น หรือใช้ “นำเข้า CSV” / “พิมพ์เอง”') : L('No issues of type “' + type + '” were found in the selected ' + modeWord(S.mode, true) + ' (or you have no permission to view them) — try a different issue type or use CSV / Type it in', 'ไม่พบ issue ประเภท “' + type + '” ใน Sprint ที่เลือก (หรือคุณไม่มีสิทธิ์ดู) — ลอง issue type อื่น หรือใช้ “นำเข้า CSV” / “พิมพ์เอง”')));
     renderBlocks();
     if (tot && document.activeElement && (document.activeElement === document.body || document.activeElement.id === 'btnStories')) $('#s4h').focus(); /* keyboard users land on the list they asked for */
   } catch (e) { if (alive()) showErr('#s3msg', e, () => L('the Stories of ' + project.key, 'Story ของ ' + project.key)); } finally { if (pull === pullTok) $('#btnStories').disabled = false; }
@@ -995,7 +998,7 @@ function validate() {
 /* update the rows in place (no re-render: keeps keyboard focus and scroll position) */
 function refreshRows() {
   validate();
-  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
+  S.blocks.forEach((b) => { b.rows.forEach((r) => { if (!r._tr) return; r._tr.className = (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'); r._tr.hidden = r.vis === false; r._cb.checked = r.inc; r._cb.disabled = !!r.err; r._kd.textContent = r.key + (r.err ? ' — ' + r.err : ''); if (r._typed && r.type) r._kd.append(h('div', { class: 'tyline', text: r.type })); }); if (b._none) b._none.hidden = b.rows.some((r) => r.vis !== false); });
   renderPlan();
 }
 /* ---- step 4 filter: Epic / Module and Jira status ----
@@ -1003,16 +1006,17 @@ function refreshRows() {
    Its tick is kept, so clearing the filter brings it back as it was. Select all / Select none act on the shown rows only.
    Visibility (r.vis) is set when the filter is applied, not while typing: editing an Epic cell never makes the row jump away. */
 const fnorm = (s) => String(s == null ? '' : s).trim();
-const FILTERS = [['epic', '#fEpic', () => 'Epic / Module'], ['status', '#fStatus', () => L('Jira status', 'สถานะใน Jira')], ['chg', '#fChg', () => L('Change', 'การเปลี่ยนแปลง')]];
-const NO_FILTER = () => ({ epic: null, status: null, chg: null });
+const FILTERS = [['epic', '#fEpic', () => 'Epic / Module'], ['status', '#fStatus', () => L('Jira status', 'สถานะใน Jira')], ['type', '#fType', () => 'Issue type'], ['chg', '#fChg', () => L('Change', 'การเปลี่ยนแปลง')]];
+const NO_FILTER = () => ({ epic: null, status: null, type: null, chg: null });
 /* S.filter.epic / .status: null = All, otherwise the list of values picked (several allowed) */
-const filterOn = () => S.filter.epic != null || S.filter.status != null || (updReady() && S.filter.chg != null);
+const filterOn = () => S.filter.epic != null || S.filter.status != null || S.filter.type != null || (updReady() && S.filter.chg != null);
 const inSel = (picked, v) => picked == null || picked.includes(v);
-const matches = (r) => inSel(S.filter.epic, fnorm(r.epic)) && inSel(S.filter.status, fnorm(r.status)) && (!updReady() || inSel(S.filter.chg, fnorm(r.chg)));
+const matches = (r) => inSel(S.filter.epic, fnorm(r.epic)) && inSel(S.filter.status, fnorm(r.status)) && inSel(S.filter.type, fnorm(r.type)) && (!updReady() || inSel(S.filter.chg, fnorm(r.chg)));
 function renderFilters() {
   const rows = S.blocks.flatMap((b) => b.rows);
   FILTERS.forEach(([k, sel, name]) => {
     if (k === 'chg' && !updReady()) return;
+    if (k === 'type') { const nt = new Set(rows.map((r) => fnorm(r.type)).filter(Boolean)); $(sel).hidden = $('#fTypeLbl').hidden = nt.size < 2; if (nt.size < 2) { S.filter.type = null; return; } } /* the Issue type filter appears only when the list has 2 or more types */
     const others = FILTERS.map(([o]) => o).filter((o) => o !== k && (o !== 'chg' || updReady()));
     const base = rows.filter((r) => others.every((o) => inSel(S.filter[o], fnorm(r[o])))); /* counts follow the other filters */
     const order = ['new', 'changed', 'skip', 'deleted', 'same'];
@@ -1050,6 +1054,7 @@ $('#btnClearFilter').addEventListener('click', () => { S.filter = NO_FILTER(); c
 function renderBlocks() {
   if (S.filterFor !== S.blocks) { S.filterFor = S.blocks; S.filter = NO_FILTER(); if (updReady()) { const pres = ['new', 'changed', 'moved'].filter((v) => S.blocks.some((b) => b.rows.some((r) => r.chg === v))); if (pres.length) S.filter.chg = pres; } } /* a new list starts unfiltered (when updating a file: only what changed); a language switch keeps the filter */
   applyFilter();
+  const typeCol = new Set(S.blocks.flatMap((b) => b.rows.map((r) => fnorm(r.type))).filter(Boolean)).size > 1; /* show the issue type under the Jira ID only when the list mixes types */
   validate(); const box = $('#blocks'); box.replaceChildren();
   S.blocks.forEach((b, bi) => {
     const note = h('span', { class: 'note' }); const showNote = () => { note.textContent = b.name.trim() ? '' : L('Empty name — it will be saved as “Sprint”', 'ชื่อว่าง — จะบันทึกเป็น “Sprint”'); };
@@ -1061,6 +1066,7 @@ function renderBlocks() {
       const ds = h('input', { type: 'text', value: r.summary, title: r.summary, 'aria-label': L('Description of ', 'Description ของ ') + r.key, oninput: () => { r.summary = ds.value; ds.title = ds.value; r.edited = r.edD = true; S.replaceOk = null; clearDone(); renderPreview(); }, onchange: () => { r.summary = ds.value; r.edited = r.edD = true; updateS4Msg(); } });
       const kd = h('td', { class: 'key', text: r.key + (r.err ? ' — ' + r.err : r.moveTo ? ' — ' + L('moves to “' + r.moveTo + '”', 'ย้ายไป “' + r.moveTo + '”') : r.inGroup ? ' — ' + L('in “' + r.inGroup + '” in this file', 'อยู่ใน “' + r.inGroup + '” ในไฟล์นี้') : '') });
       const U = updReady(); if (U && CHG[r.chg]) { kd.dataset.chg = CHG[r.chg](); kd.dataset.kind = r.chg; }
+      r._typed = typeCol; if (typeCol && r.type) kd.append(h('div', { class: 'tyline', text: r.type }));
       const dcell = h('td', {}, ds); if (U && r.chg === 'changed' && r.was) dcell.append(h('div', { class: 'was', text: L('was: ', 'เดิม: ') + r.was, title: r.was }));
       const tr = h('tr', { class: (r.err ? 'bad ' : '') + (r.inc ? '' : 'off'), hidden: r.vis === false }, h('td', {}, cb), kd, h('td', {}, ep), dcell, h('td', { text: r.status }), ...(U ? [h('td', {}, h('span', { class: 'chg ' + (r.chg || ''), text: CHG[r.chg] ? CHG[r.chg]() : '' }))] : []));
       r._tr = tr; r._cb = cb; r._kd = kd; tb.append(tr);
@@ -2932,7 +2938,7 @@ $('#siteSel').addEventListener('change', (e) => {
 });
 $('#sprintName').addEventListener('input', () => setInvalid('#sprintName', false));
 $('#manual').addEventListener('input', () => { setInvalid('#manual', false); if ($('#fbmsg .msg.bad')) setMsg('#fbmsg', ''); manualHint(); });
-$('#issueType').addEventListener('blur', () => { if (!$('#issueType').value.trim()) $('#issueType').value = 'Story'; });
+$('#issueType').addEventListener('blur', () => { if (!typeNames($('#issueType').value).length) $('#issueType').value = 'Story'; });
 let pq; $('#projQ').addEventListener('input', () => { clearTimeout(pq); pq = setTimeout(() => S.site && loadProjects($('#projQ').value.trim()), 350); });
 $('#btnFindSprint').addEventListener('click', findSprintByName);
 $('#sprintSel').addEventListener('change', (e) => { const sp = S.sprints.find((x) => String(x.id) === e.target.value); if (sp) { sp.sel = true; renderSprints(); $('#sprintSel').focus(); } });
@@ -3264,8 +3270,8 @@ $('#btnSignOut').addEventListener('click', signOut);
 const siteHost = () => { const x = S.site || {}; try { return new URL(x.url).host.toLowerCase(); } catch (e) { return String(x.name || x.id || '').toLowerCase(); } };
 
 /* ================= step 3: pull by Sprint / Epic / Component / Label ================= */
-const MODES = ['sprint', 'epic', 'component', 'label'];
-const modeWord = (m, many) => ({ sprint: many ? 'Sprints' : 'Sprint', epic: many ? 'Epics' : 'Epic', component: many ? 'Components' : 'Component', label: many ? 'Labels' : 'Label' })[m];
+const MODES = ['sprint', 'epic', 'version', 'component', 'label'];
+const modeWord = (m, many) => ({ sprint: many ? 'Sprints' : 'Sprint', epic: many ? 'Epics' : 'Epic', version: many ? 'Versions' : 'Version', component: many ? 'Components' : 'Component', label: many ? 'Labels' : 'Label' })[m];
 const MODE_KEY = 'qaws.mode';
 const savedMode = (key) => { const m = store.get(MODE_KEY, {})[key]; return MODES.includes(m) ? m : 'sprint'; };
 const saveMode = (key, m) => { const all = store.get(MODE_KEY, {}); all[key] = m; store.set(MODE_KEY, all); };
@@ -3273,11 +3279,20 @@ function scopePicked() {
   if (S.mode === 'sprint') return S.sprints.filter((x) => x.sel).map((x) => ({ id: String(x.id), name: x.name, clause: 'sprint = ' + Number(x.id) }));
   return S.scopeItems.filter((x) => x.sel).map((x) => ({ id: x.id, name: x.name, clause: scopeClause(S.mode, x.id) }));
 }
-const scopeClause = (mode, id) => (mode === 'sprint' ? 'sprint = ' + Number(id) : mode === 'epic' ? 'parent = ' + jqlStr(id) : (mode === 'component' ? 'component = ' : 'labels = ') + jqlStr(id));
+const scopeClause = (mode, id) => (mode === 'sprint' ? 'sprint = ' + Number(id) : mode === 'epic' ? 'parent = ' + jqlStr(id) : mode === 'version' ? 'fixVersion = ' + (/^\d{1,18}$/.test(String(id)) ? String(id) : jqlStr(id)) : (mode === 'component' ? 'component = ' : 'labels = ') + jqlStr(id)); /* a Version is searched by its id: two Projects can use the same name */
+/* Issue type: one name ("Story"), several ("Story, Task") or "*" = every type except Epic and Sub-task */
+const TYPE_ALL = '*';
+const typeNames = (v) => { const seen = new Set(), out = []; String(v == null ? '' : v).split(',').forEach((x) => { const t = x.trim().replace(/\s+/g, ' '), k = t.toLowerCase(); if (t && !seen.has(k)) { seen.add(k); out.push(t); } }); return out; };
+const typeSpec = () => ($('#allTypes').checked ? TYPE_ALL : typeNames($('#issueType').value).join(', ') || 'Story');
+const typeClause = (spec) => { if (spec === TYPE_ALL) return ''; const n = typeNames(spec); if (!n.length) n.push('Story'); return n.length === 1 ? ' AND issuetype = ' + jqlStr(n[0]) : ' AND issuetype in (' + n.map(jqlStr).join(', ') + ')'; };
+/* "All types" asks Jira for everything and drops Epics and Sub-tasks here (Jira says so in the issue type itself: subtask, hierarchyLevel) */
+const wantType = (spec, f) => { if (spec !== TYPE_ALL) return true; const t = f && f.issuetype; if (!t || typeof t !== 'object') return true; return !(t.subtask === true || (typeof t.hierarchyLevel === 'number' && t.hierarchyLevel !== 0)); };
+const manyTypes = (spec) => spec === TYPE_ALL || typeNames(spec).length > 1;
+const setTypeUI = (spec) => { const all = spec === TYPE_ALL; $('#allTypes').checked = all; $('#issueType').disabled = all; if (!all) $('#issueType').value = typeNames(spec).join(', ') || 'Story'; };
 function renderMode() {
   const m = S.mode; document.querySelectorAll('input[name=pmode]').forEach((r) => { r.checked = r.value === m; });
   $('#sprintBox').hidden = m !== 'sprint'; $('#scopeBox').hidden = m === 'sprint';
-  tx($('#s3h'), () => (m === 'sprint' ? L('Choose a Sprint', 'เลือก Sprint') : L('Choose ' + (m === 'epic' ? 'an Epic' : 'a ' + modeWord(m)) + ' (Module)', 'เลือก ' + modeWord(m) + ' (Module)')));
+  tx($('#s3h'), () => (m === 'sprint' ? L('Choose a Sprint', 'เลือก Sprint') : m === 'version' ? L('Choose a Version', 'เลือก Version') : L('Choose ' + (m === 'epic' ? 'an Epic' : 'a ' + modeWord(m)) + ' (Module)', 'เลือก ' + modeWord(m) + ' (Module)')));
   tx($('#s3hint'), () => (m === 'sprint' ? L('Sprint names differ per Project, so choose from the list', 'ชื่อ Sprint ต่างกันในแต่ละ Project จึงให้เลือกจากรายการ') : L('Each ' + modeWord(m) + ' becomes one group in the Index sheet', 'แต่ละ ' + modeWord(m) + ' จะเป็น 1 กลุ่มในหน้า Index')));
   if (m !== 'sprint') renderScope();
 }
@@ -3285,11 +3300,11 @@ function renderScope() {
   const m = S.mode; if (m === 'sprint') return;
   const sel = $('#scopeSel'), avail = S.scopeItems.filter((x) => !x.sel);
   $('#scopeLbl').textContent = modeWord(m);
-  const text = (x) => (m === 'epic' ? x.id + ' · ' + x.name + (x.extra ? '  (' + x.extra + ')' : '') : x.name + '  (' + L(x.n + (x.n === 1 ? ' Story' : ' Stories'), x.n + ' Story') + ')');
+  const many = manyTypes(typeSpec()), text = (x) => (m === 'epic' ? x.id + ' · ' + x.name + (x.extra ? '  (' + x.extra + ')' : '') : x.name + '  (' + (many ? L(x.n + (x.n === 1 ? ' issue' : ' issues'), x.n + ' issue') : L(x.n + (x.n === 1 ? ' Story' : ' Stories'), x.n + ' Story')) + ')');
   sel.replaceChildren(h('option', { value: '', text: S.scopeBusy ? L('— Loading… —', '— กำลังโหลด… —') : !S.project ? L('— Choose a Project first —', '— เลือก Project ก่อน —') : S.scopeItems.length ? L('— Choose ' + (m === 'epic' ? 'an ' : 'a ') + modeWord(m) + ' —', '— เลือก ' + modeWord(m) + ' —') : L('— None found —', '— ไม่พบ —') }), ...avail.map((x) => h('option', { value: x.id, text: text(x) })));
   sel.disabled = !avail.length || S.scopeBusy; sel.value = '';
   $('#scopeCount').textContent = S.scopeItems.length ? L('Found ' + S.scopeItems.length + ' ' + modeWord(m, S.scopeItems.length !== 1), 'พบ ' + S.scopeItems.length + ' ' + modeWord(m)) : '';
-  tx($('#scopeHelp'), () => (m === 'epic' ? L('Stories whose parent is the Epic are pulled. You can choose several (one at a time).', 'ดึง Story ที่มี Epic นี้เป็น parent เลือกได้หลายรายการ (ทีละ 1)') : L('Only ' + modeWord(m, true) + ' used by at least one “' + ($('#issueType').value.trim() || 'Story') + '” are listed. You can choose several (one at a time).', 'แสดงเฉพาะ ' + modeWord(m) + ' ที่มี “' + ($('#issueType').value.trim() || 'Story') + '” ใช้อยู่ เลือกได้หลายรายการ (ทีละ 1)')));
+  tx($('#scopeHelp'), () => { const ty = typeSpec(), all = ty === TYPE_ALL; return (m === 'epic' ? (all ? L('Issues whose parent is the Epic are pulled (every type except Sub-task). You can choose several (one at a time).', 'ดึง issue ที่มี Epic นี้เป็น parent (ทุก type ยกเว้น Sub-task) เลือกได้หลายรายการ (ทีละ 1)') : L('Stories whose parent is the Epic are pulled. You can choose several (one at a time).', 'ดึง Story ที่มี Epic นี้เป็น parent เลือกได้หลายรายการ (ทีละ 1)')) : L('Only ' + modeWord(m, true) + ' used by at least one ' + (all ? 'issue (any type except Epic and Sub-task)' : '“' + ty + '”') + ' are listed. You can choose several (one at a time).', 'แสดงเฉพาะ ' + modeWord(m) + ' ที่มี ' + (all ? 'issue (ทุก type ยกเว้น Epic และ Sub-task)' : '“' + ty + '”') + ' ใช้อยู่ เลือกได้หลายรายการ (ทีละ 1)')); });
   const picked = S.scopeItems.filter((x) => x.sel);
   $('#scopeChosen').replaceChildren(...(picked.length ? [h('span', { class: 'hint', text: L('Selected:', 'ที่เลือก:') })] : []), ...picked.map((x) => h('span', { class: 'pill' }, (m === 'epic' ? x.id + ' ' : '') + x.name, h('button', { type: 'button', 'aria-label': L('Remove ', 'ลบ ') + x.name, onclick: () => { x.sel = false; renderScope(); } }, '×'))));
   if (S.blocks.length) updateS4Msg();
@@ -3298,27 +3313,31 @@ function renderScope() {
 $('#scopeSel').addEventListener('change', () => { const x = S.scopeItems.find((y) => y.id === $('#scopeSel').value); if (x) { x.sel = true; renderScope(); $('#scopeSel').focus(); } });
 async function loadScope() {
   const p = S.project, mode = S.mode, tok = pickTok; if (!p || mode === 'sprint') return;
-  const type = $('#issueType').value.trim() || 'Story', ck = mode + '|' + type;
+  const type = typeSpec(), ck = mode + '|' + type;
   if (S.scopeCache[ck]) { S.scopeItems = S.scopeCache[ck]; renderScope(); return; }
   S.scopeBusy = true; S.scopeItems = []; renderScope();
   setMsg('#s3msg', '', () => L('Finding the ' + modeWord(mode, true) + ' of ' + p.key + ' …', 'กำลังหา ' + modeWord(mode) + ' ของ ' + p.key + ' …'));
-  const field = mode === 'component' ? 'components' : 'labels';
-  const q = mode === 'epic' ? 'project = ' + jqlStr(p.key) + ' AND issuetype = Epic ORDER BY created DESC' : 'project = ' + jqlStr(p.key) + ' AND issuetype = ' + jqlStr(type) + ' AND ' + (mode === 'component' ? 'component' : 'labels') + ' is not EMPTY ORDER BY updated DESC';
+  const field = mode === 'component' ? 'components' : mode === 'version' ? 'fixVersions' : 'labels';
+  const q = mode === 'epic' ? 'project = ' + jqlStr(p.key) + ' AND issuetype = Epic ORDER BY created DESC' : 'project = ' + jqlStr(p.key) + typeClause(type) + ' AND ' + (mode === 'component' ? 'component' : mode === 'version' ? 'fixVersion' : 'labels') + ' is not EMPTY ORDER BY updated DESC';
   try {
     const found = new Map(); let token = null, pages = 0;
     do {
-      const r = await jql(q, mode === 'epic' ? ['summary', 'status'] : [field], 100, token); if (tok !== pickTok || S.mode !== mode) return;
+      const r = await jql(q, mode === 'epic' ? ['summary', 'status'] : type === TYPE_ALL ? [field, 'issuetype'] : [field], 100, token); if (tok !== pickTok || S.mode !== mode) return;
       if (!issuesOf(r)) { unreadable('#s3msg'); return; }
       r.issues.forEach((it) => {
         const f = it.fields || {};
         if (mode === 'epic') { const k = str(it.key); if (k) found.set(k, { id: k, name: str(f.summary) || k, extra: str(f.status && f.status.name), n: 0 }); return; }
-        (Array.isArray(f[field]) ? f[field] : []).forEach((v) => { const nm = mode === 'component' ? str(v && v.name) : str(v); if (!nm) return; const o = found.get(nm) || { id: nm, name: nm, n: 0 }; o.n++; found.set(nm, o); });
+        if (!wantType(type, f)) return;
+        (Array.isArray(f[field]) ? f[field] : []).forEach((v) => {
+          if (mode === 'version') { const vid = str(v && v.id), vn = str(v && v.name); if (!vid || !vn) return; const o = found.get(vid) || { id: vid, name: vn, n: 0, date: str(v.releaseDate) }; o.n++; found.set(vid, o); return; } /* a Version is told apart by its id */
+          const nm = mode === 'component' ? str(v && v.name) : str(v); if (!nm) return; const o = found.get(nm) || { id: nm, name: nm, n: 0 }; o.n++; found.set(nm, o);
+        });
       });
       token = !r.isLast ? r.nextPageToken : null; pages++;
     } while (token && pages < 6);
-    const items = [...found.values()]; if (mode !== 'epic') items.sort((a, b) => a.name.localeCompare(b.name));
+    const items = [...found.values()]; if (mode === 'version') items.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.name.localeCompare(b.name, undefined, { numeric: true })); else if (mode !== 'epic') items.sort((a, b) => a.name.localeCompare(b.name)); /* Versions: by release date, then by name with numbers in order (v1.9 before v1.10) */
     S.scopeItems = items.map((x) => ({ ...x, sel: false })); S.scopeCache[ck] = S.scopeItems;
-    if (!items.length) setMsg('#s3msg', 'warn', () => (mode === 'epic' ? L('No Epic was found in ' + p.key + ' (or you may not see them). Try Pull by Component or Label, or by Sprint', 'ไม่พบ Epic ใน ' + p.key + ' (หรือคุณอาจไม่มีสิทธิ์ดู) — ลองดึงตาม Component หรือ Label หรือตาม Sprint') : L('No “' + type + '” in ' + p.key + ' has a ' + modeWord(mode) + '. Try another way to pull, or check the Issue type below', 'ไม่มี “' + type + '” ใน ' + p.key + ' ที่ใส่ ' + modeWord(mode) + ' ไว้ — ลองดึงแบบอื่น หรือตรวจ Issue type ด้านล่าง')));
+    if (!items.length) setMsg('#s3msg', 'warn', () => (mode === 'epic' ? L('No Epic was found in ' + p.key + ' (or you may not see them). Try Pull by Component or Label, or by Sprint', 'ไม่พบ Epic ใน ' + p.key + ' (หรือคุณอาจไม่มีสิทธิ์ดู) — ลองดึงตาม Component หรือ Label หรือตาม Sprint') : (type === TYPE_ALL ? L('No issue in ' + p.key + ' has a ' + modeWord(mode) + '. Try another way to pull', 'ไม่มี issue ใน ' + p.key + ' ที่ใส่ ' + modeWord(mode) + ' ไว้ — ลองดึงแบบอื่น') : L('No “' + type + '” in ' + p.key + ' has a ' + modeWord(mode) + '. Try another way to pull, or check the Issue type below', 'ไม่มี “' + type + '” ใน ' + p.key + ' ที่ใส่ ' + modeWord(mode) + ' ไว้ — ลองดึงแบบอื่น หรือตรวจ Issue type ด้านล่าง'))));
     else if (token) setMsg('#s3msg', 'warn', () => L('Showing what was found in the latest 600 issues — older ones may be missing', 'แสดงจาก issue ล่าสุด 600 รายการ — รายการที่เก่ากว่าอาจไม่แสดง'));
     else setMsg('#s3msg', '');
   } catch (e) { if (tok === pickTok) showErr('#s3msg', e, () => L('the issues of ' + p.key, 'issue ของ ' + p.key)); } finally { if (tok === pickTok && S.mode === mode) { S.scopeBusy = false; renderScope(); } }
@@ -3333,6 +3352,7 @@ async function setMode(m) {
 }
 document.querySelectorAll('input[name=pmode]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setMode(r.value); }));
 $('#issueType').addEventListener('change', () => { if (S.mode !== 'sprint' && S.project && S.mode !== 'epic') loadScope(); });
+$('#allTypes').addEventListener('change', () => { $('#issueType').disabled = $('#allTypes').checked; if (S.mode !== 'sprint' && S.project && S.mode !== 'epic') loadScope(); else if (S.mode !== 'sprint') renderScope(); });
 
 /* ================= the note a file keeps about where it came from ================= */
 const nowIso = () => new Date().toISOString();
@@ -3344,7 +3364,7 @@ function makeMeta(c) {
   const inFile = new Set(); const stories = {};
   c.forEach((b) => b.rows.forEach((r) => { const K = r.key.toUpperCase(); if (inFile.has(K)) return; inFile.add(K); stories[r.key] = { s: normTitle(r.jsum != null ? r.jsum : r.summary), g: blockScopeId(r, b) }; }));
   const excluded = S.blocks.flatMap((b) => b.rows.filter((r) => !r.err && r.vis !== false && !r.inc && !inFile.has(r.key.toUpperCase())).map((r) => r.key));
-  return { app: 'qa-workspace', v: 1, fid: newFid(), site: siteHost(), project: { key: S.project.key, name: S.project.name || '' }, mode: S.mode, issueType: $('#issueType').value.trim() || 'Story', scope: S.blocks.filter((b) => b.scope).map((b) => ({ mode: S.mode, id: String(b.scope.id), name: b.scope.name })), stories, excluded: [...new Set(excluded)], gone: [], created: nowIso(), synced: nowIso() };
+  return { app: 'qa-workspace', v: 1, fid: newFid(), site: siteHost(), project: { key: S.project.key, name: S.project.name || '' }, mode: S.mode, issueType: typeSpec(), scope: S.blocks.filter((b) => b.scope).map((b) => ({ mode: S.mode, id: String(b.scope.id), name: b.scope.name })), stories, excluded: [...new Set(excluded)], gone: [], created: nowIso(), synced: nowIso() };
 }
 function blockScopeId(r, b) { const src = S.blocks.find((x) => x.rows.includes(r)) || b; return src && src.scope ? String(src.scope.id) : ''; }
 /* files made or updated on this computer: the daily check in Jira uses this list (titles only, no test data) */
@@ -3725,7 +3745,7 @@ async function autoScope() {
   const m = S.upd && S.upd.info && S.upd.info.meta; if (!m || !S.connected) return;
   if (m.site && siteHost() && m.site !== siteHost()) { renderUpdInfo(); return; }
   setMsg('#updMsg', '', () => L('Choosing ' + m.project.key + ' and pulling its Stories from Jira…', 'กำลังเลือก ' + m.project.key + ' และดึง Story จาก Jira…'));
-  saveMode(m.project.key, m.mode); $('#issueType').value = m.issueType || 'Story';
+  saveMode(m.project.key, m.mode); setTypeUI(m.issueType || 'Story');
   await pickProject({ key: m.project.key, name: m.project.name });
   if (!S.project || S.project.key !== m.project.key) return;
   const items = m.scope.filter((x) => (x.mode || m.mode) === m.mode);
@@ -3812,7 +3832,7 @@ function updPlan() {
   rows.forEach(({ r }) => { if (!r.err && r.vis !== false && !r.inc && ['new', 'skip'].includes(r.chg)) excluded.add(r.key); });
   const goneAll = new Set(((m && m.gone) || []).filter((k) => !back.some((x) => x.toUpperCase() === k.toUpperCase()))); gone.forEach((x) => goneAll.add(x.key));
   const scope = ((m && m.scope) || []).slice(); S.blocks.forEach((b) => { if (b.scope && !scope.some((x) => String(x.id) === String(b.scope.id) && (x.mode || (m && m.mode)) === S.mode)) scope.push({ mode: S.mode, id: String(b.scope.id), name: b.scope.name }); });
-  const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: $('#issueType').value.trim() || 'Story', scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl;
+  const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: typeSpec(), scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl;
   const same = act.filter(({ r }) => r.chg === 'same').length;
   return { date, pad: 2, changed, added, gone, back, meta, same, any: !!(changed.length || added.length || gone.length || back.length), legacy: !m };
 }
@@ -3878,9 +3898,10 @@ async function quickDiff(m) {
   for (const it of items) {
     let token = null, pages = 0;
     do {
-      const r = await jql('project = ' + jqlStr(m.project.key) + ' AND ' + scopeClause(m.mode, it.id) + ' AND issuetype = ' + jqlStr(m.issueType || 'Story') + ' ORDER BY key ASC', ['summary'], 100, token);
+      const ty = m.issueType || 'Story';
+      const r = await jql('project = ' + jqlStr(m.project.key) + ' AND ' + scopeClause(m.mode, it.id) + typeClause(ty) + ' ORDER BY key ASC', ty === TYPE_ALL ? ['summary', 'issuetype'] : ['summary'], 100, token);
       if (!issuesOf(r)) throw syncErr('unreadable');
-      r.issues.forEach((x) => { const k = str(x.key).toUpperCase(); if (k) now.set(k, normTitle(str((x.fields || {}).summary))); });
+      r.issues.forEach((x) => { if (!wantType(ty, x.fields)) return; const k = str(x.key).toUpperCase(); if (k) now.set(k, normTitle(str((x.fields || {}).summary))); });
       token = !r.isLast ? r.nextPageToken : null; pages++;
     } while (token && pages < 10);
   }
@@ -3984,14 +4005,15 @@ const STATIC = [
   ['#lgHelp', 'html', 'ยังไม่มี token? สร้างได้ที่ <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">id.atlassian.com → Security → API tokens</a> — token อยู่ในหน่วยความจำของโปรแกรมบนเครื่องคุณเท่านั้น ไม่ถูกบันทึก และปิดโปรแกรมแล้วจะหายไป'],
   ['#btnSignOut', 'text', 'ออกจากระบบ'],
   ['#modeLbl', 'text', 'ดึงตาม'],
-  ['#modeHelp', 'text', 'แต่ละ Project ใช้แบบของตัวเองได้: ตาม Sprint หรือตาม Module — ใน Jira เก็บเป็น Epic, Component หรือ Label หน้าเว็บจะจำไว้ให้ทีละ Project'],
+  ['#modeHelp', 'text', 'แต่ละ Project ใช้แบบของตัวเองได้: ตาม Sprint หรือตาม Module — ใน Jira เก็บเป็น Epic, Version, Component หรือ Label หน้าเว็บจะจำไว้ให้ทีละ Project'],
+  ['#allTypesT', 'text', 'ทุก type'],
   ['#fChgLbl', 'text', 'การเปลี่ยนแปลง'],
   ['#sprintHelp', 'text', 'เลือกได้หลาย Sprint (ทีละ 1) — แต่ละ Sprint จะเป็น 1 กลุ่มในหน้า Index'],
   ['#sprintName', 'placeholder', 'ไม่เจอ Sprint ในรายการ? พิมพ์ชื่อให้ตรงทุกตัวอักษร'],
   ['#sprintName', 'aria-label', 'ชื่อ Sprint'],
   ['#btnFindSprint', 'text', 'ค้นหาชื่อนี้'],
   ['#btnStories', 'text', 'ดึง User Stories'],
-  ['#issueTypeHint', 'text', 'Issue type = ประเภท issue ใน Jira ที่จะดึง ใช้ “Story” ไว้ ยกเว้นทีมของคุณใช้ชื่ออื่น (เช่น “User Story”)'],
+  ['#issueTypeHint', 'text', 'Issue type = ประเภท issue ใน Jira ที่จะดึง ใช้ “Story” ไว้ ยกเว้นทีมของคุณใช้ชื่ออื่น (เช่น “User Story”) จะดึงหลาย type ให้คั่นด้วยเครื่องหมายจุลภาค (Story, Task, Bug) หรือติ๊ก “ทุก type” เพื่อดึงทุก type ยกเว้น Epic และ Sub-task — ในขั้นที่ 4 ติ๊กเอา type ที่ไม่ต้องการออกได้'],
   ['#s4 h2', 'text', 'ตรวจทาน Stories'],
   ['#btnSelAll', 'text', 'เลือกทั้งหมด'],
   ['#btnSelNone', 'text', 'ไม่เลือกเลย'],
