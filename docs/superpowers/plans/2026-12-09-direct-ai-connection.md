@@ -89,3 +89,20 @@
 - [ ] Full regression on a frozen copy (`/tmp/run_all2.sh`), `run_ui.py`; fix until zero failures
 - [ ] Desktop screenshots of the card and the flow (EN/TH) reviewed
 - [ ] Commit with attribution; bundle for the user to push
+
+---
+
+## Addendum (spec §17): your company's AI
+
+### Task 5: server.py — provider `company`
+- `AiConfig(provider, key, via, base=None, auth='x-api-key')`; `company_base(url) -> (base, problem)`; `ai_key_problem('company', key)` generic (`[A-Za-z0-9._~+/=:-]{8,4000}`).
+- `_ai_request` builds `base + path` for company, header `x-api-key` or `Authorization: Bearer`; on certificate failure (company only) retries once with the System keychain certificates (`security find-certificate -a -p /Library/Keychains/System.keychain`), else `ai_cert` (502).
+- `ai_models` for company: `/v1/models`; not available → one ping `/v1/messages` (max_tokens 16) with the given model; models = given model first.
+- Remember: payload `v2:` + base64(JSON {k,b,m,a}) for company (Keychain password / DPAPI blob); Claude/ChatGPT unchanged.
+- Tests: `tests/qa_ai_company.py` part S (https mock gateway, CA from openssl).
+
+### Task 6: page — third choice, paste-it-all box, guide, errors (EN/TH)
+- Radio `aiProv-company`; `aiParseCompany(text) -> {base, key, model, auth}`; `#aiPaste`, `#aiUrl`, `#aiKey`, `#aiModelIn`; paste clears itself; guide `#aiGuide` for company; `AI_NAME('company')`.
+- Tests: `qa_ai_company.py` part U (paste formats, connect, Generate with AI through the mock gateway, Thai, errors).
+
+### Task 7: README EN/TH, full regression, delivery

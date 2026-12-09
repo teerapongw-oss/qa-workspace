@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create a test-case workbook from Jira</title>
+<meta name="claude:search" content="QA Workspace: a page for software testers that pulls User Stories from Jira and builds a test-case Excel workbook with a Summary, an Index and one sheet per Story. A second menu has an AI draft the test cases and a Test Coverage Matrix from each Story and its API spec files, then the tester reviews them and gets a new Excel file. Test case generator, test plan template, QA tool.">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#f2f4ff">
 <script>try { var qt = localStorage.getItem('qaws.theme'); if (qt === 'ocean' || qt === 'sunset') document.documentElement.setAttribute('data-theme', qt); } catch (e) { /* the colour is only remembered where the browser allows it */ }</script>
@@ -62,7 +63,7 @@ h1{font-size:clamp(1.9rem,1.25rem + 2.1vw,2.65rem);line-height:1.08;letter-spaci
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
 
 /* ---------- steps: one inset grouped list ---------- */
-.sheet{overflow:hidden}
+.sheet{overflow:hidden;overflow:clip} /* clip, not a scroll box: the AI step's action bar can stick to the bottom of the window */
 section.step{position:relative;padding-left:var(--gw);transition:background-color .25s}
 section.step+section.step::after{content:"";position:absolute;top:0;left:var(--gw);right:0;border-top:1px solid var(--line)}
 section.step.cur{background:rgba(255,255,255,.6)}
@@ -195,7 +196,8 @@ section.step.lift{z-index:20}
 #updBox{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 #updBox .hint{margin:6px 0 0}
 body.job-sum main.sheet,body.job-sum #fallback,body.job-sum #preview,body.job-merge main.sheet,body.job-merge #fallback,body.job-merge #preview{display:none}
-body.job-sum .layout,body.job-merge .layout{grid-template-columns:minmax(0,1fr)}
+body.job-sum .layout,body.job-merge .layout,body.job-ai .layout{grid-template-columns:minmax(0,1fr)}
+body.job-ai #preview{display:none} /* menu 2: the preview of a blank template would not be the file it makes */
 .mrgfiles{list-style:none;margin:0;padding:0}
 .mrgfiles li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)}
 .mrgfiles li:last-child{border-bottom:0}
@@ -606,6 +608,14 @@ body.job-sum .stepper,body.job-merge .stepper,body.job-upd .stepper{display:none
 #jobUpdTile::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.4-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E"),var(--ic-upd,linear-gradient(135deg,#0A6FE0,#2F9BFF))}
 #jobSumTile::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='14' rx='2'/%3E%3Cpath d='M4 10h16M10 10v9'/%3E%3C/svg%3E"),var(--ic-sum,linear-gradient(135deg,#6D28D9,#A855F7))}
 #jobMergeTile::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4v5a5 5 0 0 0 5 5h8'/%3E%3Cpath d='M16 10l4 4-4 4M6 20v-3'/%3E%3C/svg%3E"),var(--ic-mrg,linear-gradient(135deg,#3730C4,#6366F1))}
+#jobAiTile::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z'/%3E%3Cpath d='M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z'/%3E%3C/svg%3E"),var(--ic-ai,linear-gradient(135deg,#0E7490,#7C3AED))}
+.jobs-group{margin:16px 0 8px;font-size:.92rem;font-weight:600;color:var(--mute)}.jobs-group:first-of-type{margin-top:4px}
+.choose-group{grid-column:1/-1;margin:10px 0 -2px;font-size:.92rem;font-weight:600;color:var(--mute)}.choose-group:first-child{margin-top:0}
+#goAi{grid-column:1/-1}
+section.step.gone{display:none}
+.stepper li[hidden]{display:none}
+.g6-bulk{margin:8px 0 12px;padding:10px 14px;border:1.5px dashed rgba(var(--brand-rgb),.35);border-radius:14px;background:rgba(var(--brand-rgb),.03)}.g6-bulk.drop{border-color:var(--brand);background:rgba(var(--brand-rgb),.08)}
+.g6-slot.drop{outline:2px dashed var(--brand);outline-offset:4px;border-radius:10px}
 .tile>span{flex:1 1 auto;min-width:0}
 .tile b{font-size:1rem;line-height:1.3}
 .tile small{font-size:.84rem;line-height:1.4}
@@ -631,6 +641,7 @@ section.step.off>header h2{font-weight:550}
 :is(#btnConnect,#btnStories,#btnBuild,#btnLogin,#btnRetry,#btnManual,#btnMrg,#btnSum,#btnTplSave,#g6Start,#g6Check1,#g6Check2,#g6Accept,#g6Export,#g6Copy1,#g6Copy2):not(.ghost):hover:not(:disabled){background-color:var(--blue-hover);background-image:var(--btn-grad-hover)}
 :is(#btnConnect,#btnStories,#btnBuild,#btnLogin,#btnRetry,#btnManual,#btnMrg,#btnSum,#btnTplSave,#g6Start,#g6Check1,#g6Check2,#g6Accept,#g6Export,#g6Copy1,#g6Copy2):not(.ghost):disabled{background-color:var(--fill-2);background-image:none;box-shadow:none;color:var(--mute)}
 button.ghost{background-color:var(--brand-tint)}
+a.btn{font:inherit;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 20px;border-radius:980px;text-decoration:none;background-color:var(--brand-tint);color:var(--link)}a.btn:hover{background-color:rgba(var(--brand-rgb),.15);color:var(--link)}a.btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 button.ghost:hover:not(:disabled){background-color:rgba(var(--brand-rgb),.15)}
 #btnBuild{min-height:54px;padding:0 32px;font-size:1.08rem;font-weight:650;box-shadow:0 14px 28px -12px rgba(var(--brand-rgb),.75)}
 #btnBuild .ico{width:22px;height:22px}
@@ -691,7 +702,7 @@ input[type=text]:hover,input[type=search]:hover,input[type=email]:hover,input[ty
 .g6-ib{margin-top:8px}
 .g6-shared{background:var(--brand-tint)}
 .g6-mode{margin-left:0}
-body.job-upd #s6{display:none}
+/* step 6 (AI cases) belongs to menu 2 only: hidden with the class "gone" by setJob */
 #s6 .g6-set{gap:10px 16px;margin-bottom:6px}
 #s6 .g6-opt{display:inline-flex;gap:6px;align-items:center;min-height:40px}
 .g6-item{border:1px solid var(--line);border-radius:var(--r-card);background:rgba(255,255,255,.72);padding:14px 16px;margin-top:12px}
@@ -798,8 +809,13 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
 .ai-guide{margin:6px 0 10px}.ai-guide summary{cursor:pointer;font-weight:600;color:var(--brand-d)}
 .ai-guide ol{margin:6px 0 6px;padding-left:1.4em}.ai-guide li{margin:3px 0}.ai-guide a{color:var(--brand-d)}
 .ai-on{margin:4px 0 8px}
-#aiKey{flex:1 1 320px;min-width:240px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#aiKey,#aiUrl,#aiModelIn,#aiModelOther{flex:1 1 320px;min-width:240px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+#aiPaste{flex:1 1 100%;min-height:3.2em;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.ai-paste{flex-wrap:wrap}.ai-found{margin:2px 0 8px;color:var(--ok,#067647);font-weight:550}
 .g6-gen{align-items:center;gap:10px}
+.g6-act{position:sticky;bottom:10px;z-index:6;margin-top:14px;padding:10px 14px 4px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.96);box-shadow:0 10px 28px -14px rgba(15,23,42,.35)}
+.g6-bsz{display:inline-flex;align-items:center;gap:8px}
+.g6-all{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px}.g6-all li{padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}.g6-all li.ok{border-color:rgba(6,118,71,.35)}.g6-all li.bad{border-color:rgba(180,35,24,.4)}.g6-allst{font-weight:550}
 .g6-genst{margin:4px 0 10px;font-weight:550;color:var(--ink)}.g6-genst.bad{color:var(--bad,#B42318)}
 .g6-spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(var(--brand-rgb),.25);border-top-color:var(--brand);animation:g6spin 0.9s linear infinite}
 @keyframes g6spin{to{transform:rotate(360deg)}}
@@ -840,7 +856,7 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
     <p class="hint" id="lgHelp">No token yet? Create one at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">id.atlassian.com → Security → API tokens</a>. The token stays in this program’s memory on your computer only — it is not saved, and closing the program forgets it.</p>
     </form>
     <div id="gateMsg"></div>
-    <div class="choose" id="gateChoose" role="group" aria-labelledby="gateChooseT" hidden><button type="button" class="choice" id="goNew" data-job="new"><b id="goNewT"></b><small id="goNewS"></small></button><button type="button" class="choice" id="goUpd" data-job="update"><b id="goUpdT"></b><small id="goUpdS"></small></button><button type="button" class="choice" id="goSum" data-job="sum"><b id="goSumT"></b><small id="goSumS"></small></button><button type="button" class="choice" id="goMerge" data-job="merge"><b id="goMergeT"></b><small id="goMergeS"></small></button></div>
+    <div class="choose" id="gateChoose" role="group" aria-labelledby="gateChooseT" hidden><p class="choose-group" id="goG1"></p><button type="button" class="choice" id="goNew" data-job="new"><b id="goNewT"></b><small id="goNewS"></small></button><button type="button" class="choice" id="goUpd" data-job="update"><b id="goUpdT"></b><small id="goUpdS"></small></button><button type="button" class="choice" id="goSum" data-job="sum"><b id="goSumT"></b><small id="goSumS"></small></button><button type="button" class="choice" id="goMerge" data-job="merge"><b id="goMergeT"></b><small id="goMergeS"></small></button><p class="choose-group" id="goG2"></p><button type="button" class="choice" id="goAi" data-job="ai"><b id="goAiT"></b><small id="goAiS"></small></button></div>
     <ul class="checks" id="gateChecks" hidden aria-live="polite"></ul>
     <div class="gate-actions" id="gateDone" hidden><button type="button" id="btnRetry" class="wide">Try again</button><button type="button" class="ghost wide" id="btnGateOut">Use another account</button></div>
     <p class="hint gate-watch" id="gateWatch" hidden></p>
@@ -857,12 +873,17 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
   <div class="col">
   <div class="jobs" id="jobs">
     <p class="jobs-head" id="jobsLbl">What do you want to do?</p>
-    <div class="tiles" role="radiogroup" aria-labelledby="jobsLbl">
-      <label class="tile" id="jobNewTile"><input type="radio" name="job" value="new" id="jobNew" checked><span><b id="jobNewT">Create a new file</b><small id="jobNewS">Pull Stories from Jira and get a new test-case workbook, with test cases and a Test Coverage Matrix drafted by AI if you want (use it before testers start writing)</small></span></label>
+    <p class="jobs-group" id="jobsG1">1. Make the test-case template (Excel)</p>
+    <div class="tiles" role="radiogroup" aria-labelledby="jobsLbl jobsG1">
+      <label class="tile" id="jobNewTile"><input type="radio" name="job" value="new" id="jobNew" checked><span><b id="jobNewT">Create a new file</b><small id="jobNewS">Pull Stories from Jira and get a new test-case workbook with a blank sheet per Story for testers to fill in (use it before testers start writing)</small></span></label>
       <label class="tile" id="jobUpdTile"><input type="radio" name="job" value="update" id="jobUpd"><span><b id="jobUpdT">Update a file you exported before</b><small id="jobUpdS">Testers already write in it: new Stories get a sheet, changed titles are marked, and nothing they wrote is touched</small></span></label>
       <label class="tile" id="jobSumTile"><input type="radio" name="job" value="sum" id="jobSum"><span><b id="jobSumT">Add a Summary and Index to a team’s own file</b><small id="jobSumS">Any layout, no Jira needed: the page finds the test-case sheets, adds a Test Result column where there is none, and adds a Summary sheet that counts the results and an Index sheet that links to them</small></span></label>
       <label class="tile" id="jobMergeTile"><input type="radio" name="job" value="merge" id="jobMerge"><span><b id="jobMergeT">Merge testers’ files into the standard template</b><small id="jobMergeS">Each tester wrote in a file of their own: choose all the files and get one new workbook — Summary, Index and one sheet per Story, every test case in the standard columns</small></span></label>
     </div>
+    <p class="jobs-group" id="jobsG2">2. Write test cases with AI</p>
+    <div class="tiles tiles-ai" role="radiogroup" aria-labelledby="jobsLbl jobsG2">
+      <label class="tile" id="jobAiTile"><input type="radio" name="job" value="ai" id="jobAi"><span><b id="jobAiT">Create test cases from User Stories and the API spec</b><small id="jobAiS">From Jira or typed in: add each Story’s User Story and API spec files (as many as you need), Claude, ChatGPT or your company’s AI drafts the test cases and the Test Coverage Matrix, you check them, and you get a new Excel file</small></span></label>
+</div>
     <div id="updBox" hidden>
       <div class="row"><label for="updFile" id="updFileLbl">The file to update (.xlsx)</label><input type="file" id="updFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="updHelp"></div>
       <p class="hint" id="updHelp">Download it first: SharePoint / OneDrive → ⋯ → Download. Google Sheets → File → Download → Microsoft Excel (.xlsx).</p>
@@ -960,7 +981,8 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
         <div id="tplMsg"></div>
       </div>
       <dl class="kv" id="plan"></dl>
-      <p class="hint" id="s5Ai">This creates the workbook with blank test-case sheets for your testers to fill in. To have the test cases drafted by AI, use step 6 instead.</p>
+      <p class="hint" id="s5Ai">This creates the workbook with blank test-case sheets for your testers to fill in. To have AI draft the test cases and the Test Coverage Matrix instead, use menu 2.</p>
+      <p class="hint"><button type="button" class="link" id="goAiFrom5">Have AI write the test cases for these Stories (menu 2)</button></p>
       <div class="row"><label for="fname">File name</label><input type="text" id="fname" size="38" maxlength="160" aria-describedby="fnameMsg"><button type="button" id="btnBuild"><svg class="ico" aria-hidden="true"><use href="#i-sheet"/></svg>Create .xlsx file</button><button type="button" class="ghost" id="btnTsv" aria-describedby="tsvHint"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>Copy Index as table</button></div>
       <div id="fnameMsg" class="field-msg" role="status" aria-live="polite"></div>
       <p class="hint" id="tsvHint" style="margin:6px 0 0">“Copy Index as table” copies the Index rows, so you can paste them into a workbook you already have instead of creating a new file.</p>
@@ -968,7 +990,7 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
     </div>
   </section>
   <section class="step off" id="s6">
-    <header><span class="num">6</span><h2 id="s6h" tabindex="-1">Generate test cases with AI (optional)</h2></header>
+    <header><span class="num">6</span><h2 id="s6h" tabindex="-1">Generate the test cases with AI</h2></header>
     <div class="body">
       <div class="hint" id="g6intro"></div>
       <div id="g6body"></div>
@@ -1059,9 +1081,10 @@ const STEP_NAMES = [['Connect', 'เชื่อมต่อ'], ['Project', 'โ
    when it was the file with the AI cases, step 6 too */
 S.madeSig = null; S.aiMadeSig = null;
 /* the direct AI connection (local mode only): Claude or ChatGPT with the tester's own API key, kept by server.py (the page sees the last 4 characters) */
-S.ai = { loaded: false, loading: false, old: false, connected: false, provider: (() => { try { return localStorage.getItem('qaws.aiProv') === 'chatgpt' ? 'chatgpt' : 'claude'; } catch (e) { return 'claude'; } })(),
-  last4: '', models: [], model: '', remembered: false, canRemember: false, rememberIn: '', rememberWant: false, busy: false, keyDraft: '', msg: null };
-const aiOn = () => !!(S.local && S.ai.connected && S.ai.model);
+S.ai = { loaded: false, loading: false, old: false, connected: false, provider: (() => { try { const v = localStorage.getItem('qaws.aiProv'); return v === 'chatgpt' || v === 'company' ? v : 'claude'; } catch (e) { return 'claude'; } })(),
+  last4: '', models: [], model: '', base: '', remembered: false, canRemember: false, rememberIn: '', rememberWant: false, busy: false, keyDraft: '', msg: null,
+  co: { base: '', key: '', model: '', auth: 'x-api-key', more: [], found: null }, otherOpen: false, otherDraft: '', mbusy: false }; /* co: the company AI form, filled from what the company gave */
+const aiOn = () => !!((S.local && S.ai.connected && S.ai.model) || (!S.local && S.sample));
 const madeSig = () => S.job + '|' + S.blocks.map((b) => b.name + '=' + b.rows.filter((r) => r.inc && !r.err).map((r) => r.key + '/' + (r.sheet || '')).join(',')).join('|');
 const madeNow = () => !!(S.madeSig && S.blocks.length && S.madeSig === madeSig());
 const secDone = (x) => x.classList.contains('done') || x.classList.contains('made');
@@ -1069,11 +1092,13 @@ function renderStepper() {
   const nav = $('#stepper'), ol = $('#stepperList'); if (!nav || !ol) return;
   const secs = [...document.querySelectorAll('section.step')]; if (secs.length !== STEP_NAMES.length) return;
   if (!ol.children.length) STEP_NAMES.forEach((_, i) => ol.appendChild(h('li', {})));
-  const cur = secs.find((x) => !x.classList.contains('off') && !secDone(x) && !x.classList.contains('skip'));
-  secs.forEach((sec, i) => {
-    const st = secDone(sec) ? 'done' : sec === cur ? 'cur' : sec.classList.contains('skip') ? 'skip' : sec.classList.contains('off') ? 'todo' : 'open', li = ol.children[i], name = L(STEP_NAMES[i][0], STEP_NAMES[i][1]);
+  const cur = secs.find((x) => !x.classList.contains('off') && !secDone(x) && !x.classList.contains('skip') && !x.classList.contains('gone'));
+  let shown = 0;
+  secs.forEach((sec, idx) => {
+    const li = ol.children[idx], gone = sec.classList.contains('gone'); li.hidden = gone; if (gone) { li.dataset.s = 'gone'; return; } const i = shown++; /* the steps of the job only, numbered 1, 2, … */
+    const st = secDone(sec) ? 'done' : sec === cur ? 'cur' : sec.classList.contains('skip') ? 'skip' : sec.classList.contains('off') ? 'todo' : 'open', name = L(STEP_NAMES[idx][0], STEP_NAMES[idx][1]);
     const label = [h('span', { class: 'n', 'aria-hidden': 'true', text: String(i + 1) }), h('span', { class: 't', text: name })];
-    const same = li.dataset.s === st && li.dataset.l === LANG; if (same) return; li.dataset.s = st; li.dataset.l = LANG;
+    const same = li.dataset.s === st && li.dataset.l === LANG && li.dataset.n === String(i + 1); if (same) return; li.dataset.s = st; li.dataset.l = LANG; li.dataset.n = String(i + 1);
     const node = st === 'done' || st === 'cur' || st === 'open' ? h('a', Object.assign({ href: '#' + sec.id, 'aria-label': (st === 'cur' ? L('Step ', 'ขั้นที่ ') : L('Go to step ', 'ไปที่ขั้นที่ ')) + (i + 1) + ': ' + name }, st === 'cur' ? { 'aria-current': 'step' } : {}), ...label) : h('span', { class: 'stp', 'aria-label': L('Step ', 'ขั้นที่ ') + (i + 1) + ': ' + name }, ...label);
     li.replaceChildren(node);
   });
@@ -1081,7 +1106,7 @@ function renderStepper() {
 }
 function markCurrent() {
   const all = [...document.querySelectorAll('section.step')], made = madeNow(), ai = made && S.aiMadeSig === S.madeSig; [3, 4, 5].forEach((i) => { if (all[i]) all[i].classList.toggle('made', (i < 5 ? made : ai) && !all[i].classList.contains('off')); });
-  const cur = all.find((x) => !x.classList.contains('off') && !secDone(x) && !x.classList.contains('skip')); all.forEach((x) => x.classList.toggle('cur', x === cur)); renderStepper();
+  const cur = all.find((x) => !x.classList.contains('off') && !secDone(x) && !x.classList.contains('skip') && !x.classList.contains('gone')); all.forEach((x) => x.classList.toggle('cur', x === cur)); renderStepper();
 }
 /* the step you are looking at is lit in the bar (the last section that starts above the upper part of the window) */
 function spyStep() {
@@ -1266,7 +1291,7 @@ async function gGather(it) {
 }
 
 /* ---- the Data pack: the prompt the tester copies into the AI ---- */
-const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["<step 1>", "<step 2>"],\n          "expected": ["[CP1] <check 1>", "[CP2] <check 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2" }' : '') + '\n        }\n      ]\n    }\n  ]\n}';
+const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["<step 1>", "<step 2>"],\n          "expected": ["[CP1] <check 1>", "[CP2] <check 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2" }' : '') + '\n        }\n      ],\n      "coverage": [\n        { "item": "<one testable item: an AC, an API, a field rule, a status / code, a business rule>", "from": "<the exact source name shown in DATA, e.g. the file name>", "cases": ["c1", "c3"] }\n      ]\n    }\n  ]\n}';
 const G_DEPTH_TXT = {
   en: { core: 'Core: about 5–8 cases per Story — the happy path and the main negative cases.', standard: 'Standard: about 10–15 cases per Story — add validation and alternate flows.', thorough: 'Thorough: 20+ cases per Story — add boundary values and every field.' },
   th: { core: 'Core: ประมาณ 5–8 เคสต่อ Story — happy path และ negative หลัก', standard: 'Standard: ประมาณ 10–15 เคสต่อ Story — เพิ่ม validation และ alternate flow', thorough: 'Thorough: 20 เคสขึ้นไปต่อ Story — เพิ่ม boundary และทุก field' }
@@ -1284,7 +1309,8 @@ function gRules(lang, depth, mx) {
     'priority: High = เงิน สิทธิ์ ความปลอดภัย ข้อมูลเสียหาย และ happy path หลัก · Medium = validation, alternate flow · Low = รูปแบบ ข้อความ UI',
     'positiveNegative = P หรือ N · validateVerify = Verify หรือ Validation · errorHandling = Y หรือ N',
     'ถ้า Story กับ Spec ขัดกัน อย่าตัดสินเอง: ใส่คำถามใน baComment อ้างทั้งสองแหล่ง และใช้ placeholder ใน expected',
-    'ห้ามเขียนในเนื้อหาว่าสร้างด้วย AI'
+    'ห้ามเขียนในเนื้อหาว่าสร้างด้วย AI',
+    'ความครอบคลุม: ใน "coverage" ให้ไล่ทุกแหล่งข้อมูลของ Story (ทุกไฟล์ User story และ API spec) แล้วระบุทุกข้อที่ต้องเทส — ทุก AC, ทุก API (method + path), ทุก field rule ของ request (บังคับ รูปแบบ ความยาว ค่าที่อนุญาต), ทุก HTTP status และทุก code / message, ทุก business rule หรือขั้นใน sequence ช่อง "from" ใช้ชื่อแหล่งข้อมูลตามที่เขียนใน DATA เป๊ะ ๆ (เช่นชื่อไฟล์) ทุกข้อต้องมีอย่างน้อย 1 เคส และทุกไฟล์ API spec ต้องอยู่ใน "from" อย่างน้อย 1 ครั้ง'
   ] : [
     'Use ONLY facts in the DATA. Never invent numbers, codes, error messages, maximum lengths or field names. If the data is not enough, write a placeholder in angle brackets, e.g. <maximum length the system accepts>, in "expected" and ask the question in "baComment".',
     'One case = one scenario. Put the checkpoints as separate lines in "steps" and "expected" (one checkpoint = one short line). Several test-data sets go in "preconditionData".',
@@ -1293,7 +1319,8 @@ function gRules(lang, depth, mx) {
     'priority: High = money, permissions, security, data loss and the main happy path · Medium = validation, alternate flows · Low = format, wording, UI.',
     'positiveNegative = P or N · validateVerify = Verify or Validation · errorHandling = Y or N.',
     'If the Story and the Spec disagree, do not decide: ask in "baComment" citing both sources, and use a placeholder in "expected".',
-    'Never write in the content that it was made by an AI.'
+    'Never write in the content that it was made by an AI.',
+    'COVERAGE: in "coverage" go through every source of the Story (every User story and API spec file) and list every testable item — each AC, each API (method and path), each request field rule (mandatory, format, length, allowed values), each HTTP status and each code / message, each business rule or sequence step. "from" is the exact source name shown in the DATA (e.g. the file name). Every item has at least one case, and every API spec file appears in "from" at least once.'
   ];
   const style = th ? 'สไตล์: เขียนภาษาไทยที่อ่านง่ายและเข้าใจง่ายที่สุด ประโยคสั้น ใช้คำที่ QA และ Dev อ่านแล้วเข้าใจทันที ไม่ใช้ศัพท์แปลที่ดูแข็ง ชื่อ field / API / status / HTTP code คงเป็นภาษาอังกฤษ ทุกช่องสั้น ไม่พรรณนา' : 'Style: write short, concise, easy-to-read English. No long sentences. Keep every field short. Field / API / status names and HTTP codes stay as written in the data.';
   const dp = (th ? G_DEPTH_TXT.th : G_DEPTH_TXT.en)[depth] + (mx ? ' ' + (th ? G_FIELD_TXT.th : G_FIELD_TXT.en)[depth] : '');
@@ -1314,7 +1341,10 @@ function gRules(lang, depth, mx) {
     '- เคสที่มี 2 checkpoint ให้ใช้ "x1" กับสิ่งที่ทำก่อน และ "x2" กับสิ่งที่ทำเป็นอันดับสอง ให้ตรงกับ [CP1] และ [CP2] ใน expected',
     '- เคส negative ราย field: ส่ง field ที่ทดสอบผิดก่อน (มาร์ก x1 ที่ค่า field นั้นและที่ response ของครั้งแรก; [CP1]) แล้วค่อยส่ง field อื่นปกติ (มาร์ก x2; [CP2])',
     '- field ไม่บังคับ (O): รวมเป็น 1 เคส "ส่ง field O ทั้งหมด" ไม่ใช่ field ละเคส',
-    '- มาร์กเฉพาะที่เคสทำจริงและต้นทางรองรับ ห้ามใช้ "any"'
+    '- มาร์กเฉพาะที่เคสทำจริงและต้นทางรองรับ ห้ามใช้ "any"',
+    '- สร้าง Matrix จากสิ่งที่ DATA ระบุเท่านั้น ไม่มี API spec (ไม่มี field ของ request ไม่มี HTTP status หรือ code) → มีเฉพาะกลุ่ม "Business Rule"; ไม่มีอะไรให้แบ่งเลย (เช่น retest defect หรือ Story technical) → "matrix": {"groups": []} ห้ามแต่ง field, status หรือ code มาเติม',
+    '- ทุกเคสต้องมาร์กค่าที่เคสนั้นทดสอบ เมื่อ Matrix มีคอลัมน์รองรับ (x หรือ x1 / x2 ตาม checkpoint) เคสที่ไม่มีอะไรใน Matrix ให้ "matrix": {}',
+    '- Story ที่มีหลาย API (หลายไฟล์ spec หรือหลาย endpoint ในไฟล์เดียว): ทำกลุ่ม "API Request" และ "API Response" แยก per API ตั้งชื่อ "API Request — <METHOD /path หรือชื่อ API>" และ "API Response — <METHOD /path หรือชื่อ API>" key ของค่าขึ้นต้นด้วยชื่อ API (เช่น "req.openAccount.amount.invalid") และทุกค่าใน Matrix ต้องมีอย่างน้อย 1 เคสมาร์ก'
   ].join('\n') : [
     'TEST COVERAGE MATRIX (API team) — give it per Story under "matrix" and mark it on every case:',
     '- The matrix is built from THIS Story / Spec, so the number of columns is not fixed. Three groups, in this order:',
@@ -1325,7 +1355,10 @@ function gRules(lang, depth, mx) {
     '- A case with two checkpoints uses "x1" for what is done first and "x2" for what is done second, matching [CP1] and [CP2] in "expected".',
     '- Per-field negative case: send the field under test wrong FIRST (mark x1 on that field value and on the response of that first call; [CP1]), THEN send the other fields normally (mark x2; [CP2]).',
     '- Optional (O) fields: ONE case "send all optional fields", not one case per field.',
-    '- Mark only what the case really does and the sources support. Do not use "any".'
+    '- Mark only what the case really does and the sources support. Do not use "any".',
+    '- Build the matrix ONLY from what the DATA states. No API spec (no request fields, no HTTP status or code) → only the "Business Rule" group; nothing to split either (e.g. a defect retest or a technical Story) → "matrix": {"groups": []}. Never invent a field, status or code to fill it.',
+    '- Every case marks the values it exercises when the matrix has a column for them (x, or x1 / x2 by checkpoint). A case with nothing in the matrix keeps "matrix": {}.',
+    '- A Story with several APIs (several spec files, or several endpoints in one spec): one "API Request" and one "API Response" group per API, titled "API Request — <METHOD /path or API name>" and "API Response — <METHOD /path or API name>"; value keys start with the API (e.g. "req.openAccount.amount.invalid"). Every value of the matrix is marked by at least one case.'
   ].join('\n');
   return { rules, style, depth: dp, mode, matrix: mxr };
 }
@@ -1365,18 +1398,18 @@ function gBuildPack2(items, cases) {
   const head = th ? 'คุณเป็นผู้รีวิวคนที่สอง (อิสระ) คุณไม่ได้เขียน test case ชุดนี้ ให้ตรวจเทียบกับ DATA เท่านั้น แล้วส่ง JSON ฉบับแก้ไขกลับมา'
     : 'You are a second, independent reviewer. You did not write these test cases. Check them against the DATA only and return the corrected JSON.';
   const checks = th ? [
-    'ครอบคลุม: ทุก AC (feature) หรือทุกข้อในขอบเขต Suggested Testing Approach (tech) มีอย่างน้อย 1 เคส และไม่มีเรื่องใน DATA ที่ตกหล่น',
+    'ครอบคลุม: ทุก AC (feature) หรือทุกข้อในขอบเขต Suggested Testing Approach (tech) มีอย่างน้อย 1 เคส และไม่มีเรื่องใน DATA ที่ตกหล่น — ตรวจ "coverage" กับทุกแหล่งข้อมูล (ทุกไฟล์ API spec, field rule, status / code) แล้วเติมข้อและเคสที่ขาด',
     'Expected: ถูกต้อง ไม่ขัดกับ AC/Spec ไม่มีค่าที่ DATA ไม่ระบุ (ถ้ามี ให้แทนด้วย <placeholder> และถามใน baComment)',
     'Priority ตามความเสี่ยง · เคสซ้ำ · ความลึกตามระดับ ' + G.depth,
     'Test data ถูกต้องและครบ',
-    ...(mx ? ['Matrix สอดคล้องกับเคส: มาร์กเฉพาะที่เคสทำจริงและ Spec รองรับ x1/x2 ตรงกับ [CP1]/[CP2] ไม่มี code หรือ field ที่แต่งเอง'] : []),
+    ...(mx ? ['Matrix สอดคล้องกับเคส: มาร์กเฉพาะที่เคสทำจริงและ Spec รองรับ x1/x2 ตรงกับ [CP1]/[CP2] ไม่มี code หรือ field ที่แต่งเอง ทุกเคสมาร์กสิ่งที่ทดสอบเมื่อ Matrix มีคอลัมน์รองรับ และ Matrix ว่างได้เฉพาะเมื่อ DATA ไม่มีอะไรให้แบ่ง'] : []),
     'สไตล์ภาษาไทยอ่านง่าย สั้น ตามกติกาด้านล่าง'
   ] : [
-    'Coverage: every AC (feature) or every scope item of Suggested Testing Approach (tech) has at least one case; nothing in the DATA is missed.',
+    'Coverage: every AC (feature) or every scope item of Suggested Testing Approach (tech) has at least one case; nothing in the DATA is missed — check "coverage" against every source (each API spec file, field rule, status / code) and add the missing items and cases.',
     'Expected: correct, consistent with the AC / Spec, no value the DATA does not state (replace it with a <placeholder> and ask in "baComment").',
     'Priority by risk · duplicates · depth as set (' + G.depth + ').',
     'Test data complete and correct.',
-    ...(mx ? ['The matrix agrees with the cases: marks only what a case really does and the spec supports; x1 / x2 match [CP1] / [CP2]; no invented code or field.'] : []),
+    ...(mx ? ['The matrix agrees with the cases: marks only what a case really does and the spec supports; x1 / x2 match [CP1] / [CP2]; no invented code or field; every case marks what it tests when the matrix has a column for it; the matrix is empty only when the DATA has nothing to split.'] : []),
     'Style: short and easy to read, as the rules below say.'
   ];
   const how = th ? 'ส่งกลับ JSON ฉบับเต็มที่แก้แล้ว รูปแบบเดียวกับต้นฉบับทุกประการ คง "id" ของทุกเคสไว้เหมือนเดิมเพื่อให้เปรียบเทียบได้ เคสใหม่ใช้ id ใหม่ ลบเคสเฉพาะที่ซ้ำหรือนอกขอบเขต ตอบเป็น JSON อย่างเดียว ไม่ต้องเล่าว่าแก้อะไร (เว็บหาส่วนที่แก้เอง)'
@@ -1393,6 +1426,25 @@ const G_PN_ALIAS = { positive: 'P', negative: 'N', pos: 'P', neg: 'N' }, G_EH_AL
 const gCanon = (v, list, alias) => { const t = String(v == null ? '' : v).trim(), hit = list.find((x) => x.toLowerCase() === t.toLowerCase()); return hit || (alias && alias[t.toLowerCase()]) || ''; };
 const gList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/\r?\n/) : []).map((x) => String(x == null ? '' : x).replace(/\r/g, '').trim()).filter(Boolean);
 const gStr = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').replace(/\r/g, '').trim();
+/* an answer copied from a chat page can carry HTML character references (&#x20; &nbsp; &quot; …) and markdown
+   backslashes (\[ \_ \*): they are turned back into what they stand for, so the JSON reads as the AI wrote it.
+   Only used when the text does not read as it is; a quote or backslash that lands inside a JSON string stays escaped. */
+function gCleanPasted(t) {
+  const ent = (e) => { const n = e.toLowerCase(); if (n === 'nbsp') return ' '; if (n === 'quot') return '"'; if (n === 'amp') return '&'; if (n === 'lt') return '<'; if (n === 'gt') return '>'; if (n === 'apos') return "'";
+    const cp = n[1] === 'x' ? parseInt(n.slice(2), 16) : parseInt(n.slice(1), 10); return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp === 0xa0 ? 32 : cp) : ''; };
+  const esc = (c) => (c === '"' || c === '\\' ? '\\' + c : c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : c < ' ' ? '' : c);
+  if (!t.includes('"')) t = t.replace(/&(quot|#34|#x22);/gi, '"'); /* every quote was encoded: they are the JSON's own quotes */
+  let out = '', inStr = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '&') { const m = /^&(#x[0-9a-f]{1,6}|#\d{1,7}|nbsp|quot|amp|lt|gt|apos);/i.exec(t.slice(i, i + 12)); if (m) { const c = ent(m[1]); i += m[0].length - 1; if (inStr) out += esc(c); else { if (c === '"') inStr = true; out += c; } continue; } }
+    if (ch === '\u00a0') { out += ' '; continue; }
+    if (ch === '\\') { const nx = t[i + 1]; if (inStr && nx !== undefined && '"\\/bfnrtu'.includes(nx)) { out += ch + nx; i++; } continue; } /* a backslash JSON does not allow is dropped */
+    if (ch === '"') inStr = !inStr;
+    out += ch;
+  }
+  return out;
+}
 function gExtractJson(text) {
   let t = String(text == null ? '' : text).trim(); if (!t) throw err2('Nothing was pasted.', 'ยังไม่ได้วางอะไร');
   const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i); if (fence) t = fence[1].trim();
@@ -1400,9 +1452,19 @@ function gExtractJson(text) {
   if (a < 0) throw err2('No JSON found in what was pasted. Paste the AI’s answer as it is.', 'ไม่พบ JSON ในข้อความที่วาง ให้วางคำตอบของ AI ทั้งก้อน');
   if (z < a) throw err2('The JSON looks cut off (the AI stopped before the end). Ask the AI to continue, or use a smaller batch.', 'JSON ดูเหมือนถูกตัดกลางทาง (AI หยุดก่อนจบ) ให้บอก AI ให้ต่อ หรือลดขนาดชุด');
   t = t.slice(a, z + 1);
-  const tryParse = (x) => { try { return JSON.parse(x); } catch (e) { return undefined; } };
-  let o = tryParse(t); if (o === undefined) o = tryParse(t.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"'));
-  if (o === undefined) throw err2('The JSON cannot be read (a comma, quote or bracket is wrong, or it was cut off). Ask the AI to return it again, complete.', 'อ่าน JSON ไม่ได้ (ผิดที่เครื่องหมาย , " หรือวงเล็บ หรือถูกตัด) ให้บอก AI ส่งมาใหม่ให้ครบ');
+  const tryParse = (x) => { try { return JSON.parse(x); } catch (e) { return undefined; } }, loose = (x) => x.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"');
+  let o = tryParse(t); if (o === undefined) o = tryParse(loose(t));
+  if (o === undefined) { const c = gCleanPasted(t); o = tryParse(c); if (o === undefined) o = tryParse(loose(c)); if (o === undefined) t = c; } /* copied from a chat page: &#x20; &quot; … and markdown backslashes */
+  if (o === undefined) {
+    let pos = -1, line = 0, col = 0; try { JSON.parse(t); } catch (e) { const m = String(e && e.message).match(/position (\d+)/), ff = String(e && e.message).match(/line (\d+) column (\d+)/); if (m) pos = +m[1]; else if (ff) { line = +ff[1]; col = +ff[2]; } }
+    if (pos >= 0) { const before = t.slice(0, pos).split('\n'); line = before.length; col = before[before.length - 1].length + 1; }
+    if (line) {
+      const lt = (t.split('\n')[line - 1] || '').trim(), at = lt.length > 90 ? lt.slice(Math.max(0, col - 50), col + 40) : lt;
+      throw err2('The JSON cannot be read at line ' + line + ', character ' + col + ' (counting from the first {): “' + at + '” — a comma, quote or bracket is wrong there, or it was cut off. Ask the AI to return it again, complete.',
+        'อ่าน JSON ไม่ได้ที่บรรทัด ' + line + ' ตัวที่ ' + col + ' (นับจาก { ตัวแรก): “' + at + '” — เครื่องหมาย , " หรือวงเล็บตรงนั้นผิด หรือถูกตัด ให้บอก AI ส่งมาใหม่ให้ครบ');
+    }
+    throw err2('The JSON cannot be read (a comma, quote or bracket is wrong, or it was cut off). Ask the AI to return it again, complete.', 'อ่าน JSON ไม่ได้ (ผิดที่เครื่องหมาย , " หรือวงเล็บ หรือถูกตัด) ให้บอก AI ส่งมาใหม่ให้ครบ');
+  }
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw err2('The JSON must be one object with “stories”.', 'JSON ต้องเป็น object เดียวที่มี “stories”');
   return o;
 }
@@ -1435,6 +1497,7 @@ function gNormalize(o) {
       if (c.matrix && typeof c.matrix === 'object' && !Array.isArray(c.matrix)) Object.keys(c.matrix).forEach((k) => { const m = gMark(c.matrix[k]); cs.matrix[k] = m || '?' + String(c.matrix[k]).slice(0, 12); });
       st.cases.push(cs);
     });
+    if (Array.isArray(s.coverage)) st.coverage = s.coverage.slice(0, 400).filter((c) => c && typeof c === 'object' && gStr(c.item)).map((c) => ({ item: gStr(c.item).slice(0, 200), from: gStr(c.from).slice(0, 200), cases: gList(c.cases).map((x) => String(x).trim()).filter(Boolean).slice(0, 60) }));
     out.stories.push(st);
   });
   return out;
@@ -1458,7 +1521,7 @@ function gValidate(norm, items, opt) {
     if (!s.cases.length) { add('err', 'case.none', { story: k }); return; }
     const spec = opt.mx ? s.matrix : null, valKeys = new Set(), valInfo = new Map();
     if (opt.mx) {
-      if (!s.matrix.groups.length) add('err', 'matrix.none', { story: k });
+      if (!s.matrix.groups.length) add('warn', it.src.some((x) => x.slot === 'spec' && !x.off) || G.shared.some((x) => !x.off) ? 'matrix.none' : 'matrix.nospec', { story: k }); /* a Story with nothing to split (defect retest, technical) may have no Matrix: told, not blocked */
       s.matrix.groups.forEach((g) => g.params.forEach((p) => p.values.forEach((v) => {
         valKeys.add(v.key); valInfo.set(v.key, { g, p, v });
         if (textW(p.values.length === 1 ? one1(p, v) : v.label) > G_LONG.label) add('warn', 'matrix.label', { story: k, key: v.key });
@@ -1466,7 +1529,7 @@ function gValidate(norm, items, opt) {
         if (/request/i.test(g.title) && !pdf) { const nm = p.name.replace(/\s*\((?:m|o|c)\)\s*$/i, '').trim(); if (nm && !textL.includes(nm.toLowerCase())) add('warn', 'matrix.field', { story: k, key: v.key, n: nm }); }
       })));
     }
-    const ids = new Map(), covered = new Set(), usedKeys = new Set();
+    const ids = new Map(), covered = new Set(), usedKeys = new Set(), noMark = [];
     s.cases.forEach((c, ci) => {
       const o = { story: k, id: c.id };
       if (ids.has(c.id)) add('err', 'case.dupid', o); ids.set(c.id, 1);
@@ -1498,7 +1561,7 @@ function gValidate(norm, items, opt) {
         marks.forEach((n) => { if (!labels.has(n)) add('err', 'cp.label', Object.assign({ n }, o)); });
         if (marks.size) labels.forEach((n) => { if (!marks.has(n)) add('warn', 'cp.mark', Object.assign({ n }, o)); });
         else if (labels.size > 1) add('warn', 'cp.nomark', o);
-        if (!keys.length) add('warn', 'matrix.empty', o);
+        if (!keys.length && s.matrix.groups.length) noMark.push(c.id);
       }
       /* too long to read quickly */
       if (c.description.length > G_LONG.description) add('warn', 'long', Object.assign({ f: 'Description' }, o));
@@ -1506,11 +1569,22 @@ function gValidate(norm, items, opt) {
       /* nearly the same as an earlier case */
       for (let j = 0; j < ci; j++) { const p = s.cases[j]; if (gNorm(p.description) === gNorm(c.description) || (gJacc(p.description, c.description) >= 0.9 && gJacc(p.steps.join(' '), c.steps.join(' ')) >= 0.9)) { add('warn', 'case.near', Object.assign({ other: p.id }, o)); break; } }
     });
+    if (noMark.length) add('warn', 'matrix.empty', { story: k, n: noMark.length, ids: noMark }); /* one line for the Story, not one per case */
     /* every AC has a case */
     if (mode === 'feature') gAcNums(text).forEach((n) => { if (!covered.has(n)) add('err', 'ac.none', { story: k, n }); });
     if (mode === 'tech' && /suggested\s+testing\s+approach/i.test(text) && !s.cases.some((c) => /suggested\s+testing/i.test(c.source))) add('warn', 'scope.sta', { story: k });
     if (s.cases.length > 60) add('warn', 'case.many', { story: k, n: s.cases.length });
     s._uncovered = opt.mx ? [...valKeys].filter((x) => !covered.has('m:' + x)) : [];
+    if (s._uncovered.length) add('warn', 'matrix.uncovered', { story: k, n: s._uncovered.length, keys: s._uncovered.slice(0, 6) });
+    /* coverage: every testable item of every source has a case; every API spec file of the Story is used */
+    const own = (x) => gNorm(x).replace(/^\[|\]$/g, '').replace(/^(api spec|user story|spec \/ design|other[^—]*)\s*—\s*/, '');
+    if (!s.coverage) add('warn', 'cov.none', { story: k });
+    else {
+      const ids2 = new Set(s.cases.map((c) => c.id)), noCase = s.coverage.filter((c) => !c.cases.some((x) => ids2.has(x)));
+      if (noCase.length) add('warn', 'cov.case', { story: k, n: noCase.length, items: noCase.slice(0, 3).map((c) => c.item + (c.cases.length ? ' (' + c.cases.join(', ') + ')' : '')) });
+      const froms = s.coverage.map((c) => own(c.from));
+      it.src.filter((q) => q.slot === 'spec' && !q.off && q.kind !== 'pdf' && q.name).forEach((q) => { const nm = own(q.name); if (!froms.some((x) => x && (x.includes(nm) || nm.includes(x)))) add('warn', 'cov.src', { story: k, n: q.name }); });
+    }
   });
   return f;
 }
@@ -1533,23 +1607,31 @@ const G_MSG = {
   'num.input': (f) => L(f.story + ' · ' + f.id + ': the number ' + f.n + ' in Expected comes only from this case’s own test data, not from the Story / Spec.', f.story + ' · ' + f.id + ': เลข ' + f.n + ' ใน Expected มาจาก test data ของเคสนี้เท่านั้น ไม่ได้มาจาก Story / Spec'),
   'num.pdf': (f) => L(f.story + ' · ' + f.id + ': the number ' + f.n + ' cannot be checked — the spec is a PDF this page does not read.', f.story + ' · ' + f.id + ': เช็กเลข ' + f.n + ' ไม่ได้ — spec เป็น PDF ที่เว็บไม่ได้อ่าน'),
   'long': (f) => L(f.story + ' · ' + f.id + ': “' + f.f + '” is long — shorten it.', f.story + ' · ' + f.id + ': “' + f.f + '” ยาว — ควรตัดให้สั้น'),
-  'matrix.none': (f) => L(f.story + ': no Test Coverage Matrix in the answer.', f.story + ': คำตอบไม่มี Test Coverage Matrix'),
+  'matrix.none': (f) => L(f.story + ': the answer has no Test Coverage Matrix although an API spec was given — this Story’s sheet will have no Matrix columns. Check the cases, or generate again.', f.story + ': คำตอบไม่มี Test Coverage Matrix ทั้งที่มี API spec — sheet ของ Story นี้จะไม่มีคอลัมน์ Matrix ตรวจเคส หรือสร้างใหม่อีกครั้ง'),
+  'matrix.nospec': (f) => L(f.story + ': no API spec was given and the Story has nothing to split, so there is no Test Coverage Matrix — the cases come from the Story text only. Review them (add the API spec and generate again if it needs a Matrix).', f.story + ': ไม่มี API spec และ Story ไม่มีเงื่อนไขให้แบ่ง จึงไม่มี Test Coverage Matrix — เคสมาจากข้อความ Story อย่างเดียว ให้ตรวจเคส (ถ้าต้องมี Matrix ให้เพิ่ม API spec แล้วสร้างใหม่)'),
   'matrix.dupkey': (f) => L(f.story + ': matrix key “' + f.key + '” is used twice.', f.story + ': key “' + f.key + '” ของ matrix ซ้ำ'),
   'matrix.label': (f) => L(f.story + ': matrix label of “' + f.key + '” is long — it will be cut in the header.', f.story + ': label “' + f.key + '” ของ matrix ยาว — หัวคอลัมน์จะถูกตัด'),
   'matrix.code': (f) => L(f.story + ': “' + f.key + '” has the code ' + f.n + ' which is not in the Story / Spec.', f.story + ': “' + f.key + '” มี code ' + f.n + ' ที่ไม่มีใน Story / Spec'),
   'matrix.field': (f) => L(f.story + ': the field “' + f.n + '” is not found in the Story / Spec.', f.story + ': ไม่พบ field “' + f.n + '” ใน Story / Spec'),
   'matrix.key': (f) => L(f.story + ' · ' + f.id + ': marks “' + f.key + '” which is not a column of the matrix.', f.story + ' · ' + f.id + ': มาร์ก “' + f.key + '” ที่ไม่มีเป็นคอลัมน์ใน matrix'),
   'matrix.mark': (f) => L(f.story + ' · ' + f.id + ': the mark “' + f.v + '” on “' + f.key + '” must be x, x1 or x2.', f.story + ' · ' + f.id + ': เครื่องหมาย “' + f.v + '” ที่ “' + f.key + '” ต้องเป็น x, x1 หรือ x2'),
+  'matrix.uncovered': (f) => L(f.story + ': ' + f.n + (f.n === 1 ? ' value' : ' values') + ' of the Test Coverage Matrix ' + (f.n === 1 ? 'has' : 'have') + ' no case (' + f.keys.join(', ') + (f.n > f.keys.length ? ' …' : '') + ') — add the cases.', f.story + ': ค่าใน Test Coverage Matrix ' + f.n + ' ค่ายังไม่มีเคส (' + f.keys.join(', ') + (f.n > f.keys.length ? ' …' : '') + ') — เพิ่มเคส'),
+  'cov.none': (f) => L(f.story + ': the answer has no coverage list — every testable item of every source (AC, API, field rule, status / code) with its cases.', f.story + ': คำตอบไม่มีรายการ coverage — ทุกข้อที่ต้องเทสของทุกแหล่งข้อมูล (AC, API, field rule, status / code) พร้อมเคสของแต่ละข้อ'),
+  'cov.case': (f) => L(f.story + ': ' + f.n + ' coverage ' + (f.n === 1 ? 'item has' : 'items have') + ' no case: ' + f.items.join(' · ') + ' — add the cases.', f.story + ': coverage ' + f.n + ' ข้อยังไม่มีเคส: ' + f.items.join(' · ') + ' — เพิ่มเคส'),
+  'cov.src': (f) => L(f.story + ': the API spec “' + f.n + '” is not covered by any case — add the cases for it.', f.story + ': API spec “' + f.n + '” ยังไม่มีเคสครอบคลุม — เพิ่มเคสของไฟล์นี้'),
   'matrix.unused': (f) => L(f.story + ' · ' + f.id + ': has matrix marks, but this layout has no matrix — they are ignored.', f.story + ' · ' + f.id + ': มีเครื่องหมาย matrix แต่ layout นี้ไม่มี matrix — ไม่ถูกใช้'),
-  'matrix.empty': (f) => L(f.story + ' · ' + f.id + ': no matrix mark.', f.story + ' · ' + f.id + ': ไม่มีเครื่องหมายใน matrix'),
+  'matrix.empty': (f) => { const ids = f.ids || [f.id], list = ids.length <= 6 ? ids.join(', ') : ids.slice(0, 3).join(', ') + ' … ' + ids[ids.length - 1], n = f.n || ids.length;
+    return L(f.story + ': ' + n + (n === 1 ? ' case has' : ' cases have') + ' no Matrix mark (' + list + ') — mark the values each case tests (x, x1, x2), or review them.', f.story + ': ' + n + ' เคสไม่มีเครื่องหมายใน Matrix (' + list + ') — มาร์กค่าที่แต่ละเคสทดสอบ (x, x1, x2) หรือตรวจเคสเหล่านี้'); },
   'cp.label': (f) => L(f.story + ' · ' + f.id + ': marked x' + f.n + ' but Expected has no [CP' + f.n + '].', f.story + ' · ' + f.id + ': มาร์ก x' + f.n + ' แต่ Expected ไม่มี [CP' + f.n + ']'),
   'cp.mark': (f) => L(f.story + ' · ' + f.id + ': Expected has [CP' + f.n + '] but the matrix has no x' + f.n + '.', f.story + ' · ' + f.id + ': Expected มี [CP' + f.n + '] แต่ matrix ไม่มี x' + f.n),
   'cp.nomark': (f) => L(f.story + ' · ' + f.id + ': several [CP] checkpoints, but the matrix has no x1 / x2.', f.story + ' · ' + f.id + ': มีหลาย [CP] แต่ matrix ไม่มี x1 / x2')
 };
 const gFindText = (f) => (G_MSG[f.code] ? G_MSG[f.code](f) : f.code);
 const gErrs = (fs) => fs.filter((x) => x.lvl === 'err');
+const G_FIXABLE = new Set(['cov.none', 'cov.case', 'cov.src', 'matrix.uncovered', 'matrix.empty', 'matrix.none']); /* notes about coverage the AI is asked once to complete */
+const gToFix = (fs) => fs.filter((x) => x.lvl === 'err' || G_FIXABLE.has(x.code));
 /* back to the shape of the schema (what the review pack carries) */
-const gToJson = (norm) => ({ version: 1, language: G.lang, stories: norm.stories.map((s) => Object.assign({ key: s.key, mode: s.mode }, gWithMatrix() ? { matrix: s.matrix } : {}, { cases: s.cases.map((c) => Object.assign({ id: c.id, description: c.description, preconditionData: c.preconditionData, steps: c.steps, expected: c.expected, priority: c.priority, positiveNegative: c.positiveNegative, validateVerify: c.validateVerify, errorHandling: c.errorHandling, source: c.source, inferred: c.inferred, baComment: c.baComment }, gWithMatrix() ? { matrix: c.matrix } : {})) })) });
+const gToJson = (norm) => ({ version: 1, language: G.lang, stories: norm.stories.map((s) => Object.assign({ key: s.key, mode: s.mode }, gWithMatrix() ? { matrix: s.matrix } : {}, { cases: s.cases.map((c) => Object.assign({ id: c.id, description: c.description, preconditionData: c.preconditionData, steps: c.steps, expected: c.expected, priority: c.priority, positiveNegative: c.positiveNegative, validateVerify: c.validateVerify, errorHandling: c.errorHandling, source: c.source, inferred: c.inferred, baComment: c.baComment }, gWithMatrix() ? { matrix: c.matrix } : {})) }, s.coverage ? { coverage: s.coverage } : {})) });
 const gFixPrompt = (fs) => (G.lang === 'th'
   ? 'JSON ที่คุณส่งมามีปัญหาตามรายการนี้ แก้แล้วส่ง JSON ฉบับเต็มกลับมา รูปแบบเดิม ตอบเป็น JSON อย่างเดียว:\n'
   : 'The JSON you returned has these problems. Fix them and return the FULL corrected JSON in the same shape, JSON only:\n') + fs.map((x, i) => (i + 1) + '. ' + gFindText(x)).join('\n');
@@ -1588,7 +1670,7 @@ function gApply(after, items) {
 /* ---- Step 6: the page (settings + sources → Data pack ① → checks → Data pack ② → differences → review + approval → Excel) ---- */
 const G_MODES = () => [['feature', L('Feature — from the acceptance criteria (AC)', 'Feature — อิง AC')], ['tech', L('Technical-Regression — no AC, stay in the scope the Story sets', 'Technical-Regression — ไม่มี AC อยู่ในขอบเขตที่ Story กำหนด')]];
 const gKindName = (k) => ({ jira: 'Jira', attachment: L('Attachment', 'ไฟล์แนบ'), confluence: 'Confluence', docx: 'Word', xlsx: 'Excel', csv: 'CSV', html: L('Jira Word export', 'Jira Word export'), text: L('Text', 'ข้อความ'), pdf: 'PDF' })[k] || k;
-const gUnavailable = () => (S.job !== 'new' ? 'job' : curTpl() ? 'tpl' : S.blocks.length && comboMap(chosen()).size ? 'combo' : '');
+const gUnavailable = () => (S.job !== 'ai' ? 'job' : curTpl() ? 'tpl' : S.blocks.length && comboMap(chosen()).size ? 'combo' : '');
 const gBatchSize = () => Math.max(1, Math.min(5, +G.batch || 3));
 const gBatches = () => { const out = []; for (let i = 0; i < G.items.length; i += gBatchSize()) out.push(G.items.slice(i, i + gBatchSize())); return out; };
 const gItemOf = (k) => G.items.find((x) => x.key === k);
@@ -1605,10 +1687,10 @@ function gSync() {
   if (G.sig !== undefined && G.sig !== sig) { if (G.stage === 'p1') gReset(true); G.approved = false; if (!G.done.size && G.stage === 'review') G.stage = 'setup'; }
   G.sig = sig; if (G.bi >= gBatches().length) G.bi = 0;
 }
-function gReset(toSetup) { if (G.gen) { const g = G.gen; G.gen = null; clearInterval(G.genTimer); g.ctl.abort(); } G.genLast = null; G.stage = 'setup'; G.p1 = G.raw1 = G.p2 = G.raw2 = ''; G.c1 = G.c2 = null; G.f1 = []; G.f2 = []; G.diff = []; G.approved = false; if (toSetup) G.bi = 0; }
+function gReset(toSetup) { if (G.all) { const r = G.all; G.all = null; clearInterval(G.allTimer); r.ctl.abort(); } G.allLast = null; if (G.gen) { const g = G.gen; G.gen = null; clearInterval(G.genTimer); g.ctl.abort(); } G.genLast = null; G.stage = 'setup'; G.p1 = G.raw1 = G.p2 = G.raw2 = ''; G.c1 = G.c2 = null; G.f1 = []; G.f2 = []; G.diff = []; G.approved = false; if (toSetup) G.bi = 0; }
 function gResetAll() { G.done.clear(); G.excl.clear(); gReset(true); }
-async function gCopy(text, msgId, ta) {
-  try { await navigator.clipboard.writeText(text); if (ta) ta.hidden = true; setMsg('#' + msgId, 'ok', () => L('Copied. Now paste it into the AI chat and send it.', 'คัดลอกแล้ว ไปวางในแชต AI แล้วกดส่ง')); }
+async function gCopy(text, msgId, ta, opened) {
+  try { await navigator.clipboard.writeText(text); if (ta) ta.hidden = true; setMsg('#' + msgId, 'ok', () => (opened ? L('Copied — ' + opened + ' opened in a new tab: paste it there (Ctrl+V, or Cmd+V on a Mac) and send it, then copy its whole answer back here.', 'คัดลอกแล้ว — เปิด ' + opened + ' ในแท็บใหม่แล้ว: วางที่นั่น (Ctrl+V หรือ Cmd+V บน Mac) แล้วกดส่ง จากนั้นคัดลอกคำตอบทั้งหมดกลับมาวางที่นี่') : L('Copied. Now paste it into the AI chat and send it.', 'คัดลอกแล้ว ไปวางในแชต AI แล้วกดส่ง'))); }
   catch (e) { if (ta) { ta.hidden = false; ta.focus(); ta.select(); } setMsg('#' + msgId, 'warn', () => L('The browser did not allow copying. The text is shown below: it is selected, press Ctrl+C (Cmd+C on a Mac).', 'เบราว์เซอร์ไม่อนุญาตให้คัดลอก จึงแสดงข้อความด้านล่างและเลือกไว้แล้ว กด Ctrl+C (Mac: Cmd+C)')); }
 }
 const gBtn = (id, text, fn, cls) => h('button', Object.assign({ type: 'button', onclick: fn }, id ? { id } : {}, cls ? { class: cls } : {}), text);
@@ -1627,12 +1709,30 @@ async function gAddUrl(it, url) {
   catch (e) { it.err = L('Could not read that page: ', 'อ่านหน้านั้นไม่ได้: ') + (e && e.code === 'bad_link' ? L('use a Confluence page link of the same Jira site', 'ใช้ลิงก์หน้า Confluence ของ site Jira เดียวกัน') : explain(e, L('that page', 'หน้านั้น')).text); }
   renderStep6();
 }
+/* many Stories at once: a file goes to the Story whose key is in its name; nothing is guessed for a name without a key */
+async function gBulkFiles(fs) {
+  const keyOf = (name) => { const n = name.toUpperCase(); let best = null; G.items.forEach((it) => { const k = it.key.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('-', '[-_ ]?'); if (new RegExp('(^|[^A-Z0-9])' + k + '(?![0-9])').test(n) && (!best || it.key.length > best.key.length)) best = it; }); return best; };
+  const none = []; let n = 0;
+  for (const f of fs) { const it = keyOf(f.name); if (!it) { none.push(f.name); continue; } await gAddFile(it, /spec|api|swagger|openapi|postman|\.ya?ml$|\.json$/i.test(f.name) ? 'spec' : 'story', f); n++; }
+  renderStep6();
+  setMsg('#g6BulkMsg', none.length ? 'warn' : 'ok', () => L(pl(n, 'file was', 'files were') + ' added to their Stories.' + (none.length ? ' Not added (no Story key in the name): ' + none.join(', ') + ' — add them to a Story or to Shared by every Story.' : ''), n + ' ไฟล์ถูกเพิ่มเข้า Story ของมันแล้ว' + (none.length ? ' ไม่ได้เพิ่ม (ชื่อไฟล์ไม่มี Story key): ' + none.join(', ') + ' — เพิ่มเองที่ Story หรือที่ ใช้ร่วมกันทุก Story' : '')));
+}
+function gBulkDrop() {
+  const has = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  return { ondragover: (e) => { if (!has(e)) return; e.preventDefault(); e.currentTarget.classList.add('drop'); }, ondragleave: (e) => e.currentTarget.classList.remove('drop'), ondrop: async (e) => { if (!has(e)) return; e.preventDefault(); e.currentTarget.classList.remove('drop'); await gBulkFiles([...e.dataTransfer.files]); } };
+}
+/* drop files on a place for sources: they are read like files chosen with "Add files" */
+function gDropOn(it, slot) {
+  const has = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  return { ondragover: (e) => { if (!has(e)) return; e.preventDefault(); e.currentTarget.classList.add('drop'); }, ondragleave: (e) => e.currentTarget.classList.remove('drop'),
+    ondrop: async (e) => { if (!has(e)) return; e.preventDefault(); e.currentTarget.classList.remove('drop'); const fs = [...e.dataTransfer.files]; for (const f of fs) await gAddFile(it, slot, f); } };
+}
 function gAddControls(it, slot) {
   const tgt = it || G, fid = 'g6f-' + (it ? it.key : 'all') + '-' + slot, pasteId = 'g6t-' + (it ? it.key : 'all') + '-' + slot;
   const file = h('input', { type: 'file', id: fid, hidden: true, accept: '.docx,.xlsx,.csv,.txt,.md,.html,.htm,.doc,.pdf', multiple: true, 'aria-label': L('Add a file', 'เพิ่มไฟล์'), onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; for (const f of fs) await gAddFile(it, slot, f); } });
   const ta = h('textarea', { id: pasteId, rows: '4', placeholder: L('Paste the text here', 'วางข้อความที่นี่'), 'aria-label': L('Text to add', 'ข้อความที่จะเพิ่ม') });
   const box = h('div', { class: 'g6-paste', hidden: true }, ta, h('div', { class: 'row' }, gBtn(pasteId + 'ok', L('Add this text', 'เพิ่มข้อความนี้'), () => { const t = gClip(ta.value); if (!t) { ta.focus(); return; } gAdd(it, slot, { kind: 'text', name: L('Pasted text', 'ข้อความที่วาง'), text: t }); tgt.err = ''; if (it) it.mode = it.mode || gDefaultMode(gSrcText(it)); renderStep6(); }), gBtn(null, L('Cancel', 'ยกเลิก'), () => { box.hidden = true; }, 'ghost')));
-  const row = h('div', { class: 'row g6-add' }, h('button', { type: 'button', class: 'ghost', onclick: () => file.click() }, L('Add a file', 'เพิ่มไฟล์')), file, h('button', { type: 'button', class: 'ghost', onclick: () => { box.hidden = !box.hidden; if (!box.hidden) ta.focus(); } }, L('Paste text', 'วางข้อความ')));
+  const row = h('div', { class: 'row g6-add' }, h('button', { type: 'button', class: 'ghost', onclick: () => file.click() }, L('Add files', 'เพิ่มไฟล์ (หลายไฟล์ได้)')), file, h('button', { type: 'button', class: 'ghost', onclick: () => { box.hidden = !box.hidden; if (!box.hidden) ta.focus(); } }, L('Paste text', 'วางข้อความ')));
   if (it && slot === 'spec') {
     const u = h('input', { type: 'text', id: 'g6u-' + it.key, placeholder: L('Confluence page link (same Jira site)', 'ลิงก์หน้า Confluence (site Jira เดียวกัน)'), 'aria-label': L('Confluence page link', 'ลิงก์หน้า Confluence'), size: '34', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (u.value.trim()) gAddUrl(it, u.value.trim()); } } });
     row.append(u, h('button', { type: 'button', class: 'ghost', onclick: () => { if (u.value.trim()) gAddUrl(it, u.value.trim()); else u.focus(); } }, L('Read the link', 'อ่านลิงก์')));
@@ -1668,34 +1768,49 @@ function gItemView(it) {
   slots.forEach(([id, name]) => {
     const list = it.src.filter((s) => s.slot === id), live = list.filter((s) => !s.off).length;
     const st = live ? '✅ ' + pl(live, L('source', 'แหล่ง'), L('sources', 'แหล่ง')) : id === 'other' ? '' : id === 'spec' && api ? L('⚠ nothing yet — add the API spec, or leave it: more cases will be marked Inferred', '⚠ ยังไม่มี — เพิ่ม API spec หรือปล่อยไว้: เคสจะถูกมาร์ก Inferred มากขึ้น') : L('⚠ nothing yet', '⚠ ยังไม่มี');
-    kids.push(h('div', { class: 'g6-slot' }, h('div', { class: 'g6-sh' }, h('b', { text: name }), h('span', { class: 'hint', text: st })), list.length ? h('ul', { class: 'g6-list' }, ...list.map((s) => gSrcLine(it, s))) : null, gAddControls(it, id)));
+    kids.push(h('div', Object.assign({ class: 'g6-slot', 'data-slot': id }, gDropOn(it, id)), h('div', { class: 'g6-sh' }, h('b', { text: name }), h('span', { class: 'hint', text: st })), list.length ? h('ul', { class: 'g6-list' }, ...list.map((s) => gSrcLine(it, s))) : null, gAddControls(it, id)));
   });
   if (it.err) kids.push(h('p', { class: 'g6-note bad', role: 'alert', text: it.err }));
-  const open = it.open != null ? it.open : (!it.busy && it.gathered && !live0) || !!it.err || (!it.gathered && !(S.source === 'jira' && S.mcp));
+  const open = it.open != null ? it.open : G.items.length <= 5 && ((!it.busy && it.gathered && !live0) || !!it.err || (!it.gathered && !(S.source === 'jira' && S.mcp))); /* many Stories: every card starts folded */
   return h('details', Object.assign({ class: 'g6-item', 'data-key': it.key, ontoggle: (e) => { it.open = e.target.open; } }, open ? { open: '' } : {}), sum, h('div', { class: 'g6-ib' }, ...kids));
 }
 function gSharedView() {
   const list = G.shared;
-  return h('div', { class: 'g6-item g6-shared' }, h('div', { class: 'g6-ih' }, h('b', { text: L('Shared by every Story', 'ใช้ร่วมกันทุก Story') }), h('span', { class: 'hint', text: L('One file everyone uses (for example the spec of one API) — add it once.', 'ไฟล์ที่ใช้ร่วมกัน (เช่น spec ของ API เส้นเดียว) — เพิ่มครั้งเดียว') })),
+  return h('div', Object.assign({ class: 'g6-item g6-shared' }, gDropOn(null, 'spec')), h('div', { class: 'g6-ih' }, h('b', { text: L('Shared by every Story', 'ใช้ร่วมกันทุก Story') }), h('span', { class: 'hint', text: L('One file everyone uses (for example the spec of one API) — add it once.', 'ไฟล์ที่ใช้ร่วมกัน (เช่น spec ของ API เส้นเดียว) — เพิ่มครั้งเดียว') })),
     list.length ? h('ul', { class: 'g6-list' }, ...list.map((s) => gSrcLine(null, s))) : null, gAddControls(null, 'spec'), G.err ? h('p', { class: 'g6-note bad', role: 'alert', text: G.err }) : null);
 }
 
 /* ---- the settings and the list of Stories ---- */
 function gViewSetup() {
   const mx = gWithMatrix(), nb = gBatches().length, kids = [];
-  if (S.local) kids.push(aiCard());
+  if (S.local) kids.push(aiCard()); else if (S.sample) kids.push(aiCardClaudeAi());
   const lang = (v, t) => h('label', { class: 'g6-opt' }, h('input', { type: 'radio', name: 'g6lang', value: v, checked: G.lang === v, onchange: () => { G.lang = v; G.p1 = ''; } }), h('span', { text: t }));
   kids.push(h('div', { class: 'row g6-set' },
     h('span', { class: 'flabel', text: L('Language of the cases', 'ภาษาของเคส') }), lang('th', L('Thai', 'ไทย')), lang('en', L('English', 'อังกฤษ')),
-    h('label', { for: 'g6depth', class: 'flabel', text: L('Depth', 'ความลึก') }), h('select', { id: 'g6depth', onchange: (e) => { G.depth = e.target.value; G.p1 = ''; } }, ...G_DEPTHS.map(([v, en]) => h('option', { value: v, selected: G.depth === v, text: en }))),
-    h('label', { for: 'g6batch', class: 'flabel', text: L('Stories per batch', 'จำนวน Story ต่อชุด') }), h('select', { id: 'g6batch', onchange: (e) => { G.batch = +e.target.value; G.p1 = ''; gResetAll(); renderStep6(); } }, ...[1, 2, 3, 4, 5].map((n) => h('option', { value: String(n), selected: gBatchSize() === n, text: String(n) })))));
-  kids.push(h('p', { class: 'hint', id: 'g6sumline', text: pl(G.items.length, L('Story', 'Story'), L('Stories', 'Story')) + ' → ' + pl(nb, L('batch', 'ชุด'), L('batches', 'ชุด')) + ' · ' + (mx ? L('API layout: the Test Coverage Matrix is built from each Story / Spec', 'layout API: สร้าง Test Coverage Matrix จากแต่ละ Story / Spec') : L('This layout has no Test Coverage Matrix', 'layout นี้ไม่มี Test Coverage Matrix')) + ' · ' + L('Summary format: ', 'รูปแบบ Summary: ') + (ovOn() ? L('Standard + Overview', 'มาตรฐาน + Overview') : L('Standard', 'มาตรฐาน')) + L(' (chosen in step 2)', ' (เลือกในขั้นที่ 2)') }));
+    h('label', { for: 'g6depth', class: 'flabel', text: L('Depth', 'ความลึก') }), h('select', { id: 'g6depth', onchange: (e) => { G.depth = e.target.value; G.p1 = ''; } }, ...G_DEPTHS.map(([v, en]) => h('option', { value: v, selected: G.depth === v, text: en })))));
+  const direct = aiOn() && !G.manual, left = gAllTodo().length;
+  const batchSel = () => h('label', { class: 'g6-opt g6-bsz' }, h('span', { text: L('Stories per batch', 'จำนวน Story ต่อชุด') }), h('select', { id: 'g6batch', onchange: (e) => { G.batch = +e.target.value; G.p1 = ''; gResetAll(); renderStep6(); } }, ...[1, 2, 3, 4, 5].map((n) => h('option', { value: String(n), selected: gBatchSize() === n, text: String(n) }))));
+  kids.push(h('p', { class: 'hint', id: 'g6sumline', text: pl(G.items.length, L('Story', 'Story'), L('Stories', 'Story')) + ' → ' + (direct ? L('each Story is sent on its own', 'ส่งทีละ Story') : pl(nb, L('batch', 'ชุด'), L('batches', 'ชุด'))) + ' · ' + (mx ? L('API layout: the Test Coverage Matrix is built from each Story / Spec', 'layout API: สร้าง Test Coverage Matrix จากแต่ละ Story / Spec') : L('This layout has no Test Coverage Matrix', 'layout นี้ไม่มี Test Coverage Matrix')) + ' · ' + L('Summary format: ', 'รูปแบบ Summary: ') + (ovOn() ? L('Standard + Overview', 'มาตรฐาน + Overview') : L('Standard', 'มาตรฐาน')) + L(' (chosen in step 2)', ' (เลือกในขั้นที่ 2)') }));
   if (G.done.size) kids.push(h('p', { class: 'hint', text: L('Accepted so far: ', 'ยอมรับแล้ว: ') + [...G.done.keys()].join(', ') }));
+  { const need = G.items.filter((x) => !x.busy && (x.gathered || S.source !== 'jira') && !x.src.some((q) => !q.off) && !G.shared.some((q) => !q.off));
+    if (need.length && G.items.length > 1) kids.push(h('p', { class: 'g6-note', id: 'g6Need' }, h('span', { text: '⚠ ' + L(pl(need.length, 'Story needs', 'Stories need') + ' a User Story or an API spec: ', need.length + ' Story ยังไม่มี User Story หรือ API Spec: ') + need.slice(0, 8).map((x) => x.key).join(', ') + (need.length > 8 ? ' …' : '') + ' ' }),
+      gBtn('g6NeedGo', L('Show the first', 'ไปที่ Story แรก'), () => { const d = item6(need[0].key); if (d) { d.open = true; need[0].open = true; d.scrollIntoView({ block: 'start' }); const b = d.querySelector('.g6-add button'); if (b) b.focus({ preventScroll: true }); } }, 'link'))); }
   kids.push(h('div', { class: 'row g6-rd' }, h('span', { id: 'g6readst', class: 'hint', 'aria-live': 'polite', text: gReadStatus() }), gBtn('g6Read', L('Read from Jira again', 'อ่านจาก Jira ใหม่'), () => { G.items.forEach((x) => { x.gathered = false; x.src = x.src.filter((q) => !q.auto); x.notes = []; }); renderStep6(); }, 'ghost')));
+  if (G.items.length > 1) { const bf = h('input', { type: 'file', id: 'g6Bulk', hidden: true, multiple: true, accept: '.docx,.xlsx,.csv,.txt,.md,.html,.htm,.doc,.pdf', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; await gBulkFiles(fs); } });
+    kids.push(h('div', Object.assign({ class: 'g6-bulk' }, gBulkDrop()), h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: () => bf.click() }, L('Add files for many Stories', 'เพิ่มไฟล์ของหลาย Story พร้อมกัน')), bf,
+      h('span', { class: 'hint', text: L('or drop them here — each file goes to the Story whose key is in its name (PAY-12 spec.yaml → PAY-12, API spec); a name with spec / api / swagger / openapi goes to API spec, others to User story.', 'หรือลากมาวางที่นี่ — แต่ละไฟล์เข้า Story ที่มี key อยู่ในชื่อไฟล์ (PAY-12 spec.yaml → PAY-12, API spec) ชื่อที่มี spec / api / swagger / openapi เข้า API spec นอกนั้นเข้า User story') })), h('div', { id: 'g6BulkMsg' }))); }
   G.items.forEach((it) => kids.push(gItemView(it)));
   kids.push(gSharedView());
-  kids.push(h('div', { class: 'row g6-go' }, gBtn('g6Start', (aiOn() && !G.manual ? L('Generate with AI', 'สร้างด้วย AI') : L('Prepare the request for the AI', 'เตรียมคำขอสำหรับ AI')) + (nb > 1 ? L(' — batch ', ' — ชุดที่ ') + (G.bi + 1) + L(' of ', ' จาก ') + nb : ''), gStart), G.done.size ? gBtn('g6ToReview', L('Go to the review (' + G.done.size + ' accepted)', 'ไปหน้ารีวิว (ยอมรับแล้ว ' + G.done.size + ')'), () => { G.stage = 'review'; renderStep6(); }, 'ghost') : null));
-  kids.push(h('div', { id: 's6msg' }));
+  const act = [];
+  if (direct) {
+    act.push(h('div', { class: 'row g6-once' }, h('label', { for: 'g6AtOnce', class: 'flabel', text: L('Stories at the same time', 'ทำพร้อมกัน (Story)') }), h('select', { id: 'g6AtOnce', onchange: (e) => { try { localStorage.setItem('qaws.aiAtOnce', e.target.value); } catch (x) { /* this visit only */ } } }, ...[1, 2, 3, 4, 5, 6].map((n) => h('option', { value: String(n), selected: n === gAtOnce(), text: String(n) }))),
+      h('span', { class: 'hint', text: L('More is faster; if the AI asks to slow down, the page waits and goes on by itself.', 'มากขึ้นเร็วขึ้น ถ้า AI ขอให้ช้าลง เว็บจะรอแล้วทำต่อเอง') })));
+    act.push(h('p', { class: 'g6-note', id: 'g6Kept', hidden: true }, h('span', { class: 'g6-keptt' }), ' ', gBtn('g6Forget', L('Forget them', 'ลบที่เก็บไว้'), async () => { await gKeptForget(); gKeptPaint(); }, 'link')));
+    queueMicrotask(gKeptPaint);
+  }
+  act.push(h('div', { class: 'row g6-go' }, direct ? gBtn('g6All', left === 1 ? L('Generate the Story with ' + AI_NAME(S.ai.provider), 'สร้าง Story นี้ด้วย ' + AI_NAME(S.ai.provider)) : L('Generate all ' + left + ' Stories with ' + AI_NAME(S.ai.provider), 'สร้างทั้งหมด ' + left + ' Story ด้วย ' + AI_NAME(S.ai.provider)), () => gAll()) : null,
+    gBtn('g6Start', (direct ? L('Generate with AI, one batch at a time', 'สร้างด้วย AI ทีละชุด') : L('Prepare the request for the AI', 'เตรียมคำขอสำหรับ AI')) + (nb > 1 ? L(' — batch ', ' — ชุดที่ ') + (G.bi + 1) + L(' of ', ' จาก ') + nb : ''), gStart, direct ? 'ghost' : ''), batchSel(), G.done.size ? gBtn('g6ToReview', L('Go to the review (' + G.done.size + ' accepted)', 'ไปหน้ารีวิว (ยอมรับแล้ว ' + G.done.size + ')'), () => { G.stage = 'review'; renderStep6(); }, 'ghost') : null));
+  kids.push(h('div', { class: 'g6-act' }, ...act, h('div', { id: 's6msg' }))); /* stays at the bottom of the window while the Story list scrolls; its messages with it */
   return kids;
 }
 /* ---- reading the Stories from Jira by itself (up to G_AUTO_MAX in a session; more are read when their batch starts) ---- */
@@ -1711,11 +1826,11 @@ function gPaint(it) {
   const st = $('#g6readst'); if (st) st.textContent = gReadStatus(); const go = $('#g6Start'); if (go) go.disabled = !!G.autoBusy;
 }
 /* the page reads the Stories when the tester reaches step 6 (not when the Stories are pulled): no Jira calls for people who never use this step */
-function g6Near() { const hd = $('#s6 > header'); if (!hd) return false; const r = hd.getBoundingClientRect(); return r.bottom > 0 && r.top < (window.innerHeight || 800) * 0.92; }
+function g6Near() { const hd = $('#s6 > header'); if (!hd) return false; const r = hd.getBoundingClientRect(); return r.bottom > 0 && r.top < (window.innerHeight || 800) * 0.6; } /* the tester scrolled to the AI step (not just glimpsed its header under the Story list) */
 let g6Timer = 0;
 function g6Watch() {
   const el = $('#s6'); if (!el) return; const arrive = () => { clearTimeout(g6Timer); g6Timer = setTimeout(gAutoRead, 400); };
-  if ('IntersectionObserver' in window) new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) arrive(); else clearTimeout(g6Timer); }, { threshold: 0.6 }).observe(el.querySelector('header'));
+  if ('IntersectionObserver' in window) new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) arrive(); else clearTimeout(g6Timer); }, { threshold: 0.6, rootMargin: '0px 0px -40% 0px' }).observe(el.querySelector('header')); /* the same zone as g6Near: the upper 60% of the window */
   el.addEventListener('focusin', (e) => { if (e.target && e.target.id === 'g6Start') return; /* Start reads by itself; disabling it here would swallow the click */ clearTimeout(g6Timer); gAutoRead(true); });
 }
 function gAutoRead(force) {
@@ -1726,10 +1841,13 @@ function gAutoRead(force) {
   let i = 0; const worker = async () => { while (i < todo.length) { const it = todo[i++]; if (it.gathered && !it.busy) continue; await gGather(it); gPaint(it); } };
   Promise.all([worker(), worker(), worker()]).catch(() => {}).finally(() => { G.autoBusy = false; todo.forEach((x) => { x.busy = false; }); const st = $('#g6readst'); if (st) st.textContent = gReadStatus(); const go = $('#g6Start'); if (go) go.disabled = false; });
 }
+let gRenderT = 0;
+const gRenderSoon = () => { if (gRenderT) return; gRenderT = setTimeout(() => { gRenderT = 0; renderStep6(); }, 250); }; /* many Stories: one redraw for a burst of changes */
 async function gReadAll(its) {
-  const list = Array.isArray(its) ? its : G.items.filter((x) => !x.gathered); G.busy = true;
-  for (const it of list) { if (it.gathered) continue; it.busy = true; renderStep6(); await gGather(it); if (!S.local) it.notes = [{ k: S.source === 'jira' ? 'nolocal' : 'nojira' }]; }
-  G.busy = false; renderStep6();
+  const list = (Array.isArray(its) ? its : G.items).filter((x) => !x.gathered); G.busy = true;
+  const one = async (it) => { it.busy = true; gRenderSoon(); await gGather(it); if (!S.local) it.notes = [{ k: S.source === 'jira' ? 'nolocal' : 'nojira' }]; gRenderSoon(); };
+  const q = list.slice(); await Promise.all(Array.from({ length: Math.min(4, q.length) }, async () => { while (q.length) await one(q.shift()); })); /* four Stories read at a time */
+  G.busy = false; clearTimeout(gRenderT); gRenderT = 0; renderStep6();
 }
 async function gStart() {
   if (G.busy) return; const batch = gBatches()[G.bi]; if (!batch || !batch.length) return;
@@ -1794,6 +1912,10 @@ async function gCheck2() {
 /* ---- the one-click way: the page asks the connected AI itself (draft → its own checks → one fix if needed → a separate review) ---- */
 const AI_SYSTEM = 'You are a careful senior QA engineer. Follow the instructions in the message exactly and reply with the JSON it asks for.';
 async function aiChat(prompt, signal) {
+  if (!S.local && S.sample) { /* claude.ai: the viewer's own Claude; the system text travels at the end of the message */
+    try { const r = await S.sample([{ role: 'user', content: prompt + '\n\n---\n' + AI_SYSTEM }], { signal, modelTier: 'complex', cache: false }); return { text: (r && r.text) || '', truncated: !!(r && r.truncated), usage: { input: 0, output: 0 } }; }
+    catch (e) { if (signal && signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' }); const c = e && e.code; throw Object.assign(new Error((e && e.message) || 'Claude did not answer'), { code: c === 'rate_limited' ? 'rate_limited' : c === 'not_granted' ? 'ai_not_granted' : 'ai_upstream' }); }
+  }
   let r; try { r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'X-QAWS': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ system: AI_SYSTEM, prompt }), cache: 'no-store', credentials: 'omit', signal }); }
   catch (e) { if (e && e.name === 'AbortError') throw e; throw localFail(0, 'local_down', 'local server not reachable'); }
   let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
@@ -1830,8 +1952,11 @@ async function gRunAi() {
   };
   try {
     let text = await ask(G.p1), r = gTake1(text);
-    if (!r.ok) {
-      step('fix'); text = await ask(G.p1 + '\n\n' + gPrevAnswer(text) + '\n\n' + (r.parseErr ? gParseFix(r.parseErr) : gFixPrompt(r.errs))); r = gTake1(text);
+    const want = r.ok ? gToFix(G.f1) : [];
+    if (!r.ok || want.length) {
+      const keep = r.ok ? { c1: G.c1, f1: G.f1, p2: G.p2, raw1: G.raw1 } : null; /* a draft that passed: kept if the fix makes it worse */
+      step('fix'); text = await ask(G.p1 + '\n\n' + gPrevAnswer(text) + '\n\n' + (r.parseErr ? gParseFix(r.parseErr) : gFixPrompt(r.ok ? want : gToFix(G.f1).length ? gToFix(G.f1) : r.errs))); r = gTake1(text);
+      if (!r.ok && keep) { Object.assign(G, keep); r = { ok: true }; }
       if (!r.ok) { gen.err = { code: 'ai_unfixed' }; return; }
     }
     step('review'); const r2 = gTake2(await ask(G.p2));
@@ -1844,10 +1969,125 @@ async function gRunAi() {
     if (G.gen === gen) { G.genLast = { used: gen.used, err: gen.err }; G.gen = null; clearInterval(G.genTimer); renderStep6(); const el = $('#g6GenSt'); if (el && gen.err && gen.err.code !== 'cancel') { const b = $('#g6Gen'); if (b) b.focus(); } }
   }
 }
+/* ---- Generate all: every Story in a request of its own, three at a time; draft → one fix if the page's checks fail →
+   review in a separate request; then one review of every case. Nothing goes into a file before a person approves it. ---- */
+let G_SLOW_WAIT = 20000; /* ms to wait when the AI asks to slow down (times the try number) */
+const gAtOnce = () => { let n = 3; try { n = +localStorage.getItem('qaws.aiAtOnce') || 3; } catch (e) { /* default */ } return Math.min(6, Math.max(1, n)); };
+/* results kept in this browser (IndexedDB) until the file is made or "Forget them": a closed tab or a reload does not lose an hour of work */
+const gKeep = (() => {
+  let p = null; const mem = new Map();
+  const open = () => p || (p = new Promise((res) => { try { const r = indexedDB.open('qaws-ai', 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('done')) r.result.createObjectStore('done', { keyPath: 'sig' }); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); } catch (e) { res(null); } }));
+  const run = async (mode, f, fallback) => { const db = await open(); if (!db) return fallback(); return new Promise((res) => { try { const t = db.transaction('done', mode), q = f(t.objectStore('done')); t.oncomplete = () => res(q && 'result' in q ? q.result : true); t.onerror = t.onabort = () => res(fallback()); } catch (e) { res(fallback()); } }); };
+  return {
+    get: (sig) => run('readonly', (st) => st.get(sig), () => mem.get(sig)),
+    all: () => run('readonly', (st) => st.getAll(), () => [...mem.values()]),
+    put: (rec) => { mem.set(rec.sig, rec); return run('readwrite', (st) => st.put(rec), () => true); },
+    del: (sig) => { mem.delete(sig); return run('readwrite', (st) => st.delete(sig), () => true); },
+  };
+})();
+const gHash = (str) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0'); };
+const gSig = (it) => 'v1:' + it.key + ':' + gHash(gBuildPack1([it])); /* the same Story, sources and settings → the same request → the kept answer can be used */
+async function gKeptCount() { const recs = await gKeep.all() || []; const sigs = new Set(recs.map((r) => r.sig)); return G.items.filter((it) => !G.done.has(it.key) && sigs.has(gSig(it))).length; }
+async function gKeptPaint() { const el = $('#g6Kept'); if (!el) return; const n = await gKeptCount(); const e2 = $('#g6Kept'); if (!e2) return; e2.hidden = !n; const t = e2.querySelector('.g6-keptt'); if (t) t.textContent = n ? L(pl(n, 'Story was', 'Stories were') + ' generated before and ' + (n === 1 ? 'is' : 'are') + ' kept in this browser — Generate all uses ' + (n === 1 ? 'it' : 'them') + ' and sends only the rest.', n + ' Story สร้างไว้แล้วและเก็บอยู่ในเบราว์เซอร์นี้ — สร้างทั้งหมดจะใช้ของเดิม และส่งเฉพาะที่เหลือ') : ''; }
+async function gKeptForget(keys) { const recs = await gKeep.all() || []; for (const r of recs) if (!keys || keys.includes(r.key)) await gKeep.del(r.sig); }
+const gAllTodo = () => { const left = G.items.filter((x) => !G.done.has(x.key)); return left.length ? left : G.items.slice(); };
+function gCheckAnswer(batch, raw, before) { /* the same checks as a pasted answer, without touching the batch on screen */
+  try {
+    const n = gNormalize(gExtractJson(raw));
+    if (!before) { const f = gValidate(n, batch, {}); return { ok: !gErrs(f).length, norm: n, f, errs: gErrs(f) }; }
+    const diff = gDiff(before, n), c2 = gApply(n, diff), f = gValidate(c2, batch, {}); return { ok: !gErrs(f).length, norm: c2, f, diff };
+  } catch (e) { return { ok: false, parseErr: e, f: [] }; }
+}
+async function gAllOne(it, signal, row, run) {
+  const batch = [it], step = (k) => { row.step = k; gAllPaint(); };
+  const ask = async (prompt) => {
+    for (let n = 1; ; n++) {
+      while (run && run.pauseUntil > Date.now() && !signal.aborted) await new Promise((res) => setTimeout(res, 200)); /* one Story was told to slow down: every Story waits */
+      try { const r = await aiChat(prompt, signal); row.used += ((r.usage && r.usage.input) || 0) + ((r.usage && r.usage.output) || 0); if (r.truncated) throw Object.assign(new Error('cut'), { code: 'ai_cut' }); return r.text || ''; }
+      catch (e) { if (!(e && (e.code === 'ai_slow' || e.code === 'rate_limited')) || n >= 3 || signal.aborted) throw e; const was = row.step; row.step = 'slow'; gAllPaint(); if (run) run.pauseUntil = Math.max(run.pauseUntil || 0, Date.now() + G_SLOW_WAIT * n); await new Promise((res) => setTimeout(res, G_SLOW_WAIT * n)); row.step = was; }
+    }
+  };
+  step('draft'); const p1 = gBuildPack1(batch); let t = await ask(p1), r = gCheckAnswer(batch, t);
+  const want = r.parseErr ? [] : gToFix(r.f); /* errors, and what is not covered yet: asked once */
+  if (r.parseErr || want.length) {
+    step('fix'); const t2 = await ask(p1 + '\n\n' + gPrevAnswer(t) + '\n\n' + (r.parseErr ? gParseFix(r.parseErr) : gFixPrompt(want))), r2 = gCheckAnswer(batch, t2);
+    if (r2.ok) r = r2; else if (!r.ok) throw Object.assign(new Error('unfixed'), { code: 'ai_unfixed', f: r2.f, parseErr: r2.parseErr }); /* a draft that passed stays when the fix made it worse */
+  }
+  step('review'); const r2 = gCheckAnswer(batch, await ask(gBuildPack2(batch, gToJson(r.norm))), r.norm);
+  return r2.ok ? r2 : Object.assign(r, { reviewDropped: true }); /* a review answer that cannot be used: the checked draft is kept, and the review says so */
+}
+async function gAll(onlyKeys) {
+  if (G.all || G.busy || G.gen) return;
+  const items = onlyKeys ? G.items.filter((x) => onlyKeys.includes(x.key)) : gAllTodo(); if (!items.length) return;
+  if (items.some((x) => !x.gathered)) gAutoRead(true);
+  while (G.autoBusy) await new Promise((r) => setTimeout(r, 50));
+  const need = items.filter((x) => !x.gathered); if (need.length) await gReadAll(need);
+  const empty = items.filter((x) => !x.src.some((q) => !q.off) && !G.shared.some((q) => !q.off));
+  if (empty.length) { setMsg('#s6msg', 'bad', () => L('Not started: add a User Story or an API spec for ' + empty.map((x) => x.key).join(', ') + ' first (files, a link or pasted text) — or untick it in the Stories step.', 'ยังไม่เริ่ม: เพิ่ม User Story หรือ API Spec ของ ' + empty.map((x) => x.key).join(', ') + ' ก่อน (ไฟล์ ลิงก์ หรือวางข้อความ) — หรือเอาออกในขั้นตรวจ Story')); const d = item6(empty[0].key); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); } return; }
+  const run = G.all = { ctl: new AbortController(), t0: Date.now(), rows: items.map((x) => ({ key: x.key, summary: x.summary || '', st: 'wait', step: '', used: 0, err: null, n: 0 })) };
+  G.allLast = null; setMsg('#s6msg', ''); renderStep6(); clearInterval(G.allTimer); G.allTimer = setInterval(gAllPaint, 1000);
+  const queue = run.rows.slice();
+  const worker = async () => {
+    while (queue.length && G.all === run) {
+      const row = queue.shift(), it = gItemOf(row.key); if (!it) continue;
+      if (gBuildPack1([it]).length > G_PACK_MAX) { row.st = 'bad'; row.err = { code: 'ai_too_big' }; gAllPaint(); continue; }
+      const sig = gSig(it), old = await gKeep.get(sig); if (G.all !== run) return;
+      if (old && old.done && Array.isArray(old.done.cases)) { G.done.set(it.key, old.done); row.st = 'ok'; row.kept = true; row.n = old.done.cases.length; gAllPaint(); continue; } /* done before (kept in this browser): not sent again */
+      row.st = 'run'; gAllPaint();
+      try {
+        const res = await gAllOne(it, run.ctl.signal, row, run); if (G.all !== run) return;
+        res.norm.stories.forEach((st) => { const x = gItemOf(st.key); const k = x ? x.key : st.key; G.done.set(k, { mode: st.mode || (x && x.mode) || 'feature', matrix: st.matrix, cases: st.cases, coverage: st.coverage || null, notes: res.f.filter((f) => f.lvl !== 'err' && f.story === st.key).map((f) => f), reviewDropped: !!res.reviewDropped }); row.n += st.cases.length; });
+        row.st = 'ok'; if (G.done.has(it.key)) gKeep.put({ sig, key: it.key, at: Date.now(), done: G.done.get(it.key) });
+      } catch (e) { if (G.all !== run) return; row.st = 'bad'; row.err = e; }
+      gAllPaint();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(gAtOnce(), queue.length) }, worker));
+  if (G.all !== run) return; /* cancelled */
+  clearInterval(G.allTimer); G.all = null;
+  const bad = run.rows.filter((x) => x.st === 'bad');
+  G.allLast = { rows: run.rows, used: run.rows.reduce((n, x) => n + x.used, 0), secs: Math.round((Date.now() - run.t0) / 1000), bad: bad.length };
+  if (!bad.length) { G.stage = 'review'; G.approved = false; }
+  renderStep6(); const t = $('#s6'); if (t) t.scrollIntoView({ block: 'start' }); const f = $(bad.length ? '#g6AllRetry' : '#g6Approve'); if (f) f.focus({ preventScroll: true });
+}
+const item6 = (k) => document.querySelector('.g6-item[data-key="' + k + '"]');
+function gAllCancel() { const run = G.all; if (!run) return; G.all = null; clearInterval(G.allTimer); run.ctl.abort(); G.allLast = null; renderStep6(); setMsg('#s6msg', 'warn', () => L('Cancelled. Stories that were finished stay; the others were not kept.', 'ยกเลิกแล้ว Story ที่เสร็จก่อนหน้านี้ยังอยู่ ที่เหลือไม่ถูกเก็บ')); const b = $('#g6All'); if (b) b.focus(); }
+function gAllRowText(x) {
+  const n = AI_NAME(S.ai.provider);
+  if (x.st === 'wait') return L('waiting', 'รอคิว');
+  if (x.st === 'run') return ({ draft: L(n + ' is drafting…', n + ' กำลังร่าง…'), fix: L('fixing what the page found…', 'กำลังแก้สิ่งที่เว็บตรวจเจอ…'), review: L('the second review…', 'กำลังรีวิวรอบสอง…'), slow: L(n + ' asked to slow down — waiting a little…', n + ' ขอให้ช้าลง — รอสักครู่…') })[x.step] || '…';
+  if (x.st === 'ok') return '✅ ' + (x.kept ? L('done before (kept in this browser)', 'เสร็จไว้ก่อนแล้ว (เก็บในเบราว์เซอร์นี้)') : L('done', 'เสร็จ')) + ' · ' + pl(x.n, L('case', 'เคส'), L('cases', 'เคส'));
+  const e = x.err || {};
+  if (e.code === 'ai_unfixed') { const errs = gErrs(e.f || []).slice(0, 2).map(gFindText); return '❌ ' + L(n + ' could not fix what the page found', n + ' แก้สิ่งที่เว็บตรวจเจอไม่ได้') + (e.parseErr ? ': ' + gErrText(e.parseErr) : errs.length ? ': ' + errs.join(' · ') : ''); }
+  if (e.code === 'ai_cut') return '❌ ' + L('the answer was cut off — this Story is too big for one answer: split or shorten its sources', 'คำตอบยาวเกินจนถูกตัด — Story นี้ใหญ่เกินคำตอบเดียว ให้แบ่งหรือย่อแหล่งข้อมูล');
+  if (e.code === 'ai_too_big') return '❌ ' + L('its sources are too big for one request — remove or shorten one', 'แหล่งข้อมูลใหญ่เกินคำขอเดียว — เอาออกหรือย่อบางไฟล์');
+  return '❌ ' + aiErrText(e);
+}
+function gAllPaint() { /* the lines change in place while it runs (no rebuild, so the focus stays) */
+  const run = G.all, ul = $('#g6AllList'); if (!run || !ul) return;
+  run.rows.forEach((x) => { const li = ul.querySelector('li[data-key="' + x.key + '"]'), sp = li && li.querySelector('.g6-allst'); if (sp) { sp.textContent = gAllRowText(x); li.className = x.st; } });
+  const st = $('#g6AllSt'); if (st) { const s2 = Math.floor((Date.now() - run.t0) / 1000), used = run.rows.reduce((n, x) => n + x.used, 0), done = run.rows.filter((x) => x.st === 'ok').length;
+    st.textContent = done + L(' of ', ' จาก ') + run.rows.length + L(' done', ' เสร็จแล้ว') + ' · ' + Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0') + (used ? ' · ' + used.toLocaleString() + ' tokens' : ''); }
+}
+function gViewAll() {
+  const run = G.all, last = G.allLast, rows = run ? run.rows : last.rows, n = AI_NAME(S.ai.provider), kids = [];
+  kids.push(h('h3', { class: 'g6-h', id: 'g6AllH', tabindex: '-1', text: run ? L('Generating ' + pl(rows.length, 'Story', 'Stories') + ' with ' + n, 'กำลังสร้าง ' + rows.length + ' Story ด้วย ' + n) : L('Generated with ' + n + ': ' + (rows.length - last.bad) + ' of ' + rows.length + ' Stories', 'สร้างด้วย ' + n + ': ' + (rows.length - last.bad) + ' จาก ' + rows.length + ' Story') }));
+  kids.push(h('p', { class: 'hint', text: L('Each Story is drafted, checked by the page, completed once if something is missing, and reviewed in a separate request — ' + gAtOnce() + ' at a time. Each finished Story is kept in this browser, so closing the page does not lose it. You check every case at the end.', 'แต่ละ Story ถูกร่าง เว็บตรวจ เติมส่วนที่ขาด 1 รอบ แล้วรีวิวแยกอีกคำขอ — ทำพร้อมกันครั้งละ ' + gAtOnce() + ' Story ที่เสร็จแล้วเก็บไว้ในเบราว์เซอร์นี้ ปิดหน้าไปก็ไม่หาย คุณตรวจทุกเคสตอนท้าย') }));
+  kids.push(h('ul', { class: 'g6-all', id: 'g6AllList', 'aria-live': 'polite' }, ...rows.map((x) => h('li', { 'data-key': x.key, class: x.st }, h('b', { text: x.key }), h('span', { class: 'hint', text: ' ' + x.summary + ' — ' }), h('span', { class: 'g6-allst', text: gAllRowText(x) })))));
+  if (run) { kids.push(h('p', { class: 'g6-genst', id: 'g6AllSt' })); kids.push(h('div', { class: 'row g6-gen' }, h('span', { class: 'g6-spin', 'aria-hidden': 'true' }), gBtn('g6AllCancel', L('Cancel', 'ยกเลิก'), gAllCancel, 'ghost'))); queueMicrotask(gAllPaint); }
+  else {
+    const ok = rows.length - last.bad, bad = rows.filter((x) => x.st === 'bad').map((x) => x.key);
+    kids.push(h('p', { class: 'g6-genst bad', id: 'g6AllSt', text: '⚠ ' + L(pl(last.bad, 'Story', 'Stories') + ' did not work (above). ' + (last.used ? last.used.toLocaleString() + ' tokens used.' : ''), last.bad + ' Story ไม่สำเร็จ (ด้านบน) ' + (last.used ? 'ใช้ไป ' + last.used.toLocaleString() + ' tokens' : '')) }));
+    kids.push(h('div', { class: 'row g6-go' }, gBtn('g6AllRetry', L('Try again for ' + bad.length + (bad.length === 1 ? ' Story' : ' Stories'), 'ลองใหม่ ' + bad.length + ' Story'), () => gAll(bad)), ok ? gBtn('g6AllReview', L('Review the ' + ok + ' done', 'รีวิว ' + ok + ' Story ที่เสร็จ'), () => { G.allLast = null; G.stage = 'review'; G.approved = false; renderStep6(); }, 'ghost') : null,
+      gBtn('g6AllBack', L('Back to the sources', 'กลับไปแหล่งข้อมูล'), () => { G.allLast = null; renderStep6(); }, 'ghost')));
+  }
+  kids.push(h('div', { id: 's6msg' }));
+  return kids;
+}
 function gCancelAi() { const g = G.gen; if (!g) return; G.gen = null; clearInterval(G.genTimer); g.ctl.abort(); G.c1 = G.c2 = null; G.f1 = []; G.f2 = []; G.diff = []; G.p2 = ''; G.genLast = { used: g.used, err: { code: 'cancel' } }; renderStep6(); const b = $('#g6Gen'); if (b) b.focus(); }
 function gAccept() {
   const batch = gBatches()[G.bi]; if (!G.c2 || gErrs(G.f2).length) return;
-  G.c2.stories.forEach((s) => { const it = gItemOf(s.key); G.done.set(it ? it.key : s.key, { mode: s.mode || (it && it.mode) || 'feature', matrix: s.matrix, cases: s.cases }); });
+  G.c2.stories.forEach((s) => { const it = gItemOf(s.key); G.done.set(it ? it.key : s.key, { mode: s.mode || (it && it.mode) || 'feature', matrix: s.matrix, cases: s.cases, coverage: s.coverage || null, notes: G.f2.filter((f) => f.lvl !== 'err' && f.story === s.key) }); });
   G.approved = false; const last = G.bi >= gBatches().length - 1;
   if (last) { G.stage = 'review'; G.p1 = G.p2 = G.raw1 = G.raw2 = ''; G.c1 = G.c2 = G.c2src = null; G.f1 = G.f2 = []; G.diff = []; }
   else { G.bi++; gReset(false); G.stage = 'setup'; }
@@ -1865,7 +2105,8 @@ async function gAutoNext() {
 }
 function gPackBox(id, text, copyId, msgId) {
   const big = text.length > G_PACK_WARN, ta = h('textarea', { id, readonly: true, rows: '8', hidden: true, 'aria-label': L('Text to copy by hand', 'ข้อความสำหรับคัดลอกเอง'), value: text, onfocus: (e) => e.target.select() });
-  return h('div', { class: 'g6-pack' }, h('div', { class: 'row' }, gBtn(copyId, L('Copy the request for the AI', 'คัดลอกคำขอสำหรับ AI'), () => gCopy(text, msgId, ta)), big ? h('span', { class: 'hint', text: L('Large (' + text.length.toLocaleString() + ' characters): if the AI cuts its answer short, use fewer Stories per batch.', 'ใหญ่ (' + text.length.toLocaleString() + ' ตัวอักษร): ถ้า AI ตัดคำตอบกลางคัน ให้ลดจำนวน Story ต่อชุด') }) : null), h('div', { id: msgId }), ta);
+  const open = (sfx, href, name) => h('a', { id: copyId + sfx, class: 'btn ghost', href, target: '_blank', rel: 'noopener noreferrer', text: L('Copy and open ' + name, 'คัดลอกแล้วเปิด ' + name), onclick: () => { gCopy(text, msgId, ta, name); } }); /* a free chat works too: the request is copied, the chat opens in a new tab */
+  return h('div', { class: 'g6-pack' }, h('div', { class: 'row' }, gBtn(copyId, L('Copy the request for the AI', 'คัดลอกคำขอสำหรับ AI'), () => gCopy(text, msgId, ta)), open('Gpt', 'https://chatgpt.com/', 'ChatGPT'), open('Cl', 'https://claude.ai/new', 'Claude'), big ? h('span', { class: 'hint', text: L('Large (' + text.length.toLocaleString() + ' characters): if the AI cuts its answer short, use fewer Stories per batch.', 'ใหญ่ (' + text.length.toLocaleString() + ' ตัวอักษร): ถ้า AI ตัดคำตอบกลางคัน ให้ลดจำนวน Story ต่อชุด') }) : null), h('div', { id: msgId }), ta);
 }
 function gViewAi(batch, nb) {
   const kids = [], n = AI_NAME(S.ai.provider), run = !!G.gen, last = G.genLast;
@@ -1894,7 +2135,7 @@ function gViewBatch() {
     h('div', { class: 'row' }, gBtn('g6Check1', L('Check the answer', 'ตรวจคำตอบ'), gCheck1)), h('div', { id: 'g6m1' }));
   if (G.c1) {
     kids.push(gFindList(G.f1, 'g6f1'));
-    if (gErrs(G.f1).length) kids.push(h('div', { class: 'row' }, gBtn('g6CopyFix', L('Copy a request to fix these', 'คัดลอกคำขอให้แก้รายการนี้'), () => gCopy(gFixPrompt(gErrs(G.f1)), 'g6m1c'), 'ghost'), h('span', { class: 'hint', text: L('Send it to the same AI chat, then paste the new answer above.', 'ส่งไปแชต AI เดิม แล้ววางคำตอบใหม่ด้านบน') })));
+    if (gToFix(G.f1).length) kids.push(h('div', { class: 'row' }, gBtn('g6CopyFix', L('Copy a request to fix these', 'คัดลอกคำขอให้แก้รายการนี้'), () => gCopy(gFixPrompt(gToFix(G.f1)), 'g6m1c'), 'ghost'), h('span', { class: 'hint', text: L('Send it to the same AI chat, then paste the new answer above.', 'ส่งไปแชต AI เดิม แล้ววางคำตอบใหม่ด้านบน') })));
   }
   if (p2on) {
     kids.push(h('h3', { class: 'g6-h', text: L('② Ask a fresh AI chat to review it', '② ให้ AI อีกแชตหนึ่งรีวิว') }), h('p', { class: 'hint', text: L('Open a NEW chat, so the reviewer has not seen how the cases were written. Paste this request, send it, then paste the corrected answer below. This step is required.', 'เปิดแชตใหม่ เพื่อให้ผู้รีวิวไม่เห็นว่าเคสถูกเขียนอย่างไร วางคำขอนี้แล้วส่ง จากนั้นวางคำตอบที่แก้แล้วด้านล่าง ขั้นนี้ต้องทำ') }), gPackBox('g6p2', G.p2, 'g6Copy2', 'g6m2c'));
@@ -1930,12 +2171,15 @@ function gCaseDetail(c, lab) {
 function gViewReview() {
   const keys = gKeys(), kids = [], total = keys.reduce((n, k) => n + gIncluded(k).length, 0), inf = keys.reduce((n, k) => n + gIncluded(k).filter((c) => c.inferred).length, 0);
   kids.push(h('div', { class: 'row g6-bh' }, h('b', { id: 'g6rt', text: L('Review', 'รีวิว') + ': ' + pl(keys.length, L('Story', 'Story'), L('Stories', 'Story')) + ' · ' + pl(total, L('case', 'เคส'), L('cases', 'เคส')) + (inf ? ' · ' + inf + L(' Inferred (yellow)', ' Inferred (สีเหลือง)') : '') }), gBtn('g6BackSetup', L('← Back to the sources', '← กลับไปแหล่งข้อมูล'), () => { G.stage = 'setup'; renderStep6(); }, 'ghost')));
+  if (G.allLast && !G.allLast.bad) kids.push(h('p', { class: 'g6-genst', id: 'g6AllDone', text: '✅ ' + L('Drafted and reviewed by ' + AI_NAME(S.ai.provider) + ' — ' + pl(G.allLast.rows.length, 'Story', 'Stories') + ' in ' + Math.floor(G.allLast.secs / 60) + ':' + String(G.allLast.secs % 60).padStart(2, '0') + (G.allLast.used ? ' · ' + G.allLast.used.toLocaleString() + ' tokens used' : '') + '. Check the cases, then create the file.', 'ร่างและรีวิวโดย ' + AI_NAME(S.ai.provider) + ' — ' + G.allLast.rows.length + ' Story ใน ' + Math.floor(G.allLast.secs / 60) + ':' + String(G.allLast.secs % 60).padStart(2, '0') + (G.allLast.used ? ' · ใช้ไป ' + G.allLast.used.toLocaleString() + ' tokens' : '') + ' ตรวจเคสแล้วสร้างไฟล์') }));
   const pending = G.items.filter((x) => !G.done.has(x.key)); if (pending.length) kids.push(h('p', { class: 'g6-note', text: '⚠ ' + L('No cases yet for: ', 'ยังไม่มีเคสสำหรับ: ') + pending.map((x) => x.key).join(', ') + L(' — their sheets will be blank, as in step 5.', ' — sheet ของเรื่องเหล่านี้จะว่าง เหมือนขั้นที่ 5') }));
   keys.forEach((k) => {
     const d = G.done.get(k), un = gUncovered(k), lab = gLabels(d); let seq = 0; const tot = gIncluded(k).length; const rows = d.cases.map((c) => { const off = G.excl.has(k + '#' + c.id), num = off ? '—' : gCaseId(k, ++seq, tot); return h('tr', { class: (c.inferred ? 'inf' : '') + (off ? ' off' : ''), 'data-id': c.id },
       h('td', {}, h('input', { type: 'checkbox', checked: !off, 'aria-label': L('Include ', 'รวม ') + k + ' ' + c.id, onchange: (e) => { if (e.target.checked) G.excl.delete(k + '#' + c.id); else G.excl.add(k + '#' + c.id); G.approved = false; renderStep6(); } })),
       h('td', { class: 'g6-id', text: num }), h('td', {}, h('div', { text: c.description }), gCaseDetail(c, lab)), h('td', { text: c.priority }), h('td', { text: c.positiveNegative }), h('td', { text: c.source + (c.baComment ? ' — ❓ ' + c.baComment : '') })); });
     kids.push(h('div', { class: 'g6-rv', 'data-key': k }, h('h3', { class: 'g6-h', text: k + ' · ' + gIncluded(k).length + '/' + d.cases.length + L(' cases', ' เคส') + ' · ' + (d.mode === 'tech' ? 'Technical-Regression' : 'Feature') }),
+      d.coverage ? h('p', { class: 'hint g6-cov', text: (() => { const ids3 = new Set(d.cases.map((c) => c.id)), miss = d.coverage.filter((c) => !c.cases.some((x) => ids3.has(x))).length, from = [...new Set(d.coverage.map((c) => c.from).filter(Boolean))]; return (miss ? '⚠ ' : '✅ ') + L('Coverage: ' + pl(d.coverage.length, 'item', 'items') + ' from ' + from.join(', ') + (miss ? ' — ' + miss + ' without a case' : ' — every item has a case'), 'ความครอบคลุม: ' + d.coverage.length + ' ข้อ จาก ' + from.join(', ') + (miss ? ' — ' + miss + ' ข้อยังไม่มีเคส' : ' — ทุกข้อมีเคส')); })() }) : null,
+      ...(d.notes || []).slice(0, 6).map((f) => h('p', { class: 'g6-note', text: '⚠ ' + gFindText(f) })), d.reviewDropped ? h('p', { class: 'g6-note', text: '⚠ ' + L('The second review could not be used for this Story: these are the checked draft cases.', 'ใช้ผลรีวิวรอบสองของ Story นี้ไม่ได้: นี่คือเคสฉบับร่างที่ผ่านการตรวจแล้ว') }) : null,
       h('div', { class: 'tablewrap' }, h('table', { class: 'g6-tbl' }, h('thead', {}, h('tr', {}, ...[L('Include', 'ใส่ในไฟล์'), L('Test case no.', 'เลขเคส'), 'Description', 'Priority', 'P/N', L('Source / question', 'ที่มา / คำถาม')].map((t) => h('th', { text: t })))), h('tbody', {}, ...rows))),
       un.length ? h('details', { class: 'g6-un' }, h('summary', { text: L('Matrix cells with no case: ', 'ช่อง Matrix ที่ไม่มีเคส: ') + un.length }), h('p', { class: 'hint', text: L('Not an error — a lighter depth may leave them out on purpose. Add a case if one is needed.', 'ไม่ใช่ข้อผิดพลาด — ความลึกที่เบากว่าอาจเว้นไว้เอง ถ้าจำเป็นให้เพิ่มเคส') }), h('ul', {}, ...un.slice(0, 80).map((x) => h('li', { text: x })))) : null));
   });
@@ -1953,24 +2197,25 @@ function g6Touch() {
 }
 function renderStep6() {
   const s6 = $('#s6'); if (!s6) return; const un = gUnavailable(), body = $('#g6body'); if (!body) return;
-  tx($('#s6h'), () => L('Generate test cases with AI (optional)', 'สร้าง Test case ด้วย AI (ไม่บังคับ)'));
+  tx($('#s6h'), () => L('Generate the test cases with AI', 'สร้าง Test case ด้วย AI'));
   { const el = $('#g6intro'); el.replaceChildren(h('span', { class: 'g6-lead' }), h('ol', { class: 'g6-steps' }, ...[0, 1, 2].map((n) => h('li', {}))), h('span', { class: 'g6-priv' }));
     const N = AI_NAME(S.ai.provider), D = aiOn() && !G.manual; /* connected: the batch really leaves this computer, so the intro must not say nothing is sent */
-    const P = [[L('The AI drafts the cases, you decide what goes into the file.', 'AI ร่างเคส ส่วนคุณเป็นคนตัดสินว่าอะไรลงไฟล์'), [L('The page reads each Story from Jira by itself — with attachments and Confluence links. Add whatever it could not find.', 'เว็บอ่านแต่ละ Story จาก Jira ให้เอง — รวมไฟล์แนบและลิงก์ Confluence ส่วนที่อ่านไม่ได้ให้เพิ่มเอง'), D ? L('Press Generate with AI: the program sends each batch to ' + N + ' with your key, checks the answer and asks for a review in a separate request.', 'กด สร้างด้วย AI: โปรแกรมส่งแต่ละชุดไปที่ ' + N + ' ด้วย key ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง') : L('Copy the request it prepares, paste it into the AI your company allows, and paste the answer back.', 'คัดลอกคำขอที่เว็บเตรียมไว้ ไปวางใน AI ที่บริษัทอนุญาต แล้ววางคำตอบกลับมา'), D ? L('You check what the review changed and approve the cases.', 'คุณดูสิ่งที่การรีวิวเปลี่ยน แล้วรับรองเคส') : L('The page checks it, a fresh AI chat reviews it, and you approve the cases.', 'เว็บตรวจให้ AI แชตใหม่รีวิว แล้วคุณรับรองเคส')], D ? L('The Story text, the spec and the files you add go to ' + N + ' only when you press Generate with AI — nothing is sent before that.', 'ข้อความ Story, spec และไฟล์ที่เพิ่มจะถูกส่งไปที่ ' + N + ' เฉพาะตอนกด สร้างด้วย AI — ก่อนหน้านั้นไม่มีอะไรถูกส่ง') : L('Nothing is sent from this page, and the files you add stay in your browser.', 'เว็บนี้ไม่ส่งอะไรออกไป และไฟล์ที่เพิ่มอยู่ในเบราว์เซอร์ของคุณเท่านั้น')]];
+    const P = [[L('The AI drafts the cases, you decide what goes into the file.', 'AI ร่างเคส ส่วนคุณเป็นคนตัดสินว่าอะไรลงไฟล์'), [S.source === 'jira' ? L('The page reads each Story from Jira by itself — with attachments and Confluence links. Add whatever it could not find (several files at once, or drop them on the Story).', 'เว็บอ่านแต่ละ Story จาก Jira ให้เอง — รวมไฟล์แนบและลิงก์ Confluence ส่วนที่อ่านไม่ได้ให้เพิ่มเอง (เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story)') : L('Add each Story’s User Story and API spec — several files at once, or drop them on the Story — or paste the text.', 'เพิ่ม User Story และ API Spec ของแต่ละ Story — เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story — หรือวางข้อความ'), D ? (S.local ? L('Press Generate: the program sends each Story to ' + N + ' with your key, checks the answer and asks for a review in a separate request.', 'กดสร้าง: โปรแกรมส่งแต่ละ Story ไปที่ ' + N + ' ด้วย key ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง') : L('Press Generate: the page asks Claude with your Claude account, checks the answer and asks for a review in a separate request.', 'กดสร้าง: หน้าเว็บถาม Claude ด้วยบัญชี Claude ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง')) : L('Copy the request it prepares, paste it into the AI your company allows, and paste the answer back.', 'คัดลอกคำขอที่เว็บเตรียมไว้ ไปวางใน AI ที่บริษัทอนุญาต แล้ววางคำตอบกลับมา'), D ? L('You check the cases and approve them before the file is made.', 'คุณตรวจเคสและรับรองก่อนสร้างไฟล์') : L('The page checks it, a fresh AI chat reviews it, and you approve the cases.', 'เว็บตรวจให้ AI แชตใหม่รีวิว แล้วคุณรับรองเคส')], D ? L('The Story text, the spec and the files you add go to ' + N + ' only when you press Generate — nothing is sent before that.', 'ข้อความ Story, spec และไฟล์ที่เพิ่มจะถูกส่งไปที่ ' + N + ' เฉพาะตอนกดสร้าง — ก่อนหน้านั้นไม่มีอะไรถูกส่ง') : L('Nothing is sent from this page, and the files you add stay in your browser.', 'เว็บนี้ไม่ส่งอะไรออกไป และไฟล์ที่เพิ่มอยู่ในเบราว์เซอร์ของคุณเท่านั้น')]];
     el.children[0].textContent = P[0][0]; [...el.children[1].children].forEach((li, n) => { li.textContent = P[0][1][n]; }); el.children[2].textContent = P[0][2]; el._t = null; el.classList.toggle('compact', G.stage !== 'setup'); } /* while a batch is open only the first line stays: the steps were read already */
   if (un === 'job') { body.replaceChildren(); return; }
   gSync();
   if (un) { body.replaceChildren(h('p', { class: 'g6-note', id: 'g6un', text: '⚠ ' + (un === 'tpl' ? L('Not available with a team template: its sheet has its own columns. Choose “Standard” under “Story sheet” in step 5 to use this step.', 'ใช้ไม่ได้กับ template ของทีม: sheet ของทีมมีคอลัมน์ของตัวเอง เลือก “Standard” ที่ “Story sheet” ในขั้นที่ 5 เพื่อใช้ขั้นนี้') : L('Not available while Stories are combined into one sheet. Un-combine them in step 4 to use this step.', 'ใช้ไม่ได้ขณะที่รวมหลาย Story เป็น sheet เดียว ยกเลิกการรวมในขั้นที่ 4 เพื่อใช้ขั้นนี้') ) })); return; }
   if (!G.items.length) { body.replaceChildren(h('p', { class: 'hint', id: 'g6none', text: L('Choose Stories in step 4 first.', 'เลือก Story ในขั้นที่ 4 ก่อน') })); return; }
-  const keep = document.activeElement && document.activeElement.id, view = G.stage === 'review' && G.done.size ? gViewReview() : G.stage === 'p1' && G.p1 ? gViewBatch() : gViewSetup();
+  const keep = document.activeElement && document.activeElement.id, view = G.all || (G.stage === 'setup' && G.allLast && G.allLast.bad) ? gViewAll() : G.stage === 'review' && G.done.size ? gViewReview() : G.stage === 'p1' && G.p1 ? gViewBatch() : gViewSetup();
   if (G.stage === 'review' && !G.done.size) G.stage = 'setup';
   const kept = S.relabeling && $('#s6msg') ? [...$('#s6msg').children] : []; /* a language switch keeps the ✓ / ❌ message that is on screen, in the new language */
   body.replaceChildren(...view); { const nb = $('#s6msg'); if (nb && kept.length) { kept.forEach((m) => { if (m._t) m.textContent = m._t(); }); nb.replaceChildren(...kept); } } if (keep) { const e = document.getElementById(keep); if (e && e.focus) try { e.focus({ preventScroll: true }); } catch (x) { /* gone */ } }
   if (G.stage === 'setup') gAutoRead();
 }
 /* ---- the direct AI connection: the card in step 6 (local mode) ---- */
-const AI_NAME = (p) => (p === 'chatgpt' ? 'ChatGPT' : 'Claude');
+const AI_NAME = (p) => (p === 'chatgpt' ? 'ChatGPT' : p === 'company' ? L('Company AI', 'AI ของบริษัท') : 'Claude'); /* 'claudeai' = Claude in claude.ai, the viewer's own account */
 function aiKeyProblem(p, k) { /* the same rules as server.py, so a wrong key is told before anything is sent */
+  if (p === 'company') return /^[A-Za-z0-9._~+/=:-]{8,4000}$/.test(k) ? '' : L('The key has a space, a quote or a line break inside, or is cut off — copy it again.', 'key มีช่องว่าง เครื่องหมายคำพูด หรือขึ้นบรรทัดใหม่อยู่ข้างใน หรือคัดลอกมาไม่ครบ — คัดลอกใหม่อีกครั้ง');
   if (p === 'claude' && k.startsWith('sk-') && !k.startsWith('sk-ant-')) return L('A Claude API key starts with sk-ant- — this one does not. Is it a ChatGPT key? Then choose ChatGPT above.', 'API key ของ Claude ขึ้นต้นด้วย sk-ant- — อันนี้ไม่ใช่ ถ้าเป็น key ของ ChatGPT ให้เลือก ChatGPT ด้านบน');
   if (p === 'claude' && !k.startsWith('sk-ant-')) return L('A Claude API key starts with sk-ant- — this one does not. Copy the key again from the Claude Console.', 'API key ของ Claude ขึ้นต้นด้วย sk-ant- — อันนี้ไม่ใช่ คัดลอก key จาก Claude Console อีกครั้ง');
   if (p === 'chatgpt' && k.startsWith('sk-ant-')) return L('This is a Claude key (it starts with sk-ant-). Choose Claude above, or paste a ChatGPT key.', 'อันนี้เป็น key ของ Claude (ขึ้นต้นด้วย sk-ant-) ให้เลือก Claude ด้านบน หรือวาง key ของ ChatGPT');
@@ -1980,22 +2225,30 @@ function aiKeyProblem(p, k) { /* the same rules as server.py, so a wrong key is 
 }
 function aiErrText(e, name) {
   const n = name || AI_NAME(S.ai.provider);
+  const co = S.ai.provider === 'company';
   return ({
-    ai_rejected: L(n + ' rejected the API key. Check that you copied all of it, or create a new key (see the steps).', n + ' ไม่รับ API key นี้ ตรวจว่าคัดลอกมาครบ หรือสร้าง key ใหม่ (ดูขั้นตอน)'),
-    ai_quota: L(n + ': no credit left, or the spending limit was reached. Add credit on your API account, then try again.', n + ': เครดิตหมด หรือถึงวงเงินที่ตั้งไว้ เติมเครดิตในบัญชี API แล้วลองใหม่'),
+    ai_cert: L('This computer does not trust the certificate of ' + n + ' (its address). Ask IT to install the company certificate on this computer, then try again.', 'เครื่องนี้ไม่เชื่อใบรับรอง (certificate) ของที่อยู่ ' + n + ' ให้ทีม IT ติดตั้งใบรับรองของบริษัทในเครื่องนี้ แล้วลองใหม่'),
+    ai_address: L('Nothing answers at this address the way ' + n + ' should. Check the address with your AI team (it often ends with /anthropic).', 'ที่อยู่นี้ไม่ตอบแบบที่ ' + n + ' ควรตอบ ตรวจที่อยู่กับทีม AI ของบริษัท (มักลงท้ายด้วย /anthropic)'),
+    ai_base: L('The address is not right: it must start with https:// and have no spaces, user name or password.', 'ที่อยู่ไม่ถูกต้อง: ต้องขึ้นต้นด้วย https:// และไม่มีช่องว่าง ชื่อผู้ใช้ หรือรหัสผ่าน'),
+    ai_model_needed: L('Type the model name your company gave you (ANTHROPIC_MODEL).', 'ใส่ชื่อ model ที่บริษัทให้มา (ANTHROPIC_MODEL)'),
+    ai_rejected: co ? L(n + ' rejected the key. Copy all of it again, or ask your AI team for a new one.', n + ' ไม่รับ key นี้ คัดลอกใหม่ให้ครบ หรือขอ key ใหม่จากทีม AI ของบริษัท') : L(n + ' rejected the API key. Check that you copied all of it, or create a new key (see the steps).', n + ' ไม่รับ API key นี้ ตรวจว่าคัดลอกมาครบ หรือสร้าง key ใหม่ (ดูขั้นตอน)'),
+    ai_quota: co ? L(n + ': the limit for this key was reached. Try again later, or ask your AI team.', n + ': key นี้ใช้ถึงขีดจำกัดแล้ว ลองใหม่ภายหลัง หรือถามทีม AI ของบริษัท') : L(n + ': no credit left, or the spending limit was reached. Add credit on your API account, then try again.', n + ': เครดิตหมด หรือถึงวงเงินที่ตั้งไว้ เติมเครดิตในบัญชี API แล้วลองใหม่'),
     ai_forbidden: L(n + ': this key is not allowed to do this. Use a key of your own account.', n + ': key นี้ไม่มีสิทธิ์ทำสิ่งนี้ ใช้ key จากบัญชีของคุณเอง'),
-    ai_model: L(n + ': the chosen model is not available to this key — choose another model.', n + ': key นี้ใช้ model ที่เลือกไม่ได้ — เลือก model อื่น'),
+    ai_model: co ? L(n + ': this model is not available (or this key may not use it) — choose or type another one.', n + ': ใช้ model นี้ไม่ได้ (ไม่มี หรือ key นี้ไม่มีสิทธิ์) — เลือกหรือพิมพ์ model อื่น') : L(n + ': the chosen model is not available to this key — choose another model.', n + ': key นี้ใช้ model ที่เลือกไม่ได้ — เลือก model อื่น'),
     ai_busy: L(n + ' is busy or down right now. Try again in a minute.', n + ' ไม่ว่างหรือขัดข้องอยู่ ลองใหม่อีกสักครู่'),
     ai_timeout: L(n + ' did not answer within 10 minutes. Try again, or use fewer Stories per batch.', n + ' ไม่ตอบภายใน 10 นาที ลองใหม่ หรือลดจำนวน Story ต่อชุด'),
-    ai_unreachable: L('Could not reach ' + n + '. Check the internet connection — a company network may block it.', 'ติดต่อ ' + n + ' ไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต — เครือข่ายของบริษัทอาจบล็อกไว้'),
-    ai_not_connected: L('Connect Claude or ChatGPT first.', 'เชื่อมต่อ Claude หรือ ChatGPT ก่อน'),
+    ai_unreachable: co ? L('Could not reach ' + n + '. Are you at the office or on the company VPN? Check the address too.', 'ติดต่อ ' + n + ' ไม่ได้ ต่อเครือข่ายออฟฟิศหรือ VPN ของบริษัทอยู่ไหม และตรวจที่อยู่ด้วย') : L('Could not reach ' + n + '. Check the internet connection — a company network may block it.', 'ติดต่อ ' + n + ' ไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต — เครือข่ายของบริษัทอาจบล็อกไว้'),
+    ai_not_connected: L('Connect Claude, ChatGPT or Company AI first.', 'เชื่อมต่อ Claude, ChatGPT หรือ AI ของบริษัทก่อน'),
+    ai_slow: L(n + ' asked to slow down (too many requests at once). Wait a minute and try again.', n + ' ขอให้ช้าลง (ส่งคำขอพร้อมกันมากเกินไป) รอสักครู่แล้วลองใหม่'),
+    rate_limited: L('Your Claude usage limit is reached for now. Try again later, or use copy and paste.', 'ใช้ Claude ถึงโควตาของแพ็กเกจแล้วในตอนนี้ ลองใหม่ภายหลัง หรือใช้การคัดลอก/วาง'),
+    ai_not_granted: L('Claude was not allowed for this page. Allow it when Claude asks (reload the page to be asked again), or use copy and paste.', 'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude ให้กดอนุญาตตอน Claude ถาม (โหลดหน้าใหม่เพื่อให้ถามอีกครั้ง) หรือใช้การคัดลอก/วาง'),
     ai_too_big: L('The request for ' + n + ' is too big. Use fewer Stories per batch, or remove a large source.', 'คำขอที่จะส่งให้ ' + n + ' ใหญ่เกินไป ลดจำนวน Story ต่อชุด หรือเอาแหล่งข้อมูลที่ใหญ่ออก'),
     local_down: L('The program (server.py) is not running. Start it again, then reload this page.', 'โปรแกรม (server.py) ไม่ได้ทำงาน เปิดใหม่แล้วโหลดหน้านี้อีกครั้ง'),
   })[e && e.code] || (e && e.message) || String(e);
 }
 function aiTake(st) {
   const a = S.ai; a.connected = !!(st && st.connected); a.canRemember = !!(st && st.canRemember); a.rememberIn = (st && st.rememberIn) || '';
-  if (a.connected) { a.provider = st.provider; a.last4 = st.last4 || ''; a.models = st.models || (a.models.length ? a.models : []); a.model = st.model || a.model; a.remembered = !!st.remembered; }
+  if (a.connected) { a.provider = st.provider; a.base = st.base || ''; a.last4 = st.last4 || ''; a.models = st.models || (a.models.length ? a.models : []); a.model = st.model || a.model; a.remembered = !!st.remembered; }
   else { a.last4 = ''; a.models = []; a.model = ''; a.remembered = false; }
 }
 async function aiRefresh() {
@@ -2008,8 +2261,44 @@ async function aiRefresh() {
   } catch (e) { a.old = e && (e.status === 404 || e.status === 401 || e.code === 'not_found'); a.connected = false; } /* an older server.py that does not know /api/ai yet */
   a.loaded = true; a.loading = false; renderStep6();
 }
+/* what a company gives for Claude Code, in any of the usual forms (a command line, export / set / $env: lines, the JSON of the
+   settings): the address, the key (ANTHROPIC_AUTH_TOKEN is sent as Bearer, as Claude Code does), the model and its other model names */
+function aiParseCompany(text) {
+  const s = String(text || ''), out = { more: [] }, models = {};
+  const re = /ANTHROPIC_(BASE_URL|API_KEY|AUTH_TOKEN|MODEL|DEFAULT_OPUS_MODEL|DEFAULT_SONNET_MODEL|DEFAULT_HAIKU_MODEL|SMALL_FAST_MODEL)\b["']?\s*[:=]\s*["']?([^\s"',;}`]+)/g;
+  let m; while ((m = re.exec(s))) {
+    const k = m[1], v = m[2];
+    if (k === 'BASE_URL') out.base = v; else if (k === 'API_KEY' || k === 'AUTH_TOKEN') { out.key = v; out.auth = k === 'AUTH_TOKEN' ? 'bearer' : 'x-api-key'; } else models[k] = v;
+  }
+  const order = ['MODEL', 'DEFAULT_SONNET_MODEL', 'DEFAULT_OPUS_MODEL', 'DEFAULT_HAIKU_MODEL', 'SMALL_FAST_MODEL'].filter((k) => models[k]);
+  if (order.length) { out.model = models[order[0]]; out.more = [...new Set(order.slice(1).map((k) => models[k]))].filter((x) => x !== out.model); }
+  if (!out.base && !out.key && !out.model) { const one = s.trim(); if (/^https?:\/\/\S+$/i.test(one)) out.base = one; else if (/^[A-Za-z0-9._~+/=:-]{8,4000}$/.test(one)) { out.key = one; out.auth = 'x-api-key'; } }
+  return out;
+}
+function aiPasteCompany(ta, force) {
+  const c = S.ai.co, v = ta.value, prev = ta._prevLen || 0; ta._prevLen = v.length;
+  if (!force && !/ANTHROPIC_/.test(v) && v.length - prev < 8) return; /* typing by hand: wait for the whole thing (or leaving the box) */
+  const r = aiParseCompany(v), got = [];
+  if (r.base) { c.base = r.base; got.push(() => L('address', 'ที่อยู่')); }
+  if (r.key) { c.key = r.key; c.auth = r.auth; got.push(() => 'key …' + r.key.slice(-4)); }
+  if (r.model) { c.model = r.model; got.push(() => 'model ' + r.model); }
+  if (r.more.length) c.more = r.more;
+  if (!got.length) { if (v.trim().length > 8) fieldErr(ta, () => L('Nothing to use was found here. Paste the lines with ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY, or fill the boxes below.', 'ไม่พบข้อมูลที่ใช้ได้ วางบรรทัดที่มี ANTHROPIC_BASE_URL และ ANTHROPIC_API_KEY หรือกรอกช่องด้านล่างเอง')); return; }
+  ta.value = ''; ta._prevLen = 0; /* the key does not stay on screen */
+  c.found = () => L('Found: ', 'พบ: ') + got.map((f) => f()).join(', ') + (c.more.length ? L(' (and ' + c.more.length + ' more model' + (c.more.length > 1 ? 's' : '') + ' to choose after connecting)', ' (และ model อื่นอีก ' + c.more.length + ' ตัว เลือกได้หลังเชื่อมต่อ)') : '') + L(' — check, then press Connect.', ' — ตรวจแล้วกด เชื่อมต่อ');
+  renderStep6(); const b = $(c.base && c.key ? '#aiConnect' : c.base ? '#aiKey' : '#aiUrl'); if (b) b.focus();
+}
 const aiLink = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
 function aiGuide(p) {
+  if (p === 'company') {
+    const step = (t) => h('li', { text: t });
+    return h('details', { class: 'ai-guide', id: 'aiGuide', open: true }, h('summary', { text: L('How to connect your company’s AI (about 1 minute)', 'วิธีเชื่อมต่อ AI ของบริษัท (ราว 1 นาที)') }), h('ol', {},
+      step(L('Ask your company’s AI or IT team for the connection details for Claude Code (or for tools that use the Anthropic API). It usually looks like ANTHROPIC_BASE_URL=… ANTHROPIC_API_KEY=… ANTHROPIC_MODEL=…', 'ขอข้อมูลเชื่อมต่อจากทีม AI หรือทีม IT ของบริษัท (แบบที่ใช้กับ Claude Code หรือเครื่องมือที่ใช้ API ของ Anthropic) ปกติจะเป็นข้อความแบบ ANTHROPIC_BASE_URL=… ANTHROPIC_API_KEY=… ANTHROPIC_MODEL=…')),
+      step(L('Copy all of it and paste it in the first box below — the page picks out the address, the key and the model by itself.', 'คัดลอกทั้งหมด แล้ววาง (paste) ในช่องแรกด้านล่าง — หน้าเว็บแยกที่อยู่ key และ model ให้เอง')),
+      step(L('Check the boxes and press Connect. If your company has several models, you can choose another one after connecting.', 'ตรวจช่องต่าง ๆ แล้วกด เชื่อมต่อ ถ้าบริษัทมีหลาย model เลือกตัวอื่นได้หลังเชื่อมต่อ')),
+      step(L('The address often works only at the office or on the company VPN.', 'ที่อยู่นี้มักใช้ได้เฉพาะในออฟฟิศ หรือตอนต่อ VPN ของบริษัท'))),
+      h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a batch go to your company’s AI (the address below) with your key, only when you press Generate.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของชุดนั้นจะถูกส่งไปที่ AI ของบริษัท (ที่อยู่ด้านล่าง) ด้วย key ของคุณ เฉพาะตอนกด สร้างด้วย AI') }));
+  }
   const C = p !== 'chatgpt', li = (...parts) => h('li', {}, ...parts.map((x) => (typeof x === 'string' ? document.createTextNode(x) : x)));
   const steps = C ? [
     li(L('Open the Claude Console and sign in (or sign up): ', 'เปิด Claude Console แล้วล็อกอิน (หรือสมัคร): '), aiLink('https://platform.claude.com/', 'platform.claude.com')),
@@ -2027,20 +2316,38 @@ function aiGuide(p) {
     h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a batch go to ' + co + ' with your key, only when you press Generate. Check that your company allows it.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของชุดนั้นจะถูกส่งไปที่ ' + co + ' ด้วย key ของคุณ เฉพาะตอนกด สร้างด้วย AI ควรเช็กว่าบริษัทอนุญาต') }));
 }
 function aiCard() {
-  const a = S.ai, P = a.provider, NAME = AI_NAME(P), kids = [h('h3', { class: 'g6-h', id: 'aiH', text: L('Let Claude or ChatGPT write the cases (optional)', 'ให้ Claude หรือ ChatGPT เขียนเคสให้ (ไม่บังคับ)') })];
+  const a = S.ai, P = a.provider, NAME = AI_NAME(P), kids = [h('h3', { class: 'g6-h', id: 'aiH', text: L('Which AI writes the cases', 'AI ที่จะเขียนเคส') })];
   if (!a.loaded) { aiRefresh(); kids.push(h('p', { class: 'hint', text: L('Checking the AI connection…', 'กำลังตรวจการเชื่อมต่อ AI…') })); }
-  else if (a.old) kids.push(h('p', { class: 'g6-note', text: L('Restart the program to use this: close the terminal window that runs server.py, then start it again (python3 server.py) and reload this page.', 'เปิดโปรแกรมใหม่ก่อนถึงจะใช้ได้: ปิดหน้าต่าง terminal ที่รัน server.py แล้วรัน python3 server.py อีกครั้ง จากนั้นโหลดหน้านี้ใหม่') }));
+  else if (a.old) kids.push(h('p', { class: 'g6-note', text: aiRestartText() }));
   else if (a.connected) {
-    kids.push(h('p', { class: 'ai-on', id: 'aiOn' }, h('b', { text: '✅ ' + L('Connected to ' + NAME, 'เชื่อมต่อกับ ' + NAME + ' แล้ว') }), h('span', { text: ' · key …' + a.last4 + (a.remembered ? L(' · remembered on this computer', ' · จำไว้ในเครื่องนี้') : '') })));
-    kids.push(h('div', { class: 'row' }, h('label', { for: 'aiModel', class: 'flabel', text: 'Model' }), h('select', { id: 'aiModel', onchange: (e) => aiSetModel(e.target.value) }, ...a.models.map((m) => h('option', { value: m.id, selected: m.id === a.model, text: m.label }))),
-      gBtn('aiDisconnect', L('Disconnect', 'ยกเลิกการเชื่อมต่อ'), aiDisconnect, 'ghost')));
-    kids.push(h('p', { class: 'hint', text: L('Each batch now has one button: Generate with AI. Copy and paste is still there if you need it.', 'ตอนนี้แต่ละชุดมีปุ่มเดียว: สร้างด้วย AI ส่วนการคัดลอก/วางยังใช้ได้ถ้าต้องการ') }));
+    let host = ''; if (P === 'company') { try { host = new URL(a.base).host; } catch (e) { host = a.base; } }
+    kids.push(h('p', { class: 'ai-on', id: 'aiOn' }, h('b', { text: '✅ ' + L('Connected to ' + NAME, 'เชื่อมต่อกับ ' + NAME + ' แล้ว') }), h('span', { text: (host ? ' · ' + host : '') + ' · key …' + a.last4 + (a.remembered ? L(' · remembered on this computer', ' · จำไว้ในเครื่องนี้') : '') })));
+    const ids = a.models.map((m) => m.id), extra = P === 'company' ? a.co.more.filter((x) => !ids.includes(x)) : [];
+    const sel = h('select', { id: 'aiModel', disabled: a.mbusy, onchange: (e) => { if (e.target.value === '__other') { a.otherOpen = true; a.msg = null; renderStep6(); const f = $('#aiModelOther'); if (f) f.focus(); } else { a.otherOpen = false; aiSetModel(e.target.value); } } },
+      ...a.models.map((m) => h('option', { value: m.id, selected: !a.otherOpen && m.id === a.model, text: m.label })), ...extra.map((x) => h('option', { value: x, text: x })),
+      ...(P === 'company' ? [h('option', { value: '__other', selected: a.otherOpen, text: L('Another model…', 'model อื่น…') })] : []));
+    kids.push(h('div', { class: 'row' }, h('label', { for: 'aiModel', class: 'flabel', text: 'Model' }), sel, gBtn('aiDisconnect', L('Disconnect', 'ยกเลิกการเชื่อมต่อ'), aiDisconnect, 'ghost')));
+    if (P === 'company' && a.otherOpen) kids.push(h('div', { class: 'row' }, h('label', { for: 'aiModelOther', class: 'flabel', text: L('Model name', 'ชื่อ model') }),
+      h('input', { id: 'aiModelOther', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: L('as your company calls it, for example qwen3-coder', 'ตามที่บริษัทใช้ เช่น qwen3-coder'), value: a.otherDraft, oninput: (e) => { a.otherDraft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); aiUseOther(); } } }),
+      (() => { const b = gBtn('aiModelUse', a.mbusy ? L('Checking…', 'กำลังตรวจ…') : L('Use this model', 'ใช้ model นี้'), aiUseOther); b.disabled = a.mbusy; return b; })()));
+    kids.push(h('p', { class: 'hint', text: L('Ready: add the sources of each Story below, then press Generate all at the bottom. Copy and paste is still there if you need it.', 'พร้อมแล้ว: เพิ่มแหล่งข้อมูลของแต่ละ Story ด้านล่าง แล้วกด สร้างทั้งหมด ที่แถบด้านล่าง ส่วนการคัดลอก/วางยังใช้ได้ถ้าต้องการ') }));
   } else {
-    kids.push(h('p', { class: 'hint', text: L('Connect your own Claude or ChatGPT API key and each batch takes one click. Without it, you copy the requests into the AI yourself.', 'เชื่อมต่อด้วย API key ของคุณเอง (Claude หรือ ChatGPT) แล้วแต่ละชุดใช้คลิกเดียว ถ้าไม่เชื่อมต่อ ก็คัดลอกคำขอไปวางใน AI เองได้') }));
+    kids.push(h('p', { class: 'hint', text: L('Connect Claude, ChatGPT or the AI your company gives you, and each batch takes one click. Without it, you copy the requests into the AI yourself.', 'เชื่อมต่อ Claude, ChatGPT หรือ AI ที่บริษัทให้มา แล้วแต่ละชุดใช้คลิกเดียว ถ้าไม่เชื่อมต่อ ก็คัดลอกคำขอไปวางใน AI เองได้') }));
     const prov = (v) => h('label', { class: 'inl ai-prov' }, h('input', { type: 'radio', name: 'aiprov', id: 'aiProv-' + v, value: v, checked: P === v, onchange: () => { a.provider = v; a.msg = null; try { localStorage.setItem('qaws.aiProv', v); } catch (e) { /* storage blocked */ } renderStep6(); } }), h('span', { text: AI_NAME(v) }));
-    kids.push(h('div', { class: 'row ai-provs', role: 'radiogroup', 'aria-labelledby': 'aiH' }, prov('claude'), prov('chatgpt')));
+    kids.push(h('div', { class: 'row ai-provs', role: 'radiogroup', 'aria-labelledby': 'aiH' }, prov('claude'), prov('chatgpt'), prov('company')));
     kids.push(aiGuide(P));
-    kids.push(h('div', { class: 'row' }, h('label', { for: 'aiKey', class: 'flabel', text: L(NAME + ' API key', 'API key ของ ' + NAME) }),
+    if (P === 'company') {
+      const c = a.co, enter = (e) => { if (e.key === 'Enter') { e.preventDefault(); aiConnect(); } };
+      kids.push(h('div', { class: 'row ai-paste' }, h('label', { for: 'aiPaste', class: 'flabel', text: L('Paste what your company gave you', 'วางข้อความที่บริษัทให้มา') }),
+        h('textarea', { id: 'aiPaste', rows: '2', spellcheck: 'false', autocomplete: 'off', placeholder: 'ANTHROPIC_BASE_URL=https://ai-gateway.example.com/anthropic ANTHROPIC_API_KEY=… ANTHROPIC_MODEL=…', oninput: (e) => aiPasteCompany(e.target), onchange: (e) => aiPasteCompany(e.target, true) })));
+      if (c.found) kids.push(h('p', { class: 'ai-found', id: 'aiFound', text: '✅ ' + c.found() }));
+      kids.push(h('div', { class: 'row' }, h('label', { for: 'aiUrl', class: 'flabel', text: L('Address', 'ที่อยู่') }),
+        h('input', { id: 'aiUrl', type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://ai-gateway.example.com/anthropic', value: c.base, oninput: (e) => { c.base = e.target.value; }, onkeydown: enter })));
+      kids.push(h('div', { class: 'row' }, h('label', { for: 'aiKey', class: 'flabel', text: 'Key' }),
+        h('input', { id: 'aiKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'ANTHROPIC_API_KEY', value: c.key, oninput: (e) => { c.key = e.target.value; c.auth = c.auth || 'x-api-key'; }, onkeydown: enter })));
+      kids.push(h('div', { class: 'row' }, h('label', { for: 'aiModelIn', class: 'flabel', text: 'Model' }),
+        h('input', { id: 'aiModelIn', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: L('for example deepseek-v4-pro — may stay empty if your company lists its models', 'เช่น deepseek-v4-pro — เว้นว่างได้ถ้าบริษัทมีรายการ model'), value: c.model, oninput: (e) => { c.model = e.target.value; }, onkeydown: enter })));
+    } else kids.push(h('div', { class: 'row' }, h('label', { for: 'aiKey', class: 'flabel', text: L(NAME + ' API key', 'API key ของ ' + NAME) }),
       h('input', { id: 'aiKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: P === 'chatgpt' ? 'sk-…' : 'sk-ant-…', value: a.keyDraft || '', oninput: (e) => { a.keyDraft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); aiConnect(); } } })));
     kids.push(h('div', { class: 'row' }, a.canRemember ? h('label', { class: 'inl' }, h('input', { type: 'checkbox', id: 'aiRemember', checked: !!a.rememberWant, onchange: (e) => { a.rememberWant = e.target.checked; } }),
       h('span', { text: a.rememberIn === 'windows' ? L('Remember on this computer (encrypted with your Windows account)', 'จำไว้ในเครื่องนี้ (เข้ารหัสด้วยบัญชี Windows ของคุณ)') : L('Remember on this computer (in the Keychain)', 'จำไว้ในเครื่องนี้ (เก็บใน Keychain)') })) : null,
@@ -2050,26 +2357,50 @@ function aiCard() {
   if (a.msg) { const m = a.msg; queueMicrotask(() => { if ($('#aiMsg')) setMsg('#aiMsg', m.kind, m.fn); }); }
   return h('div', { class: 'ai-card', id: 'aiCard' }, ...kids, msg);
 }
+function aiRestartText() {
+  return L('Restart the program to use this: close its window (the one that opened when you started QA Workspace), start QA Workspace again, then reload this page.', 'ปิดแล้วเปิดโปรแกรมใหม่ก่อนถึงจะใช้ได้: ปิดหน้าต่างของโปรแกรม (หน้าต่างที่เปิดขึ้นตอนเริ่ม QA Workspace) แล้วเปิด QA Workspace อีกครั้ง จากนั้นโหลดหน้านี้ใหม่');
+}
+function aiCardClaudeAi() {
+  return h('div', { class: 'ai-card', id: 'aiCard' }, h('h3', { class: 'g6-h', id: 'aiH', text: L('Claude writes the cases — with your Claude account', 'Claude เขียนเคสให้ — ด้วยบัญชี Claude ของคุณ') }),
+    h('p', { class: 'ai-on', id: 'aiOn' }, h('b', { text: '✅ ' + L('Ready: no API key needed', 'พร้อมใช้: ไม่ต้องมี API key') })),
+    h('p', { class: 'hint', text: L('This page runs in claude.ai, so it asks Claude with your own Claude account. It counts toward your plan’s usage limits; the first time, Claude asks you to allow it. Copy and paste is still there if you need it.', 'หน้านี้เปิดอยู่ใน claude.ai จึงถาม Claude ด้วยบัญชี Claude ของคุณเอง นับรวมในโควตาการใช้งานของแพ็กเกจ ครั้งแรก Claude จะถามให้อนุญาตก่อน ส่วนการคัดลอก/วางยังใช้ได้ถ้าต้องการ') }),
+    h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a Story go to Claude, only when you press Generate. Check that your company allows it.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของ Story นั้นจะถูกส่งให้ Claude เฉพาะตอนกดสร้าง ควรเช็กว่าบริษัทอนุญาต') }));
+}
 async function aiConnect() {
   const a = S.ai, P = a.provider, NAME = AI_NAME(P), box = $('#aiKey'); if (a.busy || !box) return;
-  const k = box.value.trim();
-  if (!k) { fieldErr(box, () => L('Paste your ' + NAME + ' API key first — the steps above say where to make one.', 'วาง API key ของ ' + NAME + ' ก่อน — ขั้นตอนด้านบนบอกว่าสร้างได้ที่ไหน')); box.focus(); return; }
+  const k = box.value.trim().replace(/^["']|["']$/g, ''), c = a.co;
+  let extra = {};
+  if (P === 'company') {
+    const u = $('#aiUrl'), mb = $('#aiModelIn'); c.base = u.value.trim(); c.key = box.value; c.model = mb.value.trim();
+    if (!c.base) { fieldErr(u, () => L('Paste the address of your company’s AI (it starts with https://) — or paste everything in the first box.', 'วางที่อยู่ของ AI บริษัท (ขึ้นต้นด้วย https://) — หรือวางข้อความทั้งหมดในช่องแรก')); u.focus(); return; }
+    if (!/^https:\/\/[^\s]+$/i.test(c.base)) { fieldErr(u, () => L('The address must start with https:// and have no spaces.', 'ที่อยู่ต้องขึ้นต้นด้วย https:// และไม่มีช่องว่าง')); u.focus(); return; }
+    if (c.model && !/^[A-Za-z0-9._:/@-]{1,160}$/.test(c.model)) { fieldErr(mb, () => L('A model name has no spaces — copy it as your company wrote it.', 'ชื่อ model ไม่มีช่องว่าง — คัดลอกตามที่บริษัทเขียนมา')); mb.focus(); return; }
+    extra = { base: c.base, model: c.model, auth: c.auth || 'x-api-key' };
+  }
+  if (!k) { fieldErr(box, () => (P === 'company' ? L('Paste the key your company gave you (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN).', 'วาง key ที่บริษัทให้มา (ANTHROPIC_API_KEY หรือ ANTHROPIC_AUTH_TOKEN)') : L('Paste your ' + NAME + ' API key first — the steps above say where to make one.', 'วาง API key ของ ' + NAME + ' ก่อน — ขั้นตอนด้านบนบอกว่าสร้างได้ที่ไหน'))); box.focus(); return; }
   const bad = aiKeyProblem(P, k); if (bad) { fieldErr(box, bad); box.focus(); return; }
-  a.busy = true; a.msg = null; a.keyDraft = box.value; renderStep6();
+  a.busy = true; a.msg = null; if (P !== 'company') a.keyDraft = box.value; renderStep6();
   try {
-    const st = await localPost('/api/ai/connect', { provider: P, key: k, remember: !!(a.canRemember && a.rememberWant) });
-    a.keyDraft = ''; aiTake(st);
+    const st = await localPost('/api/ai/connect', { provider: P, key: k, remember: !!(a.canRemember && a.rememberWant), ...extra });
+    a.keyDraft = ''; c.key = ''; c.found = null; a.otherOpen = false; aiTake(st);
     if (st.rememberFailed) a.msg = { kind: 'warn', fn: () => L('Connected, but this computer could not remember the key: it is kept until the program closes.', 'เชื่อมต่อแล้ว แต่เครื่องนี้จำ key ไว้ไม่ได้ จะใช้ได้จนกว่าจะปิดโปรแกรม') };
     let want = ''; try { want = localStorage.getItem('qaws.aiModel.' + P) || ''; } catch (e) { /* storage blocked */ }
     if (want && want !== a.model && a.models.some((m) => m.id === want)) await aiSetModel(want, true);
-  } catch (e) { a.msg = { kind: 'bad', fn: () => aiErrText(e, NAME) }; }
+  } catch (e) { a.msg = { kind: 'bad', fn: () => (P === 'company' && e && e.code === 'ai_input' && /Claude or ChatGPT and paste/.test(e.message || '') ? aiRestartText() : aiErrText(e)) }; } /* an older server.py that does not know the company AI yet */
   a.busy = false; renderStep6(); const f = $(a.connected ? '#aiModel' : '#aiKey'); if (f) f.focus();
 }
 async function aiSetModel(id, quiet) {
-  const a = S.ai;
-  try { await localPost('/api/ai/model', { model: id }); a.model = id; try { localStorage.setItem('qaws.aiModel.' + a.provider, id); } catch (e) { /* storage blocked */ } }
+  const a = S.ai; let ok = false; a.mbusy = true; if (!quiet) { a.msg = null; renderStep6(); }
+  try { await localPost('/api/ai/model', { model: id }); ok = true; a.model = id; if (!a.models.some((m) => m.id === id)) a.models = a.models.concat([{ id, label: id }]); try { localStorage.setItem('qaws.aiModel.' + a.provider, id); } catch (e) { /* storage blocked */ } }
   catch (e) { a.msg = { kind: 'bad', fn: () => aiErrText(e) }; }
-  if (!quiet) { renderStep6(); const f = $('#aiModel'); if (f) f.focus(); }
+  a.mbusy = false;
+  if (!quiet) { renderStep6(); const f = $(a.otherOpen && !ok ? '#aiModelOther' : '#aiModel'); if (f) f.focus(); }
+  return ok;
+}
+async function aiUseOther() { /* another model the company has: the program checks it with one tiny question before it is used */
+  const a = S.ai, f = $('#aiModelOther'); if (!f || a.mbusy) return; const id = f.value.trim(); a.otherDraft = f.value;
+  if (!id || !/^[A-Za-z0-9._:/@-]{1,160}$/.test(id)) { fieldErr(f, () => L('Type the model name as your company wrote it (no spaces).', 'พิมพ์ชื่อ model ตามที่บริษัทเขียนมา (ไม่มีช่องว่าง)')); f.focus(); return; }
+  a.otherOpen = true; if (await aiSetModel(id)) { a.otherOpen = false; a.otherDraft = ''; renderStep6(); const s2 = $('#aiModel'); if (s2) s2.focus(); }
 }
 async function aiDisconnect() {
   const a = S.ai; try { aiTake(await localPost('/api/ai/disconnect', {})); } catch (e) { a.msg = { kind: 'bad', fn: () => aiErrText(e) }; }
@@ -2129,6 +2460,7 @@ async function gExport() {
     const filename = r.name, inf = gKeys().reduce((n, k) => n + gIncluded(k).filter((x) => x.inferred).length, 0), st = res.stats;
     try { if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes); }
     catch (e) { const code = e && e.code; msg('bad', () => ({ declined: L('You cancelled the save — the file was not saved', 'คุณยกเลิกการบันทึก — ไฟล์ไม่ได้ถูกบันทึก'), host_unavailable: L('This app cannot save files — open this page in a browser on your computer', 'แอปนี้บันทึกไฟล์ไม่ได้ — เปิดหน้านี้ในเบราว์เซอร์บนคอมพิวเตอร์') })[code] || L('The file could not be saved: ', 'บันทึกไฟล์ไม่ได้: ') + ((e && e.message) || '')); return; }
+    gKeptForget(gKeys()); /* made into a file: nothing of these Stories stays in the browser */
     if (meta) remember(meta, filename);
     S.madeSig = S.aiMadeSig = madeSig(); markCurrent();
     msg('ok', () => L(filename + ' was created and passed to your browser to save (usually to your Downloads folder) — ' + pl(total, 'case', 'cases') + ' in ' + pl(gKeys().length, 'Story sheet', 'Story sheets') + ' · every Remark starts with its source' + (inf ? ' · ' + pl(inf, 'Inferred case', 'Inferred cases') + ' in yellow: confirm each with the BA' : '') + '\nThese are drafts (' + G_LABEL + '): the file has not been opened in Excel here — open it once in Excel or Google Sheets and read the cases before the team starts\nNext: upload it to the team folder as a NEW file', filename + ' ถูกสร้างและส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติจะอยู่ในโฟลเดอร์ Downloads) — ' + total + ' เคส ใน ' + gKeys().length + ' sheet · Remark ทุกเคสขึ้นต้นด้วยที่มา' + (inf ? ' · ' + inf + ' เคส Inferred สีเหลือง: ให้ BA ยืนยันทีละเคส' : '') + '\nเป็นฉบับร่าง (' + G_LABEL + '): เว็บนี้ยังไม่ได้เปิดไฟล์ใน Excel — เปิดใน Excel หรือ Google Sheets อ่านเคสสักรอบก่อนทีมเริ่มใช้\nถัดไป: อัปโหลดไปโฟลเดอร์ของทีมเป็นไฟล์ใหม่'));
@@ -3504,7 +3836,7 @@ function buildWorkbook(blocks, opt) {
   const tickets = []; const seenKey = new Set(); let combined = 0;
   blocks.forEach((b) => b.rows.forEach((x) => {
     if (x.sheet) { const S1 = ':' + x.sheet.toUpperCase(); if (seenKey.has(S1)) return; seenKey.add(S1); combined++; tickets.push(ticketSheet(sb, x.sheet, '', opt.pad, { platforms: PL, matrix: matrixFor(PL), team: TM, stories: blocks.flatMap((bb) => bb.rows).filter((y) => y.sheet && y.sheet.toUpperCase() === x.sheet.toUpperCase()) })); return; }
-    const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases && x.generated ? { cases: x.cases, generated: true, matrixSpec: x.matrixSpec || null, matrix: matrixFor(PL), team: TM, platforms: PL } : x.cases ? { cases: x.cases } : { platforms: PL, matrix: matrixFor(PL), team: TM }));
+    const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases && x.generated ? { cases: x.cases, generated: true, matrixSpec: x.matrixSpec || null, matrix: matrixFor(PL) && !!x.matrixSpec, team: TM, platforms: PL } : x.cases ? { cases: x.cases } : { platforms: PL, matrix: matrixFor(PL), team: TM }));
   }));
   const sheets = (lead ? [lead] : []).concat([sm], platTabs, [ix], tickets);
   /* a file made from Jira remembers where it came from (very hidden sheet), so it can be updated later without exporting a new file */
@@ -5284,7 +5616,7 @@ const tplDb = (() => {
 })();
 S.tpls = []; S.tplId = 'std'; S.tplSetup = null; S.tplAsk = null;
 const tplScope = () => (S.source === 'jira' && S.project ? S.project.key : '*');
-const curTpl = () => (S.tplId !== 'std' ? S.tpls.find((t) => t.id === S.tplId) || null : null);
+const curTpl = () => (S.job === 'ai' ? null : S.tplId !== 'std' ? S.tpls.find((t) => t.id === S.tplId) || null : null);
 async function loadTemplates() { let all = []; try { all = await tplDb.all(); } catch (e) { all = []; } S.tpls = (all || []).filter((t) => t && t.id && t.bytes && t.map); pickTplFor(); renderTpl(); }
 function pickTplFor() { const m = store.get(TPL_FOR, {}) || {}; const id = m[tplScope()] || m['*'] || 'std'; S.tplId = id !== 'std' && S.tpls.some((t) => t.id === id) ? id : 'std'; }
 function setTpl(id) {
@@ -5465,8 +5797,8 @@ async function checkAccess(auto) {
   return ok;
 }
 function enterApp(job) {
-  const j = job === 'update' || job === 'sum' || job === 'merge' ? job : 'new';
-  S.entered = true; S.offline = false; S.focusProjects = j === 'new'; gateView('off'); setJob(j); renderRemind(); jobLabels(); connect();
+  const j = job === 'update' || job === 'sum' || job === 'merge' || job === 'ai' ? job : 'new';
+  S.entered = true; S.offline = false; S.focusProjects = j === 'new' || j === 'ai'; gateView('off'); setJob(j); renderRemind(); jobLabels(); connect();
   const f = { update: '#updFile', sum: '#sumFile', merge: '#mrgFile' }[j]; if (f) $(f).focus();
 }
 async function gateSignIn() {
@@ -5552,7 +5884,8 @@ $('#btnAcctOut').addEventListener('click', acctSignOut);
 $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); gateSignIn(); });
 document.querySelectorAll('#gateChoose .choice').forEach((b) => b.addEventListener('click', () => enterApp(b.dataset.job)));
 $('#btnRetry').addEventListener('click', () => checkAccess(false));
-$('#skipTo5').addEventListener('click', (e) => { e.preventDefault(); $('#s5').scrollIntoView({ block: 'start' }); $('#fname').focus(); });
+$('#skipTo5').addEventListener('click', (e) => { e.preventDefault(); if (S.job === 'ai') { $('#s6').scrollIntoView({ block: 'start' }); $('#s6h').focus(); return; } $('#s5').scrollIntoView({ block: 'start' }); $('#fname').focus(); });
+$('#goAiFrom5').addEventListener('click', () => { setJob('ai'); const t = $('#s6'); if (t) { t.scrollIntoView({ block: 'start' }); $('#s6h').focus({ preventScroll: true }); } }); /* the same Stories, to menu 2 */
 $('#btnGateOut').addEventListener('click', gateOut);
 $('#btnNoJira').addEventListener('click', continueOffline);
 $('#btnSignOut').addEventListener('click', signOut);
@@ -5723,7 +6056,8 @@ S.mode = 'sprint'; S.scopeItems = []; S.scopeCache = {}; S.upd = null;
 const updMode = () => !!(S.job === 'update');
 const updReady = () => !!(updMode() && S.upd && S.upd.info);
 function setJob(j) {
-  S.job = j === 'update' || j === 'sum' || j === 'merge' ? j : 'new'; $('#jobNew').checked = S.job === 'new'; $('#jobUpd').checked = S.job === 'update'; $('#jobSum').checked = S.job === 'sum'; $('#jobMerge').checked = S.job === 'merge';
+  S.job = j === 'update' || j === 'sum' || j === 'merge' || j === 'ai' ? j : 'new'; $('#jobAi').checked = S.job === 'ai'; $('#jobNew').checked = S.job === 'new';
+  $('#s5').classList.toggle('gone', S.job === 'ai'); $('#s6').classList.toggle('gone', S.job !== 'ai'); $('#s6 .num').textContent = S.job === 'ai' ? '5' : '6'; document.body.classList.toggle('job-ai', S.job === 'ai'); /* menu 2: no template step, the AI step is step 5 */ $('#jobUpd').checked = S.job === 'update'; $('#jobSum').checked = S.job === 'sum'; $('#jobMerge').checked = S.job === 'merge';
   $('#updBox').hidden = S.job !== 'update'; $('#sumBox').hidden = S.job !== 'sum'; $('#mrgBox').hidden = S.job !== 'merge'; document.body.classList.toggle('job-sum', S.job === 'sum'); document.body.classList.toggle('job-merge', S.job === 'merge'); document.body.classList.toggle('job-upd', S.job === 'update'); renderTpl(); renderSum(); renderMrg();
   markTiles(); jobLabels(); if (S.blocks.length) { if (updReady()) annotate(); renderBlocks(); } else renderPreview();
 }
@@ -5732,11 +6066,11 @@ function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx'); if (!u) b.classList.remove('idle');
   tx($('#s5h'), s5Title);
-  { const sub = $('#pageSub'); const tool = S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'update' ? [L('Choose the test-case file you exported before: the page reads its Project and Sprint, checks Jira again, adds a sheet for each new Story and marks changed titles. Nothing the testers wrote is touched.', 'เลือกไฟล์ test case ที่เคย export: หน้าเว็บอ่าน Project และ Sprint จากไฟล์ เช็กกับ Jira อีกครั้ง เพิ่ม sheet ให้ Story ใหม่ และทำเครื่องหมายชื่อที่เปลี่ยน สิ่งที่ tester เขียนไว้ไม่ถูกแตะ')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
+  { const sub = $('#pageSub'); const tool = S.job === 'ai' ? [L('Choose the Stories from Jira or type their keys, add their User Story and API spec files, and Claude, ChatGPT or your company’s AI drafts the test cases and the Test Coverage Matrix. You check and approve them, and get a new Excel file — Summary, Index and one sheet per Story.', 'เลือก Story จาก Jira หรือพิมพ์ key เอง เพิ่มไฟล์ User Story และ API Spec แล้วให้ Claude, ChatGPT หรือ AI ของบริษัทร่าง test case และ Test Coverage Matrix คุณตรวจและรับรอง แล้วได้ไฟล์ Excel ใหม่ — Summary, Index และ 1 sheet ต่อ Story')] : S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'update' ? [L('Choose the test-case file you exported before: the page reads its Project and Sprint, checks Jira again, adds a sheet for each new Story and marks changed titles. Nothing the testers wrote is touched.', 'เลือกไฟล์ test case ที่เคย export: หน้าเว็บอ่าน Project และ Sprint จากไฟล์ เช็กกับ Jira อีกครั้ง เพิ่ม sheet ให้ Story ใหม่ และทำเครื่องหมายชื่อที่เปลี่ยน สิ่งที่ tester เขียนไว้ไม่ถูกแตะ')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
     if (tool) { sub.textContent = tool[0]; sub.dataset.sum = '1'; } else if (sub.dataset.sum) { delete sub.dataset.sum; const e = STATIC.find((x) => x[0] === '.sub'); if (e && sub._en) sub.textContent = LANG === 'th' ? e[2] : sub._en.text; } }
-  $('#pageTitle').textContent = S.job === 'sum' ? L('Add a Summary and Index to a team’s test-case file', 'เพิ่ม Summary และ Index ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create a test-case workbook from Jira', 'สร้างไฟล์ test case จาก Jira');
+  $('#pageTitle').textContent = S.job === 'ai' ? L('Create test cases with AI from User Stories and the API spec', 'สร้าง Test case ด้วย AI จาก User Story และ API Spec') : S.job === 'sum' ? L('Add a Summary and Index to a team’s test-case file', 'เพิ่ม Summary และ Index ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create a test-case workbook from Jira', 'สร้างไฟล์ test case จาก Jira');
   $('#fChg').hidden = $('#fChgLbl').hidden = !updReady();
-  $('#btnTsv').hidden = $('#tsvHint').hidden = u; $('#s5Ai').hidden = u;
+  $('#btnTsv').hidden = $('#tsvHint').hidden = u; $('#s5Ai').hidden = u; $('#goAiFrom5').parentNode.hidden = u;
 }
 document.querySelectorAll('input[name=job]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setJob(r.value); }));
 
@@ -6386,7 +6720,12 @@ const STATIC = [
   ['#projList', 'aria-label', 'รายการ Project'],
   ['#jobsLbl', 'text', 'ต้องการทำอะไร?'],
   ['#jobNewT', 'text', 'สร้างไฟล์ใหม่'],
-  ['#jobNewS', 'text', 'ดึง Story จาก Jira แล้วได้ workbook test case ใหม่ จะให้ AI ร่าง test case และ Test Coverage Matrix ให้ด้วยก็ได้ (ใช้ก่อน tester เริ่มเขียน)'],
+  ['#jobNewS', 'text', 'ดึง Story จาก Jira แล้วได้ workbook test case ใหม่ มี sheet ว่าง 1 sheet ต่อ Story ให้ tester เขียน (ใช้ก่อน tester เริ่มเขียน)'],
+  ['#jobsG1', 'text', '1. สร้าง Template (Excel)'],
+  ['#jobsG2', 'text', '2. สร้าง Test case ด้วย AI'],
+  ['#jobAiT', 'text', 'สร้าง Test case จาก User Story และ API Spec'],
+  ['#jobAiS', 'text', 'จาก Jira หรือพิมพ์เอง: เพิ่มไฟล์ User Story และ API Spec ของแต่ละ Story (กี่ไฟล์ก็ได้) ให้ Claude, ChatGPT หรือ AI ของบริษัทร่าง test case และ Test Coverage Matrix คุณตรวจแล้วได้ไฟล์ Excel ใหม่'],
+  ['#goAiFrom5', 'text', 'ให้ AI เขียน test case ของ Story ชุดนี้ (เมนู 2)'],
   ['#jobUpdT', 'text', 'อัปเดตไฟล์ที่เคย export'],
   ['#jobUpdS', 'text', 'tester เขียนในไฟล์อยู่แล้ว: Story ใหม่ได้ sheet ใหม่ ชื่อที่เปลี่ยนจะถูกทำเครื่องหมาย และไม่แตะสิ่งที่ tester เขียนไว้'],
   ['#updFileLbl', 'text', 'ไฟล์ที่จะอัปเดต (.xlsx)'],
@@ -6445,7 +6784,7 @@ const STATIC = [
   ['#fStatusLbl', 'text', 'สถานะใน Jira'],
   ['#btnClearFilter', 'text', 'ล้างตัวกรอง'],
   ['#s5 h2', 'text', 'สร้างไฟล์ Excel template'],
-  ['#s5Ai', 'text', 'ขั้นนี้สร้าง workbook ที่มี sheet test case ว่างไว้ให้ tester เขียนเอง ถ้าอยากให้ AI ร่าง test case ให้ ใช้ขั้นที่ 6 แทน'],
+  ['#s5Ai', 'text', 'ขั้นนี้สร้าง workbook ที่มี sheet test case ว่างไว้ให้ tester เขียนเอง ถ้าอยากให้ AI ร่าง test case และ Test Coverage Matrix ให้ ใช้เมนู 2'],
   ['label[for=fname]', 'text', 'ชื่อไฟล์'],
   ['#btnBuild', 'text', 'สร้างไฟล์ .xlsx'],
   ['#btnTsv', 'text', 'คัดลอก Index เป็นตาราง'],
@@ -6477,7 +6816,7 @@ function applyStatic() {
   mirrorChoices();
 }
 /* the four choices after sign-in say the same as the four choices at the top of the workspace */
-function mirrorChoices() { ['New', 'Upd', 'Sum', 'Merge'].forEach((k) => ['T', 'S'].forEach((p) => { const a = $('#job' + k + p), b = $('#go' + k + p); if (a && b) b.textContent = a.textContent; })); }
+function mirrorChoices() { ['New', 'Upd', 'Sum', 'Merge', 'Ai'].forEach((k) => ['T', 'S'].forEach((p) => { const a = $('#job' + k + p), b = $('#go' + k + p); if (a && b) b.textContent = a.textContent; })); [1, 2].forEach((n) => { const a = $('#jobsG' + n), b = $('#goG' + n); if (a && b) b.textContent = a.textContent; }); }
 /* re-write everything on screen in the chosen language; nothing typed or chosen is lost, and a ✓ message stays */
 function relabel() {
   S.relabeling = true;
@@ -6522,6 +6861,7 @@ const connNote = () => (S.offline ? L('Working without Jira — import a CSV or 
     const c = typeof claude !== 'undefined' && claude && claude.use ? claude : null; hasRuntime = !!c;
     S.dl = c ? await c.use('downloads').catch(() => null) : null;
     S.mcp = c ? await c.use('mcp').catch(() => null) : null;
+    if (c) c.use('sample').then((x) => { if (!x) return; S.sample = x; S.ai.provider = 'claudeai'; S.ai.loaded = true; renderStep6(); }).catch(() => { /* no Claude in this view: copy and paste */ }); /* claude.ai: Claude answers with the viewer's own account, no API key */
   } catch (e) { /* stay in fallback mode */ }
   /* served by server.py (http://localhost): read Jira through it instead */
   if (!S.mcp && !hasRuntime && /^https?:$/.test(location.protocol) && await localProbe()) { S.local = true; S.mcp = { callTool: (srv, tool, input) => localCall(tool, input) }; const st = await localStatus(); S.signedIn = !!(st && st.signedIn); S.who = st; }
