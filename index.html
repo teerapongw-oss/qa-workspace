@@ -726,8 +726,9 @@ body.job-upd #s6{display:none}
 .g6-from{background:var(--bad-bg);color:var(--bad)}
 .g6-to{background:var(--ok-bg);color:var(--ok)}
 .g6-tbl{width:100%;min-width:720px;table-layout:fixed;border-collapse:collapse;font-size:.88rem}
-.g6-tbl th:nth-child(1){width:64px}.g6-tbl th:nth-child(2){width:72px}.g6-tbl th:nth-child(4){width:84px}.g6-tbl th:nth-child(5){width:54px}.g6-tbl th:nth-child(6){width:34%}
+.g6-tbl th:nth-child(1){width:88px}.g6-tbl th:nth-child(2){width:150px}.g6-tbl th:nth-child(4){width:84px}.g6-tbl th:nth-child(5){width:54px}.g6-tbl th:nth-child(6){width:34%}
 .g6-tbl td{overflow-wrap:anywhere}
+.g6-tbl td:nth-child(2),.g6-tbl th:nth-child(2){white-space:nowrap;overflow-wrap:normal} /* TC_<Story>_01 on one line */
 .g6-tbl th,.g6-tbl td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
 .g6-tbl th{position:sticky;top:0;background:#fff;font-weight:600}
 .g6-tbl tr.inf td{background:#FFF2CC}
@@ -790,6 +791,7 @@ html[data-theme="ocean"] .rec,html[data-theme="sunset"] .rec{background:rgba(var
 .sumwhat{margin:6px 0 12px;padding-left:1.25em}
 .sumwhat li{margin:3px 0}
 #g6intro.compact .g6-steps,#g6intro.compact .g6-priv{display:none}
+.g6-ba{display:inline-block;min-width:3.6em;margin-right:8px;font-size:.74rem;font-weight:650;letter-spacing:.01em;opacity:.85} /* Before / After: not only the colour tells them apart */
 </style>
 </head>
 <body>
@@ -1041,8 +1043,9 @@ function stepState(n, state) { const s = $('#s' + n); s.classList.remove('skip')
 
 /* the progress bar: the same five steps as the sections below, in the order of the page (Connect, Project, Sprint, Stories, Create) */
 const STEP_NAMES = [['Connect', 'เชื่อมต่อ'], ['Project', 'โปรเจกต์'], ['Sprint', 'Sprint'], ['Stories', 'ตรวจ Story'], ['Create', 'สร้างไฟล์'], ['AI cases', 'เคสด้วย AI']];
-/* the Stories and the file are 'made' once the file was created (or updated) from exactly the Stories ticked now: steps 4 and 5 show a tick */
-S.madeSig = null;
+/* the Stories and the file are 'made' once the file was created (or updated) from exactly the Stories ticked now: steps 4 and 5 show a tick;
+   when it was the file with the AI cases, step 6 too */
+S.madeSig = null; S.aiMadeSig = null;
 const madeSig = () => S.job + '|' + S.blocks.map((b) => b.name + '=' + b.rows.filter((r) => r.inc && !r.err).map((r) => r.key + '/' + (r.sheet || '')).join(',')).join('|');
 const madeNow = () => !!(S.madeSig && S.blocks.length && S.madeSig === madeSig());
 const secDone = (x) => x.classList.contains('done') || x.classList.contains('made');
@@ -1061,7 +1064,7 @@ function renderStepper() {
   nav.hidden = false; spyStep();
 }
 function markCurrent() {
-  const all = [...document.querySelectorAll('section.step')], made = madeNow(); [3, 4].forEach((i) => { if (all[i]) all[i].classList.toggle('made', made && !all[i].classList.contains('off')); });
+  const all = [...document.querySelectorAll('section.step')], made = madeNow(), ai = made && S.aiMadeSig === S.madeSig; [3, 4, 5].forEach((i) => { if (all[i]) all[i].classList.toggle('made', (i < 5 ? made : ai) && !all[i].classList.contains('off')); });
   const cur = all.find((x) => !x.classList.contains('off') && !secDone(x) && !x.classList.contains('skip')); all.forEach((x) => x.classList.toggle('cur', x === cur)); renderStepper();
 }
 /* the step you are looking at is lit in the bar (the last section that starts above the upper part of the window) */
@@ -1732,12 +1735,15 @@ function gFindList(fs, id) {
 }
 const gShow = (v) => { if (Array.isArray(v)) return v.join(' ⏎ '); if (v && typeof v === 'object') return Object.keys(v).length + L(' matrix marks', ' เครื่องหมาย matrix'); return v === '' || v == null ? L('(empty)', '(ว่าง)') : String(v); };
 const G_FIELD_NAME = { description: 'Description', preconditionData: 'Pre-condition / Test Data', steps: 'Test Step', expected: 'Expected Result', priority: 'Priority', positiveNegative: 'Positive / Negative', validateVerify: 'Validate/Verify', errorHandling: 'Error Handling', source: 'Remark (source)', inferred: 'Inferred', baComment: 'BA Comment', matrix: 'Matrix marks' };
+/* the number a case will have in the file (as in the review table), from the answer as it stands now; '' for a case that is not in it */
+function gNumOf(key, id) { const st = G.c2 && (G.c2.stories || []).find((x) => x.key === key); if (!st) return ''; const i = st.cases.findIndex((c) => c.id === id); return i < 0 ? '' : gCaseId(key, i + 1, st.cases.length); }
 function gDiffView() {
   if (!G.diff.length) return h('p', { class: 'g6-note ok', id: 'g6diff', text: L('The review changed nothing.', 'การรีวิวไม่ได้แก้อะไร') });
   const lines = G.diff.map((x) => {
     const what = x.kind === 'matrix' ? L('Matrix columns changed', 'คอลัมน์ Matrix เปลี่ยน') : x.kind === 'added' ? L('New case', 'เคสใหม่') + ': ' + (x.to.description || '') : x.kind === 'removed' ? L('Case removed', 'ลบเคส') + ': ' + (x.from.description || '') : G_FIELD_NAME[x.field] || x.field;
-    const body = x.kind === 'changed' ? [h('div', { class: 'g6-from', text: gShow(x.from) }), h('div', { class: 'g6-to', text: gShow(x.to) })] : [];
-    return h('li', { class: 'g6-d g6-d-' + x.kind }, h('label', {}, h('input', { type: 'checkbox', checked: !!x.rev, 'data-n': String(x.n), 'aria-label': L('Take back: ', 'ย้อนกลับ: ') + x.story + ' ' + (x.id || '') + ' ' + what, onchange: (e) => { x.rev = e.target.checked; gRecheck2(); } }), h('b', { text: ' ' + x.story + (x.id ? ' · ' + x.id : '') }), h('span', { text: ' — ' + what })), ...body);
+    const body = x.kind === 'changed' ? [h('div', { class: 'g6-from' }, h('span', { class: 'g6-ba', text: L('Before', 'ก่อน') }), h('span', { text: gShow(x.from) })), h('div', { class: 'g6-to' }, h('span', { class: 'g6-ba', text: L('After', 'หลัง') }), h('span', { text: gShow(x.to) }))] : [];
+    const num = x.id ? gNumOf(x.story, x.id) : '', who = x.id ? ' · ' + (num ? num + ' (' + x.id + ')' : x.id) : '';
+    return h('li', { class: 'g6-d g6-d-' + x.kind }, h('label', {}, h('input', { type: 'checkbox', checked: !!x.rev, 'data-n': String(x.n), 'aria-label': L('Take back: ', 'ย้อนกลับ: ') + x.story + ' ' + (num || x.id || '') + ' ' + what, onchange: (e) => { x.rev = e.target.checked; gRecheck2(); } }), h('b', { text: ' ' + x.story + who }), h('span', { text: ' — ' + what })), ...body);
   });
   return h('div', { id: 'g6diff' }, h('p', { class: 'hint', text: pl(G.diff.length, L('difference', 'ความแตกต่าง'), L('differences', 'ความแตกต่าง')) + L(' found by the page itself (not from what the AI says it changed). Tick one to take that change back.', ' ที่เว็บหาเอง (ไม่ใช่ตามที่ AI บอกว่าแก้) ติ๊กเพื่อย้อนการแก้นั้น') }), h('ul', { class: 'g6-dl' }, ...lines));
 }
@@ -1820,7 +1826,7 @@ function gViewReview() {
       h('td', {}, h('input', { type: 'checkbox', checked: !off, 'aria-label': L('Include ', 'รวม ') + k + ' ' + c.id, onchange: (e) => { if (e.target.checked) G.excl.delete(k + '#' + c.id); else G.excl.add(k + '#' + c.id); G.approved = false; renderStep6(); } })),
       h('td', { class: 'g6-id', text: num }), h('td', {}, h('div', { text: c.description }), gCaseDetail(c, lab)), h('td', { text: c.priority }), h('td', { text: c.positiveNegative }), h('td', { text: c.source + (c.baComment ? ' — ❓ ' + c.baComment : '') })); });
     kids.push(h('div', { class: 'g6-rv', 'data-key': k }, h('h3', { class: 'g6-h', text: k + ' · ' + gIncluded(k).length + '/' + d.cases.length + L(' cases', ' เคส') + ' · ' + (d.mode === 'tech' ? 'Technical-Regression' : 'Feature') }),
-      h('div', { class: 'tablewrap' }, h('table', { class: 'g6-tbl' }, h('thead', {}, h('tr', {}, ...[L('Include', 'รวม'), L('Test case no.', 'เลขเคส'), 'Description', 'Priority', 'P/N', L('Source / question', 'ที่มา / คำถาม')].map((t) => h('th', { text: t })))), h('tbody', {}, ...rows))),
+      h('div', { class: 'tablewrap' }, h('table', { class: 'g6-tbl' }, h('thead', {}, h('tr', {}, ...[L('Include', 'ใส่ในไฟล์'), L('Test case no.', 'เลขเคส'), 'Description', 'Priority', 'P/N', L('Source / question', 'ที่มา / คำถาม')].map((t) => h('th', { text: t })))), h('tbody', {}, ...rows))),
       un.length ? h('details', { class: 'g6-un' }, h('summary', { text: L('Matrix cells with no case: ', 'ช่อง Matrix ที่ไม่มีเคส: ') + un.length }), h('p', { class: 'hint', text: L('Not an error — a lighter depth may leave them out on purpose. Add a case if one is needed.', 'ไม่ใช่ข้อผิดพลาด — ความลึกที่เบากว่าอาจเว้นไว้เอง ถ้าจำเป็นให้เพิ่มเคส') }), h('ul', {}, ...un.slice(0, 80).map((x) => h('li', { text: x })))) : null));
   });
   const fn = $('#fname') ? $('#fname').value : '';
@@ -1906,6 +1912,7 @@ async function gExport() {
     try { if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes); }
     catch (e) { const code = e && e.code; msg('bad', () => ({ declined: L('You cancelled the save — the file was not saved', 'คุณยกเลิกการบันทึก — ไฟล์ไม่ได้ถูกบันทึก'), host_unavailable: L('This app cannot save files — open this page in a browser on your computer', 'แอปนี้บันทึกไฟล์ไม่ได้ — เปิดหน้านี้ในเบราว์เซอร์บนคอมพิวเตอร์') })[code] || L('The file could not be saved: ', 'บันทึกไฟล์ไม่ได้: ') + ((e && e.message) || '')); return; }
     if (meta) remember(meta, filename);
+    S.madeSig = S.aiMadeSig = madeSig(); markCurrent();
     msg('ok', () => L(filename + ' was created and passed to your browser to save (usually to your Downloads folder) — ' + pl(total, 'case', 'cases') + ' in ' + pl(gKeys().length, 'Story sheet', 'Story sheets') + ' · every Remark starts with its source' + (inf ? ' · ' + pl(inf, 'Inferred case', 'Inferred cases') + ' in yellow: confirm each with the BA' : '') + '\nThese are drafts (' + G_LABEL + '): the file has not been opened in Excel here — open it once in Excel or Google Sheets and read the cases before the team starts\nNext: upload it to the team folder as a NEW file', filename + ' ถูกสร้างและส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติจะอยู่ในโฟลเดอร์ Downloads) — ' + total + ' เคส ใน ' + gKeys().length + ' sheet · Remark ทุกเคสขึ้นต้นด้วยที่มา' + (inf ? ' · ' + inf + ' เคส Inferred สีเหลือง: ให้ BA ยืนยันทีละเคส' : '') + '\nเป็นฉบับร่าง (' + G_LABEL + '): เว็บนี้ยังไม่ได้เปิดไฟล์ใน Excel — เปิดใน Excel หรือ Google Sheets อ่านเคสสักรอบก่อนทีมเริ่มใช้\nถัดไป: อัปโหลดไปโฟลเดอร์ของทีมเป็นไฟล์ใหม่'));
   } finally { G.exporting = false; const b = $('#g6Export'); if (b) b.disabled = false; }
 }
