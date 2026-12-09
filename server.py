@@ -244,7 +244,9 @@ AI_NAMES = {'claude': 'Claude', 'chatgpt': 'ChatGPT', 'company': "Your company's
 AI_PROVIDERS = ('claude', 'chatgpt', 'company')   # company = a gateway of the tester's company that speaks the Anthropic API at its own address
 AI_KEY_SERVICE = 'qa-workspace-ai'
 AI_TIMEOUT = 600                 # seconds for one answer: up to 16,000 tokens without streaming can take several minutes
-AI_MAX_BODY = 2 * 1024 * 1024    # one request from the page
+AI_MAX_BODY = 40 * 1024 * 1024   # one request from the page, with its PDF files
+AI_MAX_TEXT = 2 * 1024 * 1024    # the text of one request (the instructions, the Stories and their sources)
+AI_MAX_FILES = 20                 # PDF files in one request
 AI_MAX_OUT = 16000               # output budget asked for (a model with a lower limit is asked again with 8192)
 ANTHROPIC_VERSION = '2023-06-01'
 _AI_KEY_CHARS = re.compile(r'[A-Za-z0-9_\-]{20,400}')
@@ -491,27 +493,65 @@ def ai_models(cfg):
     return 200, {'models': models, 'model': cfg.model}
 
 
-def ai_chat(cfg, system, prompt):
+def ai_pdf_files(files):
+    """The PDF files of a chat request: [(name, base64)], or None when the list is not that."""
+    if files is None:
+        return []
+    if not isinstance(files, list) or len(files) > AI_MAX_FILES:
+        return None
+    out = []
+    for f in files:
+        if not isinstance(f, dict) or not isinstance(f.get('name'), str) or not isinstance(f.get('data'), str) or not 0 < len(f['name']) <= 255:
+            return None
+        try:
+            head = base64.b64decode(f['data'][:64], validate=True)
+        except ValueError:
+            return None
+        if not head.startswith(b'%PDF') or not re.fullmatch(r'[A-Za-z0-9+/]+=*', f['data']):
+            return None
+        out.append((f['name'], f['data']))
+    return out
+
+
+def _ai_content(cfg, prompt, pdfs):
+    """The user message: the text alone, or the PDF files first (as the API takes them) and then the text."""
+    if not pdfs:
+        return prompt
+    if cfg.provider == 'chatgpt':
+        parts = [{'type': 'file', 'file': {'filename': n, 'file_data': 'data:application/pdf;base64,' + d}} for n, d in pdfs]
+    else:
+        parts = [{'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': d}, 'title': n} for n, d in pdfs]
+    return parts + [{'type': 'text', 'text': prompt}]
+
+
+def _ai_pdf_refused(cfg, status, data, pdfs):
+    """With PDF files, a request the AI refuses as such (400 / 413 / 415 / 422, not the output limit) is said plainly."""
+    if pdfs and status in (400, 413, 415, 422) and not re.search(r'max[_ ]?tokens|max_completion_tokens', _ai_message(data), re.I):
+        return _err(422, 'ai_pdf', f'{AI_NAMES[cfg.provider]} could not read the PDF files' + (f' ({_ai_message(data)[:200]})' if _ai_message(data) else ''))
+    return None
+
+
+def ai_chat(cfg, system, prompt, pdfs=()):
     """One question, one answer: (200, {'text', 'truncated', 'usage', 'model'}) or an error."""
     if cfg.provider in ('claude', 'company'):
-        body = {'model': cfg.model, 'max_tokens': AI_MAX_OUT, 'system': system, 'messages': [{'role': 'user', 'content': prompt}]}
+        body = {'model': cfg.model, 'max_tokens': AI_MAX_OUT, 'system': system, 'messages': [{'role': 'user', 'content': _ai_content(cfg, prompt, pdfs)}]}
         status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
         for lower in (8192, 4096):   # a model (or a gateway) with a lower output limit is asked again with less
             if not (status in (400, 422) and re.search(r'max[_ ]?tokens', _ai_message(data), re.I)):
                 break
             body['max_tokens'] = lower; status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
         if status != 200 or not isinstance(data, dict) or not isinstance(data.get('content'), list):
-            return _ai_error(cfg, status if status != 200 else 0, data)
+            return _ai_pdf_refused(cfg, status, data, pdfs) or _ai_error(cfg, status if status != 200 else 0, data)
         text = ''.join(c.get('text', '') for c in data['content'] if isinstance(c, dict) and c.get('type') == 'text')
         u = data.get('usage') or {}
         return 200, {'text': text, 'truncated': data.get('stop_reason') == 'max_tokens', 'usage': {'input': u.get('input_tokens', 0), 'output': u.get('output_tokens', 0)}, 'model': cfg.model}
-    body = {'model': cfg.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}], 'max_completion_tokens': AI_MAX_OUT}
+    body = {'model': cfg.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': _ai_content(cfg, prompt, pdfs)}], 'max_completion_tokens': AI_MAX_OUT}
     status, data = _ai_request(cfg, 'POST', '/v1/chat/completions', body)
     if status == 400 and 'max_completion_tokens' in _ai_message(data):
         body.pop('max_completion_tokens'); body['max_tokens'] = AI_MAX_OUT; status, data = _ai_request(cfg, 'POST', '/v1/chat/completions', body)
     ch = data.get('choices') if isinstance(data, dict) else None
     if status != 200 or not isinstance(ch, list) or not ch or not isinstance(ch[0], dict):
-        return _ai_error(cfg, status if status != 200 else 0, data)
+        return _ai_pdf_refused(cfg, status, data, pdfs) or _ai_error(cfg, status if status != 200 else 0, data)
     msg = ch[0].get('message') or {}
     u = data.get('usage') or {}
     return 200, {'text': msg.get('content') or '', 'truncated': ch[0].get('finish_reason') == 'length', 'usage': {'input': u.get('prompt_tokens', 0), 'output': u.get('completion_tokens', 0)}, 'model': cfg.model}
@@ -1160,11 +1200,16 @@ class Handler(BaseHTTPRequestHandler):
         system, prompt = body.get('system'), body.get('prompt')
         if not isinstance(system, str) or not isinstance(prompt, str) or not prompt.strip():
             return _err(400, 'ai_input', 'Nothing to send')
+        if len(system.encode('utf-8')) + len(prompt.encode('utf-8')) > AI_MAX_TEXT:
+            return _err(413, 'ai_too_big', 'The request for the AI is too big')
+        pdfs = ai_pdf_files(body.get('files'))
+        if pdfs is None:
+            return _err(400, 'ai_input', f'Only PDF files can go with the request (at most {AI_MAX_FILES})')
         if not c.model:
             status, out = ai_models(c)
             if status != 200:
                 return status, out
-        return ai_chat(c, system, prompt)
+        return ai_chat(c, system, prompt, pdfs)
 
     def _status(self):
         """Signed in on the page: the page already knows the site and email (they were typed there).
