@@ -18,9 +18,13 @@ a Mac, "QA Workspace.bat" on Windows): it gets the latest version and starts the
 
 What it will and will not do
   * listens on 127.0.0.1 only (this computer), never on the network
-  * reads Jira through 3 fixed calls only (sign-in check, Project list, issue search) - it
-    is not a general proxy; the only other calls sign in / sign out on this program
-  * talks only to the Jira site you gave, over https, and never follows a redirect
+  * reads Jira through 7 fixed read-only calls only (sign-in check, Project list, a Project's
+    issue types, issue search, one issue's text, one attachment, one Confluence page of the
+    same site) - it is not a general proxy; the only other calls sign in / sign out on this
+    program. Files you add in step 6 are read by the page in the browser, never by this program
+  * talks only to the Jira site you gave, over https, and never follows a redirect - except
+    one: Jira sends an attachment to Atlassian's own file host, and that one hop is followed
+    without your credentials, to *.atlassian.com / *.atlassian.net only
   * has no write call to Jira at all; Jira's own permissions and Issue Security decide what
     you see, and a 403 is shown as Access Denied (nothing tries to get around it)
   * refuses requests whose Host or Origin is not this server (DNS-rebinding / other websites)
@@ -40,6 +44,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -390,6 +395,166 @@ def _upstream_error(status, data):
         return _err(400, 'bad_request', text)
     return _err(502, 'upstream_error', f'Jira answered with status {status}')
 
+# ---------------- text of one issue / one attachment / one Confluence page (for "Generate test cases") ----------------
+PROJECT_KEY_RE = re.compile(r'^[A-Z][A-Z0-9_]{1,30}$')
+ISSUE_KEY_RE = re.compile(r'^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$')
+DIGITS_RE = re.compile(r'^\d{1,20}$')
+MAX_TEXT = 60000            # characters of one description / page
+MAX_COMMENT = 8000          # characters of one comment
+MAX_COMMENTS = 30
+MAX_ATTACH = 8 * 1024 * 1024
+MEDIA_SUFFIXES = ('.atlassian.com', '.atlassian.net', '.atl-paas.net')
+URL_RE = re.compile(r'https?://[^\s<>"\')\]]+')
+
+
+def adf_text(node, depth=0):
+    """Atlassian Document Format -> plain text (lists, tables and code keep their shape). Never raises."""
+    if node is None or depth > 40:
+        return ''
+    if isinstance(node, str):
+        return node
+    if isinstance(node, list):
+        return ''.join(adf_text(n, depth + 1) for n in node)
+    if not isinstance(node, dict):
+        return ''
+    t = node.get('type')
+    kids = node.get('content') or []
+    attrs = node.get('attrs') if isinstance(node.get('attrs'), dict) else {}
+    if t == 'text':
+        out = str(node.get('text') or '')
+        for m in node.get('marks') or []:
+            if isinstance(m, dict) and m.get('type') == 'link':
+                href = (m.get('attrs') or {}).get('href')
+                if href and href not in out:
+                    out += ' <' + str(href) + '>'
+        return out
+    if t == 'hardBreak':
+        return '\n'
+    if t == 'mention':
+        return str(attrs.get('text') or '')
+    if t == 'emoji':
+        return str(attrs.get('text') or attrs.get('shortName') or '')
+    if t == 'inlineCard':
+        return '<' + str(attrs.get('url') or '') + '>' if attrs.get('url') else ''
+    if t == 'status':
+        return '[' + str(attrs.get('text') or '') + ']'
+    if t == 'media':
+        return '[attachment]\n'
+    if t == 'rule':
+        return '---\n'
+    if t in ('paragraph', 'heading'):
+        return ('\n' if t == 'heading' else '') + adf_text(kids, depth + 1) + '\n'
+    if t in ('bulletList', 'orderedList'):
+        out = []
+        for i, it in enumerate(kids, 1):
+            body = adf_text(it, depth + 1).strip('\n')
+            lines = body.split('\n')
+            mark = '- ' if t == 'bulletList' else f'{i}. '
+            out.append(mark + lines[0] + ''.join('\n  ' + x for x in lines[1:]))
+        return '\n'.join(out) + '\n'
+    if t == 'codeBlock':
+        return adf_text(kids, depth + 1).strip('\n') + '\n'
+    if t == 'blockquote':
+        return ''.join('> ' + x + '\n' for x in adf_text(kids, depth + 1).strip('\n').split('\n'))
+    if t == 'table':
+        rows = []
+        for r in kids:
+            if isinstance(r, dict) and r.get('type') == 'tableRow':
+                cells = [adf_text(c, depth + 1).strip().replace('\n', ' / ') for c in (r.get('content') or [])]
+                rows.append(' | '.join(cells))
+        return '\n'.join(rows) + '\n'
+    return adf_text(kids, depth + 1)
+
+
+def tidy_text(text, limit):
+    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', str(text or '')).replace('\r\n', '\n').replace('\r', '\n')
+    text = re.sub(r'[ \t]+\n', '\n', text)
+    text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    return text[:limit]
+
+
+class _StorageText(HTMLParser):
+    """Confluence storage format (XHTML + ac: macros) -> plain text; tables become 'a | b' rows."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = []
+        self.skip = 0
+        self.cell = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('style', 'script', 'ac:parameter'):
+            self.skip += 1
+        elif tag in ('br',):
+            self.out.append('\n')
+        elif tag in ('p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'ac:structured-macro'):
+            self.out.append('\n')
+        elif tag == 'li':
+            self.out.append('\n- ')
+        elif tag == 'tr':
+            self.out.append('\n')
+
+    def handle_endtag(self, tag):
+        if tag in ('style', 'script', 'ac:parameter'):
+            self.skip = max(0, self.skip - 1)
+        elif tag in ('td', 'th'):
+            self.out.append(' | ')
+        elif tag in ('p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'):
+            self.out.append('\n')
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.out.append(re.sub(r'\s+', ' ', data))
+
+    def unknown_decl(self, data):
+        if data.startswith('CDATA[') and not self.skip:
+            self.out.append(data[6:])
+
+    def text(self):
+        s = ''.join(self.out)
+        s = re.sub(r'[ \t]*\|[ \t]*(?=\n|$)', '', s)
+        s = re.sub(r' *\n *', '\n', s)
+        return s
+
+
+def storage_text(xhtml):
+    p = _StorageText()
+    try:
+        p.feed(str(xhtml or ''))
+        p.close()
+    except Exception:
+        pass
+    return p.text()
+
+
+def confluence_page_id(raw, host):
+    """The numeric page id of a Confluence link on THIS Jira site, or None (other host / short link / not a page)."""
+    try:
+        u = urllib.parse.urlsplit((raw or '').strip())
+    except ValueError:
+        return None
+    if u.scheme not in ('https', 'http') or (u.hostname or '').lower() != (host or '').lower():
+        return None
+    m = re.search(r'/wiki/spaces/[^/]+/pages/(\d{1,20})(?:/|$)', u.path)
+    if m:
+        return m.group(1)
+    if re.search(r'/wiki/pages/viewpage\.action$', u.path):
+        q = urllib.parse.parse_qs(u.query)
+        pid = (q.get('pageId') or [''])[0]
+        return pid if DIGITS_RE.match(pid) else None
+    return None
+
+
+def links_in(text, host):
+    """Links in a text that point at this Jira site's Confluence (wiki), in order, without repeats."""
+    out = []
+    for m in URL_RE.finditer(text or ''):
+        u = m.group(0).rstrip('.,;')
+        if confluence_page_id(u, host) and u not in out:
+            out.append(u)
+    return out[:10]
+
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = 'qaws'
@@ -553,6 +718,45 @@ class Handler(BaseHTTPRequestHandler):
         except (urllib.error.URLError, OSError, ValueError):
             return 0, {}
 
+    def _fetch_bytes(self, url, headers, limit):
+        """One GET, never following a redirect. -> (status, headers, body | None when over the limit)"""
+        req = urllib.request.Request(url, method='GET', headers=headers)
+        try:
+            with self.opener.open(req, timeout=UPSTREAM_TIMEOUT) as r:
+                body = r.read(limit + 1)
+                return r.status, r.headers, (None if len(body) > limit else body)
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, b''
+        except (urllib.error.URLError, OSError, ValueError):
+            return 0, {}, b''
+
+    def _attachment(self, att_id):
+        cfg = self.cfg
+        base_headers = {'Authorization': cfg.auth, 'Accept': '*/*', 'User-Agent': 'qa-workspace-local'}
+        status, hdrs, body = self._fetch_bytes(cfg.base + '/rest/api/3/attachment/content/' + att_id, base_headers, MAX_ATTACH)
+        if status in (301, 302, 303, 307, 308):
+            loc = (hdrs.get('Location') or '') if hdrs else ''
+            try:
+                u = urllib.parse.urlsplit(urllib.parse.urljoin(cfg.base + '/', loc))
+                host = (u.hostname or '').lower()
+            except ValueError:
+                return _err(502, 'upstream_error', 'Jira sent the file somewhere this program will not go')
+            same_site = host == cfg.host.lower() and u.scheme == urllib.parse.urlsplit(cfg.base).scheme
+            media = u.scheme == 'https' and host.endswith(MEDIA_SUFFIXES)
+            if not (same_site or media):
+                return _err(502, 'upstream_error', 'Jira sent the file somewhere this program will not go')
+            # the address already holds a one-time token: Jira's own credentials are not sent to the file host
+            hop = {'Accept': '*/*', 'User-Agent': 'qa-workspace-local'}
+            if same_site:
+                hop['Authorization'] = cfg.auth
+            status, hdrs, body = self._fetch_bytes(u.geturl(), hop, MAX_ATTACH)
+        if status != 200:
+            return _upstream_error(status, {})
+        if body is None:
+            return _err(413, 'too_large', 'The attachment is larger than %d MB' % (MAX_ATTACH // 1048576))
+        mime = ((hdrs.get('Content-Type') or '') if hdrs else '').split(';')[0].strip()[:100]
+        return 200, {'size': len(body), 'mime': mime, 'data': base64.b64encode(body).decode('ascii')}
+
     def _api(self, path, q):
         one = lambda k, d='': (q.get(k) or [d])[0]
         if path == '/api/ping':
@@ -594,6 +798,21 @@ class Handler(BaseHTTPRequestHandler):
                 return _upstream_error(status, data)
             values = [{'key': p.get('key'), 'name': p.get('name')} for p in (data.get('values') or []) if isinstance(p, dict)]
             return 200, {'values': values, 'total': data.get('total', len(values)), 'isLast': bool(data.get('isLast', True))}
+        if path == '/api/issuetypes':
+            key = one('project').strip().upper()
+            if not PROJECT_KEY_RE.match(key):
+                return _err(400, 'bad_request', 'The Project key is not valid')
+            status, data = self._jira('/rest/api/3/project/' + key, {'expand': 'issueTypes'})
+            if status != 200:
+                return _upstream_error(status, data)
+            seen, out = set(), []
+            for t in (data.get('issueTypes') if isinstance(data, dict) else None) or []:
+                if isinstance(t, dict):
+                    name = tidy_text(t.get('name'), 60)
+                    if name and name.lower() not in seen:
+                        seen.add(name.lower())
+                        out.append({'name': name, 'subtask': t.get('subtask') is True, 'level': t.get('hierarchyLevel') if isinstance(t.get('hierarchyLevel'), int) else 0})
+            return 200, {'types': out[:100]}
         if path == '/api/search':
             jql = one('jql')
             fields = one('fields', 'summary')
@@ -612,6 +831,44 @@ class Handler(BaseHTTPRequestHandler):
                 return _upstream_error(status, data)
             nxt = data.get('nextPageToken') or None
             return 200, {'issues': data.get('issues') or [], 'nextPageToken': nxt, 'isLast': not nxt}
+        if path == '/api/issue':
+            key = one('key').strip().upper()
+            if not ISSUE_KEY_RE.match(key):
+                return _err(400, 'bad_request', 'The Jira key must look like AB-123')
+            status, data = self._jira('/rest/api/3/issue/' + key, {'fields': 'summary,description,issuetype,comment,attachment'})
+            if status != 200:
+                return _upstream_error(status, data)
+            f = data.get('fields') if isinstance(data, dict) and isinstance(data.get('fields'), dict) else {}
+            desc = tidy_text(adf_text(f.get('description')) if isinstance(f.get('description'), (dict, list)) else f.get('description'), MAX_TEXT)
+            com = f.get('comment') if isinstance(f.get('comment'), dict) else {}
+            comments = []
+            for c in (com.get('comments') or [])[:MAX_COMMENTS]:
+                if isinstance(c, dict):
+                    body = c.get('body')
+                    t = tidy_text(adf_text(body) if isinstance(body, (dict, list)) else body, MAX_COMMENT)
+                    if t:
+                        comments.append({'text': t})
+            atts = []
+            for a in (f.get('attachment') or [])[:50]:
+                if isinstance(a, dict) and DIGITS_RE.match(str(a.get('id') or '')):
+                    atts.append({'id': str(a['id']), 'name': tidy_text(a.get('filename'), 200), 'size': a.get('size') if isinstance(a.get('size'), int) else 0, 'mime': tidy_text(a.get('mimeType'), 100)})
+            links = links_in(desc + '\n' + '\n'.join(c['text'] for c in comments), self.cfg.host)
+            it = f.get('issuetype') if isinstance(f.get('issuetype'), dict) else {}
+            return 200, {'key': key, 'summary': tidy_text(f.get('summary'), 500), 'type': tidy_text(it.get('name'), 60), 'description': desc, 'comments': comments, 'attachments': atts, 'links': links}
+        if path == '/api/attachment':
+            att = one('id').strip()
+            if not DIGITS_RE.match(att):
+                return _err(400, 'bad_request', 'The attachment id must be a number')
+            return self._attachment(att)
+        if path == '/api/confluence':
+            pid = confluence_page_id(one('url'), self.cfg.host)
+            if not pid:
+                return _err(400, 'bad_link', 'Paste a Confluence page link of the same site (…/wiki/spaces/…/pages/<number>/…)')
+            status, data = self._jira('/wiki/api/v2/pages/' + pid, {'body-format': 'storage'})
+            if status != 200:
+                return _upstream_error(status, data)
+            body = ((data.get('body') or {}).get('storage') or {}).get('value') if isinstance(data, dict) else ''
+            return 200, {'title': tidy_text(data.get('title') if isinstance(data, dict) else '', 300), 'text': tidy_text(storage_text(body), MAX_TEXT)}
         return _err(404, 'not_found', 'Not found')
 
 
