@@ -1086,9 +1086,9 @@ const STEP_NAMES = [['Connect', 'เชื่อมต่อ'], ['Project', 'โ
 /* the Stories and the file are 'made' once the file was created (or updated) from exactly the Stories ticked now: steps 4 and 5 show a tick;
    when it was the file with the AI cases, step 6 too */
 S.madeSig = null; S.aiMadeSig = null;
-/* the direct AI connection (local mode only): Claude or ChatGPT with the tester's own API key, kept by server.py (the page sees the last 4 characters) */
-S.ai = { loaded: false, loading: false, old: false, connected: false, provider: (() => { try { const v = localStorage.getItem('qaws.aiProv'); return v === 'chatgpt' || v === 'company' || v === 'claude' ? v : 'free'; } catch (e) { return 'free'; } })(), /* free (copy into an AI chat) comes first: no key, nothing to pay */
-  last4: '', models: [], model: '', base: '', remembered: false, canRemember: false, rememberIn: '', rememberWant: false, busy: false, keyDraft: '', msg: null,
+/* the one-click AI connection (local mode only): the company’s AI with the address and key the company gave, kept by server.py (the page sees the last 4 characters); the free ways need no connection */
+S.ai = { loaded: false, loading: false, old: false, connected: false, provider: (() => { try { const v = localStorage.getItem('qaws.aiProv'); return v === 'company' ? v : 'free'; } catch (e) { return 'free'; } })(), /* free (copy into an AI chat) comes first: no key, nothing to pay; personal API keys are gone (a saved Claude / ChatGPT choice opens on Free) */
+  last4: '', models: [], model: '', base: '', remembered: false, canRemember: false, rememberIn: '', rememberWant: false, busy: false, msg: null,
   co: { base: '', key: '', model: '', auth: 'x-api-key', more: [], found: null }, otherOpen: false, otherDraft: '', mbusy: false }; /* co: the company AI form, filled from what the company gave */
 const aiOn = () => !!((S.local && S.ai.connected && S.ai.model) || (!S.local && S.sample));
 const madeSig = () => S.job + '|' + S.blocks.map((b) => b.name + '=' + b.rows.filter((r) => r.inc && !r.err).map((r) => r.key + '/' + (r.sheet || '')).join(',')).join('|');
@@ -1128,7 +1128,7 @@ function spyStep() {
    Nothing here calls an AI. The page builds a "Data pack" (a prompt + the Story / Spec text), the tester copies it into the AI the company
    allows, and pastes the JSON answer back. Every file and text the tester adds is read in this browser and kept in memory only. */
 const G = {
-  lang: 'th', depth: 'standard', batch: 3,
+  lang: 'th', depth: 'thorough', batch: 1, /* always the most thorough set; its answer for one Story is already long, so one Story per copy-paste batch */
   items: [],          /* one per Story chosen in step 4: { key, summary, type, mode, src: [source], gathered, busy } */
   shared: [],         /* sources every Story of a batch uses (e.g. one API spec for the whole batch) */
   stage: 'setup',     /* setup → gen (one batch at a time) → review */
@@ -1143,7 +1143,6 @@ const G = {
 };
 const G_FILE_MAX = 8 * 1024 * 1024, G_TEXT_MAX = 200000, G_PACK_WARN = 120000, G_PACK_MAX = 400000, G_PDF_MAX = 24 * 1024 * 1024; /* PDF bytes in one request (the AI's own limit is about 32 MB) */
 const G_ACCEPT = '.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml,.xml,.html,.htm,.doc,.pdf'; /* what the Add files button offers: Word, Excel, text, OpenAPI / Swagger / Postman (JSON, YAML), PDF */
-const G_DEPTHS = [['core', 'Core', 'Core'], ['standard', 'Standard', 'Standard'], ['thorough', 'Thorough', 'Thorough']];
 const G_SLOTS = () => [['story', L('User Story', 'User Story')], ['spec', S.tt === 'api' || !S.tt ? L('API spec', 'API spec') : L('Spec / Design', 'Spec / Design')], ['other', L('Other (config, notes…)', 'อื่น ๆ (config, โน้ต…)')]];
 const gWithMatrix = () => !curTpl() && (S.tt === 'api' || !S.tt) && !getPlats().length; /* the Test Coverage Matrix exists only in the API layout */
 const gId = () => 'g' + Math.random().toString(36).slice(2, 9);
@@ -1329,7 +1328,7 @@ async function gGather(it) {
 }
 
 /* ---- the Data pack: the prompt the tester copies into the AI ---- */
-const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n      "understanding": {\n        "change": "<what this Story changes, in 1–3 sentences>",\n        "flow": ["<step 1: which API (method and path) is called, by whom, and what it needs>", "<step 2>"],\n        "rules": ["<a rule the cases must test>"],\n        "risks": ["<what could go wrong for the customer or the bank>"],\n        "questions": ["<what the Story / spec do not say clearly — for the PO; [] when none>"]\n      },\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["<step 1>", "<step 2>"],\n          "expected": ["[CP1] <check 1>", "[CP2] <check 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2" }' : '') + '\n        }\n      ],\n      "coverage": [\n        { "item": "<one testable item: an AC, an API, a field rule, a status / code, a business rule>", "from": "<the exact source name shown in DATA, e.g. the file name>", "cases": ["c1", "c3"] }\n      ]\n    }\n  ]\n}';
+const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n      "understanding": {\n        "change": "<what this Story changes, in 1–3 sentences>",\n        "flow": ["<step 1: which API (method and path) is called, by whom, and what it needs>", "<step 2>"],\n        "rules": ["<a rule the cases must test>"],\n        "risks": ["<what could go wrong for the customer or the bank>"],\n        "questions": ["<what the Story / spec do not say clearly — for the PO; [] when none>"]\n      },\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["<step 1>", "<step 2>"],\n          "expected": ["<check 1>", "<check 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2" }' : '') + '\n        }\n      ],\n      "coverage": [\n        { "item": "<one testable item: an AC, an API, a field rule, a status / code, a business rule>", "from": "<the exact source name shown in DATA, e.g. the file name>", "cases": ["c1", "c3"] }\n      ]\n    }\n  ]\n}';
 const G_DEPTH_TXT = {
   en: { core: 'Core: about 5–8 cases per Story — the happy path and the main negative cases.', standard: 'Standard: about 10–15 cases per Story — add validation and alternate flows.', thorough: 'Thorough: 20+ cases per Story — add boundary values and every field.' },
   th: { core: 'Core: ประมาณ 5–8 เคสต่อ Story — happy path และ negative หลัก', standard: 'Standard: ประมาณ 10–15 เคสต่อ Story — เพิ่ม validation และ alternate flow', thorough: 'Thorough: 20 เคสขึ้นไปต่อ Story — เพิ่ม boundary และทุก field' }
@@ -1342,7 +1341,8 @@ function gRules(lang, depth, mx) {
   const th = lang === 'th', rules = th ? [
     'ก่อนเขียนเคส ให้เขียน "understanding" ของแต่ละ Story: Story นี้เปลี่ยนอะไร (1–3 ประโยค), flow = API ที่ถูกเรียกตามลำดับ ใครเรียก และแต่ละขั้นต้องใช้อะไร, กติกาที่เคสต้องทดสอบ, ความเสี่ยงต่อลูกค้าหรือธนาคาร และคำถามที่ Story / spec ไม่ได้บอกชัด (ให้ tester ถาม PO) จากนั้นเขียนเคสและ Test Coverage Matrix จากความเข้าใจนี้ ใช้เฉพาะ DATA — ถามดีกว่าเดา',
     'ใช้เฉพาะข้อเท็จจริงใน DATA ห้ามแต่งตัวเลข รหัส ข้อความ error ความยาวสูงสุด หรือชื่อ field ที่ DATA ไม่ระบุ ถ้าข้อมูลไม่พอ ให้ใส่ placeholder ในวงเล็บมุม เช่น <ค่าสูงสุดที่ระบบรับ> ใน expected และเขียนคำถามใน baComment',
-    'หนึ่งเคส = หนึ่ง scenario ใส่ checkpoint เป็นข้อ ๆ ใน steps และ expected (หนึ่ง checkpoint = หนึ่งบรรทัดสั้น ๆ) ชุด test data หลายชุดใส่ใน preconditionData',
+    'หนึ่งเคส = หนึ่ง scenario ใส่สิ่งที่ตรวจทีละบรรทัดสั้น ๆ ใน steps และ expected ชุด test data หลายชุดใส่ใน preconditionData',
+    '[CP1] / [CP2] ใช้เฉพาะเคสที่ทำ 2 อย่างตามลำดับ (เช่น ยิง API 2 ครั้ง): ขึ้นต้นแต่ละบรรทัดของ expected ด้วย [CP] ของขั้นที่บรรทัดนั้นตรวจ เคสที่ทำอย่างเดียวเขียน expected โดยไม่มี [CP]',
     'ทุกเคสมี source บอกว่าอ้างข้อไหน (เช่น AC-2 หรือชื่อหัวข้อ) ถ้าไม่มีที่มาใน DATA ให้ source = "Inferred" และ inferred = true',
     'expected ระบุที่ตรวจ (API Response / DB / Redis / Callback / Log) เฉพาะที่ DATA พูดถึง ถ้า DATA ไม่พูดถึง Redis ก็ไม่ต้องใส่',
     'priority: High = เงิน สิทธิ์ ความปลอดภัย ข้อมูลเสียหาย และ happy path หลัก · Medium = validation, alternate flow · Low = รูปแบบ ข้อความ UI',
@@ -1353,7 +1353,8 @@ function gRules(lang, depth, mx) {
   ] : [
     'Before the cases, write the "understanding" of each Story: what it changes (1–3 sentences), the flow (the APIs in the order they are called, who calls them and what each step needs), the rules the cases must test, the risks for the customer or the bank, and the questions the Story / spec do not answer clearly (the tester asks the PO). Then write the cases and the Test Coverage Matrix from this understanding. Use only the DATA — a question is better than a guess.',
     'Use ONLY facts in the DATA. Never invent numbers, codes, error messages, maximum lengths or field names. If the data is not enough, write a placeholder in angle brackets, e.g. <maximum length the system accepts>, in "expected" and ask the question in "baComment".',
-    'One case = one scenario. Put the checkpoints as separate lines in "steps" and "expected" (one checkpoint = one short line). Several test-data sets go in "preconditionData".',
+    'One case = one scenario. Put each check on its own short line in "steps" and "expected". Several test-data sets go in "preconditionData".',
+    '[CP1] / [CP2] are only for a case that does two things in order (e.g. calls the API twice): start each "expected" line with the [CP] of the step it checks. A case that does one thing writes its "expected" lines without [CP].',
     'Every case has a "source" saying where it comes from (e.g. AC-2 or a heading name). If the DATA does not state it, set source = "Inferred" and inferred = true.',
     '"expected" names where to check (API Response / DB / Redis / Callback / Log) only when the DATA mentions it. If the DATA does not mention Redis, do not add Redis.',
     'priority: High = money, permissions, security, data loss and the main happy path · Medium = validation, alternate flows · Low = format, wording, UI.',
@@ -1378,12 +1379,13 @@ function gRules(lang, depth, mx) {
     '  2) "API Request": 1 parameter ต่อ 1 field ของ request ใน Spec ใส่ (M) (O) หรือ (C) ท้ายชื่อตามที่ Spec ระบุ ค่าที่แบ่ง = Valid, Invalid, Empty, Null, Missing; ใส่ Not Found / Mismatch Length เฉพาะ field ที่ Spec รองรับ (เช่น Spec ระบุความยาวสูงสุด หรือ field นั้นใช้ค้นหา)',
     '  3) "API Response": 1 parameter ต่อ 1 HTTP status ที่ Spec ระบุ (เช่น "Http 200") ค่า = Code / Message ที่ Spec ระบุ แต่ละตัว 1 value ตั้ง label เช่น "Code <code> <ความหมาย>" ห้ามเพิ่ม status หรือ code ที่ Spec ไม่มี',
     '- ทุก value มี "key" ไม่ซ้ำใน Story (เช่น "req.amount.invalid") เคสมาร์กค่าที่ทดสอบใน "matrix" ของเคส: {"<key>": "x"}',
-    '- เคสที่มี 2 checkpoint ให้ใช้ "x1" กับสิ่งที่ทำก่อน และ "x2" กับสิ่งที่ทำเป็นอันดับสอง ให้ตรงกับ [CP1] และ [CP2] ใน expected',
+    '- "label" ของแต่ละค่าเป็นหัวคอลัมน์: สั้น ไม่เกิน 40 ตัวอักษร (เช่น "Code E001 invalid name") รายละเอียดใส่ในเคส ไม่ใส่ใน label',
+    '- เคสที่ทำ 2 อย่างตามลำดับ มาร์ก "x1" ที่สิ่งที่ขั้นแรกทดสอบ และ "x2" ที่สิ่งที่ขั้นที่สองทดสอบ ให้ตรงกับ [CP1] และ [CP2] ใน expected เคสอื่นมาร์ก "x"',
     '- เคส negative ราย field: ส่ง field ที่ทดสอบผิดก่อน (มาร์ก x1 ที่ค่า field นั้นและที่ response ของครั้งแรก; [CP1]) แล้วค่อยส่ง field อื่นปกติ (มาร์ก x2; [CP2])',
     '- field ไม่บังคับ (O): รวมเป็น 1 เคส "ส่ง field O ทั้งหมด" ไม่ใช่ field ละเคส',
     '- มาร์กเฉพาะที่เคสทำจริงและต้นทางรองรับ ห้ามใช้ "any"',
     '- สร้าง Matrix จากสิ่งที่ DATA ระบุเท่านั้น ไม่มี API spec (ไม่มี field ของ request ไม่มี HTTP status หรือ code) → มีเฉพาะกลุ่ม "Business Rule"; ไม่มีอะไรให้แบ่งเลย (เช่น retest defect หรือ Story technical) → "matrix": {"groups": []} ห้ามแต่ง field, status หรือ code มาเติม',
-    '- ทุกเคสต้องมาร์กค่าที่เคสนั้นทดสอบ เมื่อ Matrix มีคอลัมน์รองรับ (x หรือ x1 / x2 ตาม checkpoint) เคสที่ไม่มีอะไรใน Matrix ให้ "matrix": {}',
+    '- ทุกเคสต้องมาร์กค่าที่เคสนั้นทดสอบ เมื่อ Matrix มีคอลัมน์รองรับ (x หรือ x1 / x2 ตามขั้น) เคสที่ไม่มีอะไรใน Matrix ให้ "matrix": {}',
     '- Story ที่มีหลาย API (หลายไฟล์ spec หรือหลาย endpoint ในไฟล์เดียว): ทำกลุ่ม "API Request" และ "API Response" แยก per API ตั้งชื่อ "API Request — <METHOD /path หรือชื่อ API>" และ "API Response — <METHOD /path หรือชื่อ API>" key ของค่าขึ้นต้นด้วยชื่อ API (เช่น "req.openAccount.amount.invalid") และทุกค่าใน Matrix ต้องมีอย่างน้อย 1 เคสมาร์ก'
   ].join('\n') : [
     'TEST COVERAGE MATRIX (API team) — give it per Story under "matrix" and mark it on every case:',
@@ -1392,12 +1394,13 @@ function gRules(lang, depth, mx) {
     '  2) "API Request": one parameter per request field of the spec; add (M), (O) or (C) to the name exactly as the spec says. Values = Valid, Invalid, Empty, Null, Missing; add Not Found / Mismatch Length ONLY for a field the spec supports (e.g. the spec gives a maximum length, or the field is looked up).',
     '  3) "API Response": one parameter per HTTP status the spec states (e.g. "Http 200"); its values are the Code / Message the spec states, one value each, labelled like "Code <code> <meaning>". Never add a status or code the spec does not state.',
     '- Every value has a "key" that is unique inside the Story (e.g. "req.amount.invalid"). A case marks the values it exercises in its own "matrix": {"<key>": "x"}.',
-    '- A case with two checkpoints uses "x1" for what is done first and "x2" for what is done second, matching [CP1] and [CP2] in "expected".',
+    '- Each "label" is a column header: at most 40 characters (e.g. "Code E001 invalid name"); details go in the cases, not in the label.',
+    '- A case that does two things in order marks "x1" on what the first step exercises and "x2" on what the second exercises, matching [CP1] and [CP2] in "expected"; every other case marks "x".',
     '- Per-field negative case: send the field under test wrong FIRST (mark x1 on that field value and on the response of that first call; [CP1]), THEN send the other fields normally (mark x2; [CP2]).',
     '- Optional (O) fields: ONE case "send all optional fields", not one case per field.',
     '- Mark only what the case really does and the sources support. Do not use "any".',
     '- Build the matrix ONLY from what the DATA states. No API spec (no request fields, no HTTP status or code) → only the "Business Rule" group; nothing to split either (e.g. a defect retest or a technical Story) → "matrix": {"groups": []}. Never invent a field, status or code to fill it.',
-    '- Every case marks the values it exercises when the matrix has a column for them (x, or x1 / x2 by checkpoint). A case with nothing in the matrix keeps "matrix": {}.',
+    '- Every case marks the values it exercises when the matrix has a column for them (x, or x1 / x2 by step). A case with nothing in the matrix keeps "matrix": {}.',
     '- A Story with several APIs (several spec files, or several endpoints in one spec): one "API Request" and one "API Response" group per API, titled "API Request — <METHOD /path or API name>" and "API Response — <METHOD /path or API name>"; value keys start with the API (e.g. "req.openAccount.amount.invalid"). Every value of the matrix is marked by at least one case.'
   ].join('\n');
   return { rules, style, depth: dp, mode, matrix: mxr };
@@ -1446,7 +1449,7 @@ function gSumPrompt(srcs) {
     'Leave out: revision history, page navigation, authors, approvals, meeting notes, repeated examples (keep one example request and one response), and anything that is not about how the system behaves.',
     'Do not add, guess or correct anything. Copy every name, number, code and message exactly. Write in the language of the file. Use short Markdown lists and tables.',
     'If you cannot see a PDF file, write NOT SEEN under its name instead of guessing.',
-    'Answer with one section per file, in this form and nothing else:', '=== FILE: <the file name, exactly as given> ===', '<its test basis>', '',
+    gInline(false), 'Answer with one section per file, in this form and nothing else:', '=== FILE: <the file name, exactly as given> ===', '<its test basis>', '',
     ...srcs.map((s) => '=== FILE: ' + gSumName(s) + ' (' + slotName(s.slot) + ') ===\n' + (s.kind === 'pdf' ? (way === 'send' ? '[PDF — attached to this message as a document]' : '[PDF — the tester attaches this file to the chat: ' + s.name + ']')
       : s.text + (s.full ? '\n[… the page cut this file here: the rest (' + (s.full - s.text.length).toLocaleString('en-US') + ' characters) is not included]' : '')) + '\n')].join('\n');
 }
@@ -1482,6 +1485,8 @@ async function gSumRun(items, signal, onStep, ask) {
     try { await G.sumP.get(k); } catch (e) { throw Object.assign(e, { file: gSumName(s) }); }
   }
 }
+/* free AI chats often turn a long answer into a file: ask for text (the answer boxes still take the file) */
+const gInline = (th) => (th ? 'เขียนคำตอบลงในแชตเป็นข้อความ ห้ามสร้างไฟล์ ไฟล์แนบ artifact canvas หรือลิงก์ดาวน์โหลด' : 'Write the answer in your reply as text. Do not create a file, an attachment, an artifact, a canvas or a download link.');
 function gBuildPack1(items) {
   const lang = G.lang, th = lang === 'th', mx = gWithMatrix(), r = gRules(lang, G.depth, mx), keys = items.map((i) => i.key).join(', ');
   const head = th ? 'คุณเป็น Senior QA ช่วยร่าง test case' + (mx ? ' และ Test Coverage Matrix' : '') + ' ให้ Story: ' + keys + ' จาก DATA ด้านล่าง คนจะตรวจและรับรองก่อนใช้ ดังนั้นห้ามเดา'
@@ -1491,7 +1496,7 @@ function gBuildPack1(items) {
     L1('RULES', 'กติกา'), ...r.rules.map((x, i) => (i + 1) + '. ' + x), '',
     r.style, '', L1('DEPTH', 'ความลึก') + ': ' + r.depth, '', L1('MODE', 'โหมด'), ...r.mode, '',
     ...(mx ? [r.matrix, ''] : []),
-    L1('OUTPUT: ONE JSON object in exactly this shape, nothing else (no markdown, no explanation). Language of the content: ', 'ผลลัพธ์: JSON เพียงก้อนเดียวตามรูปแบบนี้เท่านั้น ไม่มีข้อความอื่น ไม่ใช้ markdown ภาษาของเนื้อหา: ') + (th ? 'ไทย' : 'English'), G_SCHEMA(mx), '',
+    L1('OUTPUT: ONE JSON object in exactly this shape, nothing else (no explanation before or after it). Language of the content: ', 'ผลลัพธ์: JSON เพียงก้อนเดียวตามรูปแบบนี้เท่านั้น ไม่มีคำอธิบายก่อนหรือหลัง ภาษาของเนื้อหา: ') + (th ? 'ไทย' : 'English'), gInline(th), G_SCHEMA(mx), '',
     ...(gPdfLeft(items) ? [gPdfWay() === 'send' ? L1('Some sources are PDF documents attached to this message. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นเอกสาร PDF ที่แนบมากับข้อความนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA') : L1('Some sources are PDF files the tester attached to this chat. Read them as part of the DATA. If you cannot see an attachment, say so instead of guessing.', 'แหล่งข้อมูลบางส่วนเป็นไฟล์ PDF ที่ผู้ใช้แนบไว้ในแชตนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA ถ้าคุณมองไม่เห็นไฟล์แนบ ให้บอกว่ามองไม่เห็น อย่าเดา'), ''] : []),
     '===== DATA =====', gDataBlock(items, lang)].join('\n');
 }
@@ -1517,7 +1522,7 @@ function gBuildPack2(items, cases) {
   ];
   const how = th ? 'ส่งกลับ JSON ฉบับเต็มที่แก้แล้ว รูปแบบเดียวกับต้นฉบับทุกประการ คง "id" ของทุกเคสไว้เหมือนเดิมเพื่อให้เปรียบเทียบได้ เคสใหม่ใช้ id ใหม่ ลบเคสเฉพาะที่ซ้ำหรือนอกขอบเขต ตอบเป็น JSON อย่างเดียว ไม่ต้องเล่าว่าแก้อะไร (เว็บหาส่วนที่แก้เอง)'
     : 'Return the FULL corrected JSON in exactly the same shape. Keep every case "id" unchanged so the differences can be found; give new cases new ids; delete a case only if it is a duplicate or outside the scope. Return JSON only — do not list what you changed (the page finds the changes itself).';
-  return [head, '', L1('CHECK', 'ตรวจ'), ...checks.map((x, i) => (i + 1) + '. ' + x), '', how, '',
+  return [head, '', L1('CHECK', 'ตรวจ'), ...checks.map((x, i) => (i + 1) + '. ' + x), '', how, gInline(th), '',
     L1('RULES THE CASES WERE WRITTEN UNDER', 'กติกาที่ใช้เขียนเคสชุดนี้'), ...r.rules.map((x, i) => (i + 1) + '. ' + x), '', r.style, '', ...r.mode, ...(mx ? ['', r.matrix] : []), '',
     ...(gPdfLeft(items) ? [gPdfWay() === 'send' ? L1('Some sources are PDF documents attached to this message. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นเอกสาร PDF ที่แนบมากับข้อความนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA') : L1('Some sources are PDF files the tester attached to this chat. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นไฟล์ PDF ที่ผู้ใช้แนบไว้ในแชตนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA'), ''] : []),
     '===== DATA =====', gDataBlock(items, lang), '', '===== CASES JSON =====', JSON.stringify(cases)].join('\n');
@@ -1637,12 +1642,12 @@ function gValidate(norm, items, opt) {
       if (!s.matrix.groups.length) add('warn', it.src.some((x) => x.slot === 'spec' && !x.off) || G.shared.some((x) => !x.off) ? 'matrix.none' : 'matrix.nospec', { story: k }); /* a Story with nothing to split (defect retest, technical) may have no Matrix: told, not blocked */
       s.matrix.groups.forEach((g) => g.params.forEach((p) => p.values.forEach((v) => {
         valKeys.add(v.key); valInfo.set(v.key, { g, p, v });
-        if (textW(p.values.length === 1 ? one1(p, v) : v.label) > G_LONG.label) add('warn', 'matrix.label', { story: k, key: v.key });
+        { const lb = p.values.length === 1 ? one1(p, v) : v.label; if (textW(lb) > G_LONG.label) add('warn', 'matrix.label', { story: k, key: v.key, label: String(lb), n: [...String(lb)].length }); }
         if (/response/i.test(g.title) && !pdf) { const codes = gNumToks(p.name + ' ' + v.label).filter((x) => x.length >= 3); const miss = codes.filter((x) => !toks.has(x)); if (miss.length) add('warn', 'matrix.code', { story: k, key: v.key, n: miss[0] }); }
         if (/request/i.test(g.title) && !pdf) { const nm = p.name.replace(/\s*\((?:m|o|c)\)\s*$/i, '').trim(); if (nm && !textL.includes(nm.toLowerCase())) add('warn', 'matrix.field', { story: k, key: v.key, n: nm }); }
       })));
     }
-    const ids = new Map(), covered = new Set(), usedKeys = new Set(), noMark = [];
+    const ids = new Map(), covered = new Set(), usedKeys = new Set(), noMark = [], cpNoMark = [];
     s.cases.forEach((c, ci) => {
       const o = { story: k, id: c.id };
       if (ids.has(c.id)) add('err', 'case.dupid', o); ids.set(c.id, 1);
@@ -1673,7 +1678,7 @@ function gValidate(norm, items, opt) {
       if (opt.mx) {
         marks.forEach((n) => { if (!labels.has(n)) add('err', 'cp.label', Object.assign({ n }, o)); });
         if (marks.size) labels.forEach((n) => { if (!marks.has(n)) add('warn', 'cp.mark', Object.assign({ n }, o)); });
-        else if (labels.size > 1) add('warn', 'cp.nomark', o);
+        else if (labels.size > 1) cpNoMark.push(c.id);
         if (!keys.length && s.matrix.groups.length) noMark.push(c.id);
       }
       /* too long to read quickly */
@@ -1683,6 +1688,7 @@ function gValidate(norm, items, opt) {
       for (let j = 0; j < ci; j++) { const p = s.cases[j]; if (gNorm(p.description) === gNorm(c.description) || (gJacc(p.description, c.description) >= 0.9 && gJacc(p.steps.join(' '), c.steps.join(' ')) >= 0.9)) { add('warn', 'case.near', Object.assign({ other: p.id }, o)); break; } }
     });
     if (noMark.length) add('warn', 'matrix.empty', { story: k, n: noMark.length, ids: noMark }); /* one line for the Story, not one per case */
+    if (cpNoMark.length) add('warn', 'cp.nomark', { story: k, n: cpNoMark.length, ids: cpNoMark });
     /* every AC has a case */
     if (mode === 'feature') gAcNums(text).forEach((n) => { if (!covered.has(n)) add('err', 'ac.none', { story: k, n }); });
     if (mode === 'tech' && /suggested\s+testing\s+approach/i.test(text) && !s.cases.some((c) => /suggested\s+testing/i.test(c.source))) add('warn', 'scope.sta', { story: k });
@@ -1724,7 +1730,9 @@ const G_MSG = {
   'matrix.none': (f) => L(f.story + ': the answer has no Test Coverage Matrix although an API spec was given — this Story’s sheet will have no Matrix columns. Check the cases, or generate again.', f.story + ': คำตอบไม่มี Test Coverage Matrix ทั้งที่มี API spec — sheet ของ Story นี้จะไม่มีคอลัมน์ Matrix ตรวจเคส หรือสร้างใหม่อีกครั้ง'),
   'matrix.nospec': (f) => L(f.story + ': no API spec was given and the Story has nothing to split, so there is no Test Coverage Matrix — the cases come from the Story text only. Review them (add the API spec and generate again if it needs a Matrix).', f.story + ': ไม่มี API spec และ Story ไม่มีเงื่อนไขให้แบ่ง จึงไม่มี Test Coverage Matrix — เคสมาจากข้อความ Story อย่างเดียว ให้ตรวจเคส (ถ้าต้องมี Matrix ให้เพิ่ม API spec แล้วสร้างใหม่)'),
   'matrix.dupkey': (f) => L(f.story + ': matrix key “' + f.key + '” is used twice.', f.story + ': key “' + f.key + '” ของ matrix ซ้ำ'),
-  'matrix.label': (f) => L(f.story + ': matrix label of “' + f.key + '” is long — it will be cut in the header.', f.story + ': label “' + f.key + '” ของ matrix ยาว — หัวคอลัมน์จะถูกตัด'),
+  'matrix.label': (f) => { const t = f.label == null ? f.key : f.label, sh = [...t].length > 60 ? [...t].slice(0, 57).join('') + '…' : t;
+    return f.label == null ? L(f.story + ': matrix label of “' + f.key + '” is long — it will be cut in the header.', f.story + ': label “' + f.key + '” ของ matrix ยาว — หัวคอลัมน์จะถูกตัด')
+      : L(f.story + ': Matrix header “' + sh + '” is long (' + f.n + ' characters) — it will be cut; keep it to about 40.', f.story + ': หัวคอลัมน์ Matrix “' + sh + '” ยาว (' + f.n + ' ตัวอักษร) — จะถูกตัด ควรไม่เกิน 40'); },
   'matrix.code': (f) => L(f.story + ': “' + f.key + '” has the code ' + f.n + ' which is not in the Story / Spec.', f.story + ': “' + f.key + '” มี code ' + f.n + ' ที่ไม่มีใน Story / Spec'),
   'matrix.field': (f) => L(f.story + ': the field “' + f.n + '” is not found in the Story / Spec.', f.story + ': ไม่พบ field “' + f.n + '” ใน Story / Spec'),
   'matrix.key': (f) => L(f.story + ' · ' + f.id + ': marks “' + f.key + '” which is not a column of the matrix.', f.story + ' · ' + f.id + ': มาร์ก “' + f.key + '” ที่ไม่มีเป็นคอลัมน์ใน matrix'),
@@ -1738,7 +1746,9 @@ const G_MSG = {
     return L(f.story + ': ' + n + (n === 1 ? ' case has' : ' cases have') + ' no Matrix mark (' + list + ') — mark the values each case tests (x, x1, x2), or review them.', f.story + ': ' + n + ' เคสไม่มีเครื่องหมายใน Matrix (' + list + ') — มาร์กค่าที่แต่ละเคสทดสอบ (x, x1, x2) หรือตรวจเคสเหล่านี้'); },
   'cp.label': (f) => L(f.story + ' · ' + f.id + ': marked x' + f.n + ' but Expected has no [CP' + f.n + '].', f.story + ' · ' + f.id + ': มาร์ก x' + f.n + ' แต่ Expected ไม่มี [CP' + f.n + ']'),
   'cp.mark': (f) => L(f.story + ' · ' + f.id + ': Expected has [CP' + f.n + '] but the matrix has no x' + f.n + '.', f.story + ' · ' + f.id + ': Expected มี [CP' + f.n + '] แต่ matrix ไม่มี x' + f.n),
-  'cp.nomark': (f) => L(f.story + ' · ' + f.id + ': several [CP] checkpoints, but the matrix has no x1 / x2.', f.story + ' · ' + f.id + ': มีหลาย [CP] แต่ matrix ไม่มี x1 / x2')
+  'cp.nomark': (f) => { const ids = f.ids || [f.id], list = ids.length <= 6 ? ids.join(', ') : ids.slice(0, 3).join(', ') + ' … ' + ids[ids.length - 1], n = f.n || ids.length;
+    return L(f.story + ': ' + n + (n === 1 ? ' case' : ' cases') + ' (' + list + ') number the checks [CP1], [CP2] … but mark the Matrix with x only. [CP] is for a case that does two things in order (marked x1 / x2); a case that does one thing needs no [CP] — read these cases, or ask the AI again.',
+      f.story + ': ' + n + ' เคส (' + list + ') ใส่ [CP1], [CP2] … ใน Expected แต่ Matrix มาร์กแค่ x — [CP] ใช้กับเคสที่ทำ 2 อย่างตามลำดับ (มาร์ก x1 / x2) เคสที่ทำอย่างเดียวไม่ต้องมี [CP] — ตรวจเคสเหล่านี้ หรือให้ AI ทำใหม่'); }
 };
 const gFindText = (f) => (G_MSG[f.code] ? G_MSG[f.code](f) : f.code);
 const gErrs = (fs) => fs.filter((x) => x.lvl === 'err');
@@ -1747,8 +1757,8 @@ const gToFix = (fs) => fs.filter((x) => x.lvl === 'err' || G_FIXABLE.has(x.code)
 /* back to the shape of the schema (what the review pack carries) */
 const gToJson = (norm) => ({ version: 1, language: G.lang, stories: norm.stories.map((s) => Object.assign({ key: s.key, mode: s.mode }, s.understanding ? { understanding: s.understanding } : {}, gWithMatrix() ? { matrix: s.matrix } : {}, { cases: s.cases.map((c) => Object.assign({ id: c.id, description: c.description, preconditionData: c.preconditionData, steps: c.steps, expected: c.expected, priority: c.priority, positiveNegative: c.positiveNegative, validateVerify: c.validateVerify, errorHandling: c.errorHandling, source: c.source, inferred: c.inferred, baComment: c.baComment }, gWithMatrix() ? { matrix: c.matrix } : {})) }, s.coverage ? { coverage: s.coverage } : {})) });
 const gFixPrompt = (fs) => (G.lang === 'th'
-  ? 'JSON ที่คุณส่งมามีปัญหาตามรายการนี้ แก้แล้วส่ง JSON ฉบับเต็มกลับมา รูปแบบเดิม ตอบเป็น JSON อย่างเดียว:\n'
-  : 'The JSON you returned has these problems. Fix them and return the FULL corrected JSON in the same shape, JSON only:\n') + fs.map((x, i) => (i + 1) + '. ' + gFindText(x)).join('\n');
+  ? 'JSON ที่คุณส่งมามีปัญหาตามรายการนี้ แก้แล้วส่ง JSON ฉบับเต็มกลับมา รูปแบบเดิม ตอบเป็น JSON อย่างเดียว ' + gInline(true) + ':\n'
+  : 'The JSON you returned has these problems. Fix them and return the FULL corrected JSON in the same shape, JSON only. ' + gInline(false) + '\n') + fs.map((x, i) => (i + 1) + '. ' + gFindText(x)).join('\n');
 
 /* ---- the differences the review made (the page finds them itself; the AI's own list of changes is not used) ---- */
 const gEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1785,7 +1795,7 @@ function gApply(after, items) {
 const G_MODES = () => [['feature', L('Feature — from the acceptance criteria (AC)', 'Feature — อิง AC')], ['tech', L('Technical-Regression — no AC, stay in the scope the Story sets', 'Technical-Regression — ไม่มี AC อยู่ในขอบเขตที่ Story กำหนด')]];
 const gKindName = (k) => ({ jira: 'Jira', attachment: L('Attachment', 'ไฟล์แนบ'), confluence: 'Confluence', docx: 'Word', xlsx: 'Excel', csv: 'CSV', html: L('Jira Word export', 'Jira Word export'), text: L('Text', 'ข้อความ'), pdf: 'PDF', json: 'JSON', yaml: 'YAML', mht: 'Confluence Word export' })[k] || k;
 const gUnavailable = () => (S.job !== 'ai' ? 'job' : curTpl() ? 'tpl' : S.blocks.length && comboMap(chosen()).size ? 'combo' : '');
-const gBatchSize = () => Math.max(1, Math.min(5, +G.batch || 3));
+const gBatchSize = () => Math.max(1, Math.min(5, +G.batch || 1));
 const gBatches = () => { const out = []; for (let i = 0; i < G.items.length; i += gBatchSize()) out.push(G.items.slice(i, i + gBatchSize())); return out; };
 const gItemOf = (k) => G.items.find((x) => x.key === k);
 const gCasesN = (n) => n.stories.reduce((a, s) => a + s.cases.length, 0);
@@ -1914,8 +1924,7 @@ function gViewSetup() {
   if (S.local) kids.push(aiCard()); else if (S.sample) kids.push(aiCardClaudeAi());
   const lang = (v, t) => h('label', { class: 'g6-opt' }, h('input', { type: 'radio', name: 'g6lang', value: v, checked: G.lang === v, onchange: () => { G.lang = v; G.p1 = ''; } }), h('span', { text: t }));
   kids.push(h('div', { class: 'row g6-set' },
-    h('span', { class: 'flabel', text: L('Language of the cases', 'ภาษาของเคส') }), lang('th', L('Thai', 'ไทย')), lang('en', L('English', 'อังกฤษ')),
-    h('label', { for: 'g6depth', class: 'flabel', text: L('Depth', 'ความลึก') }), h('select', { id: 'g6depth', onchange: (e) => { G.depth = e.target.value; G.p1 = ''; } }, ...G_DEPTHS.map(([v, en]) => h('option', { value: v, selected: G.depth === v, text: en })))));
+    h('span', { class: 'flabel', text: L('Language of the cases', 'ภาษาของเคส') }), lang('th', L('Thai', 'ไทย')), lang('en', L('English', 'อังกฤษ'))));
   const direct = aiOn() && !G.manual, left = gAllTodo().length;
   const batchSel = () => h('label', { class: 'g6-opt g6-bsz' }, h('span', { text: L('Stories per batch', 'จำนวน Story ต่อชุด') }), h('select', { id: 'g6batch', onchange: (e) => { G.batch = +e.target.value; G.p1 = ''; gResetAll(); renderStep6(); } }, ...[1, 2, 3, 4, 5].map((n) => h('option', { value: String(n), selected: gBatchSize() === n, text: String(n) }))));
   if (!gSumLoaded) gSumLoad().then(() => { if (G.sum.size) gRenderSoon(); }); /* summaries kept from an earlier visit show on the file lines */
@@ -2082,7 +2091,7 @@ async function aiChat(prompt, signal, items, files) {
   return j;
 }
 const gPrevAnswer = (t) => (G.lang === 'th' ? 'คำตอบก่อนหน้าของคุณ:\n' : 'Your previous answer:\n') + String(t).slice(0, 120000);
-const gParseFix = (e) => (G.lang === 'th' ? 'คำตอบก่อนหน้าอ่านเป็น JSON ไม่ได้ (' + gErrText(e) + ') ส่ง JSON ฉบับเต็มกลับมาตามรูปแบบที่กำหนด ตอบเป็น JSON อย่างเดียว' : 'Your previous answer could not be read as the JSON asked for (' + gErrText(e) + '). Return the FULL JSON in the required shape, JSON only.');
+const gParseFix = (e) => (G.lang === 'th' ? 'คำตอบก่อนหน้าอ่านเป็น JSON ไม่ได้ (' + gErrText(e) + ') ส่ง JSON ฉบับเต็มกลับมาตามรูปแบบที่กำหนด ตอบเป็น JSON อย่างเดียว ' + gInline(true) : 'Your previous answer could not be read as the JSON asked for (' + gErrText(e) + '). Return the FULL JSON in the required shape, JSON only. ' + gInline(false));
 function gGenStatus() {
   const n = AI_NAME(S.ai.provider), g = G.gen, last = G.genLast;
   if (g) { const sec = Math.max(0, Math.round((Date.now() - g.t0) / 1000)), clock = ' ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
@@ -2333,6 +2342,23 @@ function gViewAi(batch, nb) {
   if (!run) kids.push(h('p', { class: 'hint' }, gBtn('g6Manual', L('Use copy and paste instead', 'ใช้การคัดลอก/วางแทน'), () => { G.manual = true; renderStep6(); const c = $('#g6Copy1'); if (c) c.focus(); }, 'link')));
   return kids;
 }
+/* the AI's answer as a file (free chats often give one): choose it or drop it on the box; only its text is read, here in the browser */
+const G_ANS_OK = /\.(json|txt|md|markdown)$/i, G_ANS_MAX = 5 * 1024 * 1024;
+async function gAnsTake(n, f, run) {
+  if (!f) return;
+  const msg = '#g6m' + n, nm = f.name || '';
+  if (!G_ANS_OK.test(nm)) return setMsg(msg, 'bad', () => L('“' + nm + '” cannot be read here. Choose the .json, .txt or .md file the AI gave — or ask the AI to write the answer in the chat.', '“' + nm + '” อ่านในช่องนี้ไม่ได้ เลือกไฟล์ .json, .txt หรือ .md ที่ AI ส่งมา หรือให้ AI เขียนคำตอบลงในแชตแทน'));
+  if (f.size > G_ANS_MAX) return setMsg(msg, 'bad', () => L('“' + nm + '” is over 5 MB — that is not the answer to this request. Choose the file the AI gave for it.', '“' + nm + '” ใหญ่เกิน 5 MB ไม่ใช่คำตอบของคำขอนี้ เลือกไฟล์ที่ AI ส่งมาสำหรับคำขอนี้'));
+  let t; try { t = await f.text(); } catch (e) { return setMsg(msg, 'bad', () => L('“' + nm + '” could not be read.', 'อ่านไฟล์ “' + nm + '” ไม่ได้')); }
+  G['raw' + n] = t; const ta = $('#g6raw' + n); if (ta) ta.value = t;
+  await run();
+}
+const gAnsDrop = (n, run) => ({ ondragover: (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); },
+  ondrop: (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); gAnsTake(n, f, run); } });
+function gAnsFile(n, run) {
+  const inp = h('input', { type: 'file', id: 'g6File' + n, hidden: true, accept: '.json,.txt,.md,.markdown', 'aria-label': L('The file the AI gave', 'ไฟล์ที่ AI ส่งมา'), onchange: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; gAnsTake(n, f, run); } });
+  return [gBtn('g6FileBtn' + n, L('Choose the file the AI gave', 'เลือกไฟล์ที่ AI ส่งมา'), () => inp.click(), 'ghost'), inp, h('span', { class: 'hint', text: L('The AI gave a file? Download it, then choose it — or drop it on the box.', 'AI ส่งมาเป็นไฟล์? ดาวน์โหลดแล้วกดเลือกไฟล์ หรือลากไฟล์มาวางในช่องนี้') })];
+}
 function gViewBatch() {
   const batch = gBatches()[G.bi], nb = gBatches().length, kids = [], p2on = G.stage === 'p1' && G.c1 && !gErrs(G.f1).length;
   if (aiOn() && !G.manual) return gViewAi(batch, nb);
@@ -2343,21 +2369,21 @@ function gViewBatch() {
     kids.push(h('h3', { class: 'g6-h', id: 'g6p0h', text: L('Summarize the files first', 'ย่อไฟล์ด้วย AI ก่อน') + (G.p0.length > 1 ? L(' — request ' + (G.p0i + 1) + ' of ' + G.p0.length, ' — คำขอ ' + (G.p0i + 1) + ' จาก ' + G.p0.length) : '') }),
       h('p', { class: 'hint', text: L('The AI first writes a short test basis of each long file (APIs, fields, rules, codes), and the request for the cases is written from it. Copy, paste it in the AI chat and send, then paste the whole answer below.', 'ให้ AI ย่อไฟล์ยาวแต่ละไฟล์เป็นฐานการทดสอบสั้น ๆ ก่อน (API, field, กติกา, code) แล้วเว็บจะเขียนคำขอร่างเคสจากสรุปนี้ คัดลอก วางในแชต AI แล้วกดส่ง จากนั้นวางคำตอบทั้งหมดด้านล่าง') + (pdf ? L(' Attach the PDF files in the chat too.', ' แนบไฟล์ PDF ในแชตด้วย') : '') }),
       gPackBox('g6p0', G.p0[G.p0i], 'g6Copy0', 'g6m0c', G.p0src[G.p0i], true),
-      h('label', { for: 'g6raw0', class: 'flabel', text: L('Paste the AI’s answer here', 'วางคำตอบของ AI ที่นี่') }), h('textarea', { id: 'g6raw0', rows: '6', value: G.raw0, 'aria-describedby': 'g6m0', placeholder: L('Paste the whole answer', 'วางคำตอบทั้งหมด'), oninput: (e) => { G.raw0 = e.target.value; } }),
-      h('div', { class: 'row' }, gBtn('g6Check0', L('Use these summaries', 'ใช้สรุปนี้'), gCheck0)), h('div', { id: 'g6m0' }));
+      h('label', { for: 'g6raw0', class: 'flabel', text: L('Paste the AI’s answer here', 'วางคำตอบของ AI ที่นี่') }), h('textarea', { id: 'g6raw0', rows: '6', value: G.raw0, 'aria-describedby': 'g6m0', placeholder: L('Paste the whole answer', 'วางคำตอบทั้งหมด'), oninput: (e) => { G.raw0 = e.target.value; }, ...gAnsDrop(0, gCheck0) }),
+      h('div', { class: 'row' }, gBtn('g6Check0', L('Use these summaries', 'ใช้สรุปนี้'), gCheck0), ...gAnsFile(0, gCheck0)), h('div', { id: 'g6m0' }));
     return kids;
   }
   kids.push(h('h3', { class: 'g6-h', text: L('① Ask the AI to draft the cases', '① ให้ AI ร่างเคส') }), h('p', { class: 'hint', text: L('Click Copy, open a chat with the AI your company allows, paste and send. Then copy the AI’s whole answer and paste it below. This page sends nothing by itself.', 'กดคัดลอก เปิดแชตกับ AI ที่บริษัทอนุญาต วางแล้วกดส่ง จากนั้นคัดลอกคำตอบทั้งหมดของ AI มาวางด้านล่าง เว็บนี้ไม่ส่งอะไรออกไปเอง') }), gPackBox('g6p1', G.p1, 'g6Copy1', 'g6m1c', gSrcOf(gBatches()[G.bi] || [])));
-  kids.push(h('label', { for: 'g6raw1', class: 'flabel', text: L('Paste the AI’s answer here', 'วางคำตอบของ AI ที่นี่') }), h('textarea', { id: 'g6raw1', rows: '6', value: G.raw1, 'aria-describedby': 'g6m1', placeholder: L('Paste the whole answer — the page finds the data inside it', 'วางคำตอบทั้งหมด — เว็บจะหาข้อมูลในนั้นเอง'), oninput: (e) => { G.raw1 = e.target.value; } }),
-    h('div', { class: 'row' }, gBtn('g6Check1', L('Check the answer', 'ตรวจคำตอบ'), gCheck1)), h('div', { id: 'g6m1' }));
+  kids.push(h('label', { for: 'g6raw1', class: 'flabel', text: L('Paste the AI’s answer here', 'วางคำตอบของ AI ที่นี่') }), h('textarea', { id: 'g6raw1', rows: '6', value: G.raw1, 'aria-describedby': 'g6m1', placeholder: L('Paste the whole answer — the page finds the data inside it', 'วางคำตอบทั้งหมด — เว็บจะหาข้อมูลในนั้นเอง'), oninput: (e) => { G.raw1 = e.target.value; }, ...gAnsDrop(1, gCheck1) }),
+    h('div', { class: 'row' }, gBtn('g6Check1', L('Check the answer', 'ตรวจคำตอบ'), gCheck1), ...gAnsFile(1, gCheck1)), h('div', { id: 'g6m1' }));
   if (G.c1) {
     kids.push(gFindList(G.f1, 'g6f1'));
     if (gToFix(G.f1).length) kids.push(h('div', { class: 'row' }, gBtn('g6CopyFix', L('Copy a request to fix these', 'คัดลอกคำขอให้แก้รายการนี้'), () => gCopy(gFixPrompt(gToFix(G.f1)), 'g6m1c'), 'ghost'), h('span', { class: 'hint', text: L('Send it to the same AI chat, then paste the new answer above.', 'ส่งไปแชต AI เดิม แล้ววางคำตอบใหม่ด้านบน') })));
   }
   if (p2on) {
     kids.push(h('h3', { class: 'g6-h', text: L('② Ask a fresh AI chat to review it', '② ให้ AI อีกแชตหนึ่งรีวิว') }), h('p', { class: 'hint', text: L('Open a NEW chat, so the reviewer has not seen how the cases were written. Paste this request, send it, then paste the corrected answer below. This step is required.', 'เปิดแชตใหม่ เพื่อให้ผู้รีวิวไม่เห็นว่าเคสถูกเขียนอย่างไร วางคำขอนี้แล้วส่ง จากนั้นวางคำตอบที่แก้แล้วด้านล่าง ขั้นนี้ต้องทำ') }), gPackBox('g6p2', G.p2, 'g6Copy2', 'g6m2c', gSrcOf(gBatches()[G.bi] || [])));
-    kids.push(h('label', { for: 'g6raw2', class: 'flabel', text: L('Paste the reviewer’s corrected answer here', 'วางคำตอบที่ผู้รีวิวแก้แล้วที่นี่') }), h('textarea', { id: 'g6raw2', rows: '6', value: G.raw2, placeholder: L('Paste the whole answer — the page finds the data inside it', 'วางคำตอบทั้งหมด — เว็บจะหาข้อมูลในนั้นเอง'), oninput: (e) => { G.raw2 = e.target.value; } }),
-      h('div', { class: 'row' }, gBtn('g6Check2', L('Compare with my draft', 'เปรียบเทียบกับร่างของฉัน'), gCheck2)), h('div', { id: 'g6m2' }));
+    kids.push(h('label', { for: 'g6raw2', class: 'flabel', text: L('Paste the reviewer’s corrected answer here', 'วางคำตอบที่ผู้รีวิวแก้แล้วที่นี่') }), h('textarea', { id: 'g6raw2', rows: '6', value: G.raw2, placeholder: L('Paste the whole answer — the page finds the data inside it', 'วางคำตอบทั้งหมด — เว็บจะหาข้อมูลในนั้นเอง'), oninput: (e) => { G.raw2 = e.target.value; }, ...gAnsDrop(2, gCheck2) }),
+      h('div', { class: 'row' }, gBtn('g6Check2', L('Compare with my draft', 'เปรียบเทียบกับร่างของฉัน'), gCheck2), ...gAnsFile(2, gCheck2)), h('div', { id: 'g6m2' }));
     if (G.c2) {
       kids.push(h('h3', { class: 'g6-h', text: L('What the review changed', 'สิ่งที่การรีวิวแก้') }), gDiffView(), gFindList(G.f2, 'g6f2'));
       { const ab = gBtn('g6Accept', G.bi >= nb - 1 ? L('Accept and go to the review', 'ยอมรับและไปหน้ารีวิว') : L('Accept this batch — next batch', 'ยอมรับชุดนี้ — ไปชุดถัดไป'), gAccept); ab.disabled = gErrs(G.f2).length > 0; kids.push(h('div', { class: 'row' }, ab)); }
@@ -2442,15 +2468,9 @@ function renderStep6() {
 }
 /* ---- the direct AI connection: the card in step 6 (local mode) ---- */
 const gFreeChat = () => { try { return localStorage.getItem('qaws.freeChat') === 'chatgpt' ? 'chatgpt' : 'claude'; } catch (e) { return 'claude'; } }; /* the free chat the tester uses: Claude or ChatGPT */
-const AI_NAME = (p) => (p === 'chatgpt' ? 'ChatGPT' : p === 'company' ? L('Company AI', 'AI ของบริษัท') : p === 'free' ? L('your AI chat', 'แชต AI ของคุณ') : 'Claude'); /* 'claudeai' = Claude in claude.ai, the viewer's own account */
-function aiKeyProblem(p, k) { /* the same rules as server.py, so a wrong key is told before anything is sent */
-  if (p === 'company') return /^[A-Za-z0-9._~+/=:-]{8,4000}$/.test(k) ? '' : L('The key has a space, a quote or a line break inside, or is cut off — copy it again.', 'key มีช่องว่าง เครื่องหมายคำพูด หรือขึ้นบรรทัดใหม่อยู่ข้างใน หรือคัดลอกมาไม่ครบ — คัดลอกใหม่อีกครั้ง');
-  if (p === 'claude' && k.startsWith('sk-') && !k.startsWith('sk-ant-')) return L('A Claude API key starts with sk-ant- — this one does not. Is it a ChatGPT key? Then choose ChatGPT above.', 'API key ของ Claude ขึ้นต้นด้วย sk-ant- — อันนี้ไม่ใช่ ถ้าเป็น key ของ ChatGPT ให้เลือก ChatGPT ด้านบน');
-  if (p === 'claude' && !k.startsWith('sk-ant-')) return L('A Claude API key starts with sk-ant- — this one does not. Copy the key again from the Claude Console.', 'API key ของ Claude ขึ้นต้นด้วย sk-ant- — อันนี้ไม่ใช่ คัดลอก key จาก Claude Console อีกครั้ง');
-  if (p === 'chatgpt' && k.startsWith('sk-ant-')) return L('This is a Claude key (it starts with sk-ant-). Choose Claude above, or paste a ChatGPT key.', 'อันนี้เป็น key ของ Claude (ขึ้นต้นด้วย sk-ant-) ให้เลือก Claude ด้านบน หรือวาง key ของ ChatGPT');
-  if (p === 'chatgpt' && !k.startsWith('sk-')) return L('A ChatGPT (OpenAI) API key starts with sk- — this one does not.', 'API key ของ ChatGPT (OpenAI) ขึ้นต้นด้วย sk- — อันนี้ไม่ใช่');
-  if (!/^[A-Za-z0-9_-]{20,400}$/.test(k)) return L('The key has a space or a line break inside, or is cut off — copy it again.', 'key มีช่องว่างหรือขึ้นบรรทัดใหม่อยู่ข้างใน หรือคัดลอกมาไม่ครบ — คัดลอกใหม่อีกครั้ง');
-  return '';
+const AI_NAME = (p) => (p === 'company' ? L('Company AI', 'AI ของบริษัท') : p === 'free' ? L('your AI chat', 'แชต AI ของคุณ') : 'Claude'); /* 'claudeai' = Claude in claude.ai, the viewer's own account */
+function aiKeyProblem(p, k) { /* the same rule as server.py, so a wrong key is told before anything is sent */
+  return /^[A-Za-z0-9._~+/=:-]{8,4000}$/.test(k) ? '' : L('The key has a space, a quote or a line break inside, or is cut off — copy it again.', 'key มีช่องว่าง เครื่องหมายคำพูด หรือขึ้นบรรทัดใหม่อยู่ข้างใน หรือคัดลอกมาไม่ครบ — คัดลอกใหม่อีกครั้ง');
 }
 function aiErrText(e, name) {
   const n = name || AI_NAME(S.ai.provider);
@@ -2470,7 +2490,7 @@ function aiErrText(e, name) {
     ai_busy: L(n + ' is busy or down right now. Try again in a minute.', n + ' ไม่ว่างหรือขัดข้องอยู่ ลองใหม่อีกสักครู่'),
     ai_timeout: L(n + ' did not answer within 10 minutes. Try again, or use fewer Stories per batch.', n + ' ไม่ตอบภายใน 10 นาที ลองใหม่ หรือลดจำนวน Story ต่อชุด'),
     ai_unreachable: co ? L('Could not reach ' + n + '. Are you at the office or on the company VPN? Check the address too.', 'ติดต่อ ' + n + ' ไม่ได้ ต่อเครือข่ายออฟฟิศหรือ VPN ของบริษัทอยู่ไหม และตรวจที่อยู่ด้วย') : L('Could not reach ' + n + '. Check the internet connection — a company network may block it.', 'ติดต่อ ' + n + ' ไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต — เครือข่ายของบริษัทอาจบล็อกไว้'),
-    ai_not_connected: L('Connect Claude, ChatGPT or Company AI first.', 'เชื่อมต่อ Claude, ChatGPT หรือ AI ของบริษัทก่อน'),
+    ai_not_connected: L('Connect your company’s AI first, or use copy and paste.', 'เชื่อมต่อ AI ของบริษัทก่อน หรือใช้การคัดลอก/วาง'),
     ai_slow: L(n + ' asked to slow down (too many requests at once). Wait a minute and try again.', n + ' ขอให้ช้าลง (ส่งคำขอพร้อมกันมากเกินไป) รอสักครู่แล้วลองใหม่'),
     rate_limited: L('Your Claude usage limit is reached for now. Try again later, or use copy and paste.', 'ใช้ Claude ถึงโควตาของแพ็กเกจแล้วในตอนนี้ ลองใหม่ภายหลัง หรือใช้การคัดลอก/วาง'),
     ai_not_granted: L('Claude was not allowed for this page. Allow it when Claude asks (reload the page to be asked again), or use copy and paste.', 'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude ให้กดอนุญาตตอน Claude ถาม (โหลดหน้าใหม่เพื่อให้ถามอีกครั้ง) หรือใช้การคัดลอก/วาง'),
@@ -2520,7 +2540,6 @@ function aiPasteCompany(ta, force) {
   c.found = () => L('Found: ', 'พบ: ') + got.map((f) => f()).join(', ') + (c.more.length ? L(' (and ' + c.more.length + ' more model' + (c.more.length > 1 ? 's' : '') + ' to choose after connecting)', ' (และ model อื่นอีก ' + c.more.length + ' ตัว เลือกได้หลังเชื่อมต่อ)') : '') + L(' — check, then press Connect.', ' — ตรวจแล้วกด เชื่อมต่อ');
   renderStep6(); const b = $(c.base && c.key ? '#aiConnect' : c.base ? '#aiKey' : '#aiUrl'); if (b) b.focus();
 }
-const aiLink = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
 /* the free way that does a whole Sprint in one click: the same page opened in claude.ai, with the viewer's own Claude account */
 function aiClaudeAiLink() {
   let url = ''; try { url = localStorage.getItem('qaws.claudeaiUrl') || ''; } catch (e) { /* storage blocked */ }
@@ -2554,21 +2573,7 @@ function aiGuide(p) {
       step(L('The address often works only at the office or on the company VPN.', 'ที่อยู่นี้มักใช้ได้เฉพาะในออฟฟิศ หรือตอนต่อ VPN ของบริษัท'))),
       h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a batch go to your company’s AI (the address below) with your key, only when you press Generate.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของชุดนั้นจะถูกส่งไปที่ AI ของบริษัท (ที่อยู่ด้านล่าง) ด้วย key ของคุณ เฉพาะตอนกด สร้างด้วย AI') }));
   }
-  const C = p !== 'chatgpt', li = (...parts) => h('li', {}, ...parts.map((x) => (typeof x === 'string' ? document.createTextNode(x) : x)));
-  const steps = C ? [
-    li(L('Open the Claude Console and sign in (or sign up): ', 'เปิด Claude Console แล้วล็อกอิน (หรือสมัคร): '), aiLink('https://platform.claude.com/', 'platform.claude.com')),
-    li(L('Add credit under Settings → Billing. The API is paid per use and billed separately — a Claude Pro or Max subscription does not include it.', 'เติมเครดิตที่ Settings → Billing — API คิดเงินตามการใช้และเก็บเงินแยก แพ็กเกจ Claude Pro / Max ไม่รวม API')),
-    li(L('Open Settings → API keys, press Create key and name it “QA Workspace”: ', 'ไปที่ Settings → API keys กด Create key แล้วตั้งชื่อว่า “QA Workspace”: '), aiLink('https://platform.claude.com/settings/keys', 'platform.claude.com/settings/keys')),
-    li(L('Copy the key: it starts with sk-ant- and is shown only once.', 'คัดลอก key: ขึ้นต้นด้วย sk-ant- และจะแสดงให้เห็นแค่ครั้งเดียว')),
-    li(L('Paste it below and press Connect.', 'วางในช่องด้านล่าง แล้วกด เชื่อมต่อ'))] : [
-    li(L('Open the OpenAI Platform and sign in (or sign up): ', 'เปิด OpenAI Platform แล้วล็อกอิน (หรือสมัคร): '), aiLink('https://platform.openai.com/', 'platform.openai.com')),
-    li(L('Add credit (usually at least $5) on the Billing page. The API is paid per use and billed separately — ChatGPT Plus does not include it: ', 'เติมเครดิต (ปกติขั้นต่ำ $5) ที่หน้า Billing — API คิดเงินตามการใช้และเก็บเงินแยก ChatGPT Plus ไม่รวม API: '), aiLink('https://platform.openai.com/settings/organization/billing/overview', 'Billing')),
-    li(L('Open API keys, press Create new secret key and name it “QA Workspace”: ', 'ไปที่ API keys กด Create new secret key แล้วตั้งชื่อว่า “QA Workspace”: '), aiLink('https://platform.openai.com/api-keys', 'platform.openai.com/api-keys')),
-    li(L('Copy the key: it starts with sk- and is shown only once.', 'คัดลอก key: ขึ้นต้นด้วย sk- และจะแสดงให้เห็นแค่ครั้งเดียว')),
-    li(L('Paste it below and press Connect.', 'วางในช่องด้านล่าง แล้วกด เชื่อมต่อ'))];
-  const co = C ? 'Anthropic (Claude)' : 'OpenAI (ChatGPT)';
-  return h('details', { class: 'ai-guide', id: 'aiGuide', open: true }, h('summary', { text: L('How to get a ' + AI_NAME(p) + ' API key (about 3 minutes)', 'วิธีสร้าง API key ของ ' + AI_NAME(p) + ' (ราว 3 นาที)') }), h('ol', {}, ...steps),
-    h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a batch go to ' + co + ' with your key, only when you press Generate. Check that your company allows it.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของชุดนั้นจะถูกส่งไปที่ ' + co + ' ด้วย key ของคุณ เฉพาะตอนกด สร้างด้วย AI ควรเช็กว่าบริษัทอนุญาต') }));
+  return null;
 }
 function aiCard() {
   const a = S.ai, P = a.provider, NAME = AI_NAME(P), kids = [h('h3', { class: 'g6-h', id: 'aiH', text: L('Which AI writes the cases', 'AI ที่จะเขียนเคส') })];
@@ -2587,10 +2592,10 @@ function aiCard() {
       (() => { const b = gBtn('aiModelUse', a.mbusy ? L('Checking…', 'กำลังตรวจ…') : L('Use this model', 'ใช้ model นี้'), aiUseOther); b.disabled = a.mbusy; return b; })()));
     kids.push(h('p', { class: 'hint', text: L('Ready: add the sources of each Story below, then press Generate all at the bottom. Copy and paste is still there if you need it.', 'พร้อมแล้ว: เพิ่มแหล่งข้อมูลของแต่ละ Story ด้านล่าง แล้วกด สร้างทั้งหมด ที่แถบด้านล่าง ส่วนการคัดลอก/วางยังใช้ได้ถ้าต้องการ') }));
   } else {
-    kids.push(h('p', { class: 'hint', text: L('Free: copy each request into the AI chat you already use — no key, nothing to pay. Or connect your company’s AI, or an API key (paid per use), and every Story takes one click.', 'ฟรี: คัดลอกคำขอไปวางในแชต AI ที่ใช้อยู่ — ไม่ต้องใช้ key ไม่เสียเงิน หรือเชื่อมต่อ AI ของบริษัท หรือ API key (เสียเงินตามการใช้) แล้วทุก Story ใช้คลิกเดียว') }));
-    const label = { free: L('Free — your AI chat (no key)', 'ฟรี — แชต AI ของคุณ (ไม่ต้องใช้ key)'), company: AI_NAME('company'), claude: L('Claude API key (paid)', 'Claude API key (เสียเงิน)'), chatgpt: L('ChatGPT API key (paid)', 'ChatGPT API key (เสียเงิน)') };
+    kids.push(h('p', { class: 'hint', text: L('Free: copy each request into the AI chat you already use — no key, nothing to pay. Or connect your company’s AI, and every Story takes one click.', 'ฟรี: คัดลอกคำขอไปวางในแชต AI ที่ใช้อยู่ — ไม่ต้องใช้ key ไม่เสียเงิน หรือเชื่อมต่อ AI ของบริษัท แล้วทุก Story ใช้คลิกเดียว') }));
+    const label = { free: L('Free — your AI chat (no key)', 'ฟรี — แชต AI ของคุณ (ไม่ต้องใช้ key)'), company: AI_NAME('company') };
     const prov = (v) => h('label', { class: 'inl ai-prov' }, h('input', { type: 'radio', name: 'aiprov', id: 'aiProv-' + v, value: v, checked: P === v, onchange: () => { a.provider = v; a.msg = null; try { localStorage.setItem('qaws.aiProv', v); } catch (e) { /* storage blocked */ } renderStep6(); } }), h('span', { text: label[v] }));
-    kids.push(h('div', { class: 'row ai-provs', role: 'radiogroup', 'aria-labelledby': 'aiH' }, prov('free'), prov('company'), prov('claude'), prov('chatgpt')));
+    kids.push(h('div', { class: 'row ai-provs', role: 'radiogroup', 'aria-labelledby': 'aiH' }, prov('free'), prov('company')));
     kids.push(aiGuide(P));
     if (P === 'free') { /* nothing to connect */ } else if (P === 'company') {
       const c = a.co, enter = (e) => { if (e.key === 'Enter') { e.preventDefault(); aiConnect(); } };
@@ -2603,9 +2608,8 @@ function aiCard() {
         h('input', { id: 'aiKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'ANTHROPIC_API_KEY', value: c.key, oninput: (e) => { c.key = e.target.value; c.auth = c.auth || 'x-api-key'; }, onkeydown: enter })));
       kids.push(h('div', { class: 'row' }, h('label', { for: 'aiModelIn', class: 'flabel', text: 'Model' }),
         h('input', { id: 'aiModelIn', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: L('for example deepseek-v4-pro — may stay empty if your company lists its models', 'เช่น deepseek-v4-pro — เว้นว่างได้ถ้าบริษัทมีรายการ model'), value: c.model, oninput: (e) => { c.model = e.target.value; }, onkeydown: enter })));
-    } else kids.push(h('div', { class: 'row' }, h('label', { for: 'aiKey', class: 'flabel', text: L(NAME + ' API key', 'API key ของ ' + NAME) }),
-      h('input', { id: 'aiKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: P === 'chatgpt' ? 'sk-…' : 'sk-ant-…', value: a.keyDraft || '', oninput: (e) => { a.keyDraft = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); aiConnect(); } } })));
-    if (P !== 'free') kids.push(h('div', { class: 'row' }, a.canRemember ? h('label', { class: 'inl' }, h('input', { type: 'checkbox', id: 'aiRemember', checked: !!a.rememberWant, onchange: (e) => { a.rememberWant = e.target.checked; } }),
+    }
+    if (P === 'company') kids.push(h('div', { class: 'row' }, a.canRemember ? h('label', { class: 'inl' }, h('input', { type: 'checkbox', id: 'aiRemember', checked: !!a.rememberWant, onchange: (e) => { a.rememberWant = e.target.checked; } }),
       h('span', { text: a.rememberIn === 'windows' ? L('Remember on this computer (encrypted with your Windows account)', 'จำไว้ในเครื่องนี้ (เข้ารหัสด้วยบัญชี Windows ของคุณ)') : L('Remember on this computer (in the Keychain)', 'จำไว้ในเครื่องนี้ (เก็บใน Keychain)') })) : null,
       (() => { const b = gBtn('aiConnect', a.busy ? L('Connecting…', 'กำลังเชื่อมต่อ…') : L('Connect', 'เชื่อมต่อ'), aiConnect); b.disabled = a.busy; return b; })()));
   }
@@ -2623,7 +2627,7 @@ function aiCardClaudeAi() {
     h('p', { class: 'hint', text: L('What is sent: the Story text, the spec and the files of a Story go to Claude, only when you press Generate. Check that your company allows it.', 'สิ่งที่ถูกส่ง: ข้อความ Story, spec และไฟล์ของ Story นั้นจะถูกส่งให้ Claude เฉพาะตอนกดสร้าง ควรเช็กว่าบริษัทอนุญาต') }));
 }
 async function aiConnect() {
-  if (S.ai.provider === 'free') return;
+  if (S.ai.provider !== 'company') return;
   const a = S.ai, P = a.provider, NAME = AI_NAME(P), box = $('#aiKey'); if (a.busy || !box) return;
   const k = box.value.trim().replace(/^["']|["']$/g, ''), c = a.co;
   let extra = {};
@@ -2636,10 +2640,10 @@ async function aiConnect() {
   }
   if (!k) { fieldErr(box, () => (P === 'company' ? L('Paste the key your company gave you (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN).', 'วาง key ที่บริษัทให้มา (ANTHROPIC_API_KEY หรือ ANTHROPIC_AUTH_TOKEN)') : L('Paste your ' + NAME + ' API key first — the steps above say where to make one.', 'วาง API key ของ ' + NAME + ' ก่อน — ขั้นตอนด้านบนบอกว่าสร้างได้ที่ไหน'))); box.focus(); return; }
   const bad = aiKeyProblem(P, k); if (bad) { fieldErr(box, bad); box.focus(); return; }
-  a.busy = true; a.msg = null; if (P !== 'company') a.keyDraft = box.value; renderStep6();
+  a.busy = true; a.msg = null; renderStep6();
   try {
     const st = await localPost('/api/ai/connect', { provider: P, key: k, remember: !!(a.canRemember && a.rememberWant), ...extra });
-    a.keyDraft = ''; c.key = ''; c.found = null; a.otherOpen = false; aiTake(st);
+    c.key = ''; c.found = null; a.otherOpen = false; aiTake(st);
     if (st.rememberFailed) a.msg = { kind: 'warn', fn: () => L('Connected, but this computer could not remember the key: it is kept until the program closes.', 'เชื่อมต่อแล้ว แต่เครื่องนี้จำ key ไว้ไม่ได้ จะใช้ได้จนกว่าจะปิดโปรแกรม') };
     let want = ''; try { want = localStorage.getItem('qaws.aiModel.' + P) || ''; } catch (e) { /* storage blocked */ }
     if (want && want !== a.model && a.models.some((m) => m.id === want)) await aiSetModel(want, true);

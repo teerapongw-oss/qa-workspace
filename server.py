@@ -28,12 +28,13 @@ What it will and will not do
   * has no write call to Jira at all; Jira's own permissions and Issue Security decide what
     you see, and a 403 is shown as Access Denied (nothing tries to get around it)
   * refuses requests whose Host or Origin is not this server (DNS-rebinding / other websites)
-  * step 6 can ask Claude or ChatGPT directly, only if you connect one with YOUR OWN API key:
-    then it sends the request the page prepared to api.anthropic.com or api.openai.com only
-    (fixed here, no address field), over https, without following a redirect. The key stays in
-    this program (the page sees its last 4 characters), kept like the Jira token: in memory, or
-    with "Remember on this computer" in the Keychain / Windows (DPAPI) under its own name.
-    Disconnect forgets it. Nothing of the request or the answer is written to a file or a log
+  * step 6 can ask your company's AI directly, only if you connect it with the address and key
+    your company gave you (the free ways - copy and paste, or the page in claude.ai - need nothing
+    here): then it sends the request the page prepared to that https address only, without
+    following a redirect. The key stays in this program (the page sees its last 4 characters),
+    kept like the Jira token: in memory, or with "Remember on this computer" in the Keychain /
+    Windows (DPAPI) under its own name. Disconnect forgets it. Nothing of the request or the
+    answer is written to a file or a log
 """
 import base64
 import hashlib
@@ -237,11 +238,12 @@ def remember_delete():
         dpapi_delete()
 
 
-# ---------------- AI: Claude or ChatGPT, with the tester's own API key ----------------
-# Only these two hosts, fixed here (no address field on the page). The tests repoint AI_BASES in-process.
-AI_BASES = {'claude': 'https://api.anthropic.com', 'chatgpt': 'https://api.openai.com'}
-AI_NAMES = {'claude': 'Claude', 'chatgpt': 'ChatGPT', 'company': "Your company's AI"}
-AI_PROVIDERS = ('claude', 'chatgpt', 'company')   # company = a gateway of the tester's company that speaks the Anthropic API at its own address
+# ---------------- AI: the company's AI (a gateway that speaks the Anthropic API at its own address) ----------------
+# The free ways (copy and paste into an AI chat, or this page opened in claude.ai) need nothing here. Personal Claude /
+# ChatGPT API keys are not used any more.
+AI_NAMES = {'company': "Your company's AI"}
+AI_PROVIDERS = ('company',)
+AI_PERSONAL = ('claude', 'chatgpt')   # what an earlier version could connect: refused, and a remembered one is not used
 AI_KEY_SERVICE = 'qa-workspace-ai'
 AI_TIMEOUT = 600                 # seconds for one answer: up to 16,000 tokens without streaming can take several minutes
 AI_MAX_BODY = 40 * 1024 * 1024   # one request from the page, with its PDF files
@@ -249,27 +251,17 @@ AI_MAX_TEXT = 2 * 1024 * 1024    # the text of one request (the instructions, th
 AI_MAX_FILES = 20                 # PDF files in one request
 AI_MAX_OUT = 16000               # output budget asked for (a model with a lower limit is asked again with 8192)
 ANTHROPIC_VERSION = '2023-06-01'
-_AI_KEY_CHARS = re.compile(r'[A-Za-z0-9_\-]{20,400}')
 _AI_MODEL_RE = re.compile(r'[A-Za-z0-9._:/@\-]{1,160}')
 _AI_ANY_KEY = re.compile(r'[A-Za-z0-9._~+/=:\-]{8,4000}')          # a company gateway's key or token: no fixed prefix
 _AI_PATH_RE = re.compile(r'[A-Za-z0-9._~/\-]{0,200}')
 AI_MAC_CA_KEYCHAINS = ('/Library/Keychains/System.keychain',)     # where IT installs the company's certificates (admin only)
 _AI_EXTRA_CA = {'pems': None}                                     # the System keychain certificates, once they were needed
 _COMPANY_NOT_CHAT = ('embed', 'whisper', 'tts', 'dall-e', 'moderation', 'transcribe', 'realtime', 'rerank', 'gpt-image', 'imagen', 'speech')
-_OPENAI_NOT_CHAT = ('embedding', 'whisper', 'tts', 'dall-e', 'realtime', 'audio', 'transcribe', 'moderation', 'image', 'search', 'davinci', 'babbage', 'instruct', 'computer-use')
 
 
 def ai_key_problem(provider, key):
-    """'' when the key looks right for the provider; a message otherwise (checked before anything is sent)."""
-    if provider == 'company':
-        return '' if _AI_ANY_KEY.fullmatch(key) else 'The key has characters that cannot be in a key (a space, a quote or a line break inside?), or is cut off'
-    if provider == 'claude' and not key.startswith('sk-ant-'):
-        return 'A Claude API key starts with sk-ant- — this one does not (is it a ChatGPT key?)'
-    if provider == 'chatgpt' and (not key.startswith('sk-') or key.startswith('sk-ant-')):
-        return 'A ChatGPT (OpenAI) API key starts with sk- — this one does not (is it a Claude key?)' if not key.startswith('sk-ant-') else 'This is a Claude key (sk-ant-) — choose Claude, or paste a ChatGPT key'
-    if not _AI_KEY_CHARS.fullmatch(key):
-        return 'The key has characters that cannot be in an API key (a space or a line break inside?)'
-    return ''
+    """'' when the company's key looks like a key; a message otherwise (checked before anything is sent)."""
+    return '' if _AI_ANY_KEY.fullmatch(key) else 'The key has characters that cannot be in a key (a space, a quote or a line break inside?), or is cut off'
 
 
 def company_base(url):
@@ -333,19 +325,16 @@ def _ai_opener(extra_pems=None):
 def _ai_request(cfg, method, path, body=None):
     """(status, parsed JSON or None). status 0 = could not reach, -1 = no answer in time, -2 = certificate not trusted.
     Never follows a redirect."""
-    if cfg.provider in ('claude', 'company'):
-        h = {'anthropic-version': ANTHROPIC_VERSION}
-        if cfg.key_as == 'bearer':
-            h['Authorization'] = 'Bearer ' + cfg._key
-        else:
-            h['x-api-key'] = cfg._key
+    h = {'anthropic-version': ANTHROPIC_VERSION}
+    if cfg.key_as == 'bearer':
+        h['Authorization'] = 'Bearer ' + cfg._key
     else:
-        h = {'Authorization': 'Bearer ' + cfg._key}
+        h['x-api-key'] = cfg._key
     data = None
     if body is not None:
         data = json.dumps(body).encode('utf-8'); h['Content-Type'] = 'application/json'
-    url = (cfg.base if cfg.provider == 'company' else AI_BASES[cfg.provider]) + path
-    extra = _AI_EXTRA_CA['pems'] if cfg.provider == 'company' else None
+    url = cfg.base + path
+    extra = _AI_EXTRA_CA['pems']
     for attempt in (0, 1):
         req = urllib.request.Request(url, data=data, method=method, headers=h)
         try:
@@ -360,13 +349,13 @@ def _ai_request(cfg, method, path, body=None):
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             reason = getattr(e, 'reason', e)
             if isinstance(reason, ssl.SSLCertVerificationError) or isinstance(e, ssl.SSLCertVerificationError):
-                if cfg.provider == 'company' and attempt == 0 and not extra:
+                if attempt == 0 and not extra:
                     extra = _system_keychain_pems()
                     if extra:
                         continue
                 return -2, None
             return (-1, None) if 'timed out' in str(e) else (0, None)
-    if cfg.provider == 'company' and extra and 200 <= status < 500:
+    if extra and 200 <= status < 500:
         _AI_EXTRA_CA['pems'] = extra   # it worked with them: keep using them
     try:
         return status, json.loads(raw.decode('utf-8'))
@@ -387,7 +376,7 @@ def _ai_error(cfg, status, data):
     if status == -1:
         return _err(504, 'ai_timeout', f'{name} did not answer within {AI_TIMEOUT} seconds')
     if status == -2:
-        host = urllib.parse.urlsplit(cfg.base or AI_BASES.get(cfg.provider, '')).hostname or ''
+        host = urllib.parse.urlsplit(cfg.base or '').hostname or ''
         return _err(502, 'ai_cert', f'This computer does not trust the certificate of {host} — ask IT to install the company certificate')
     if status == 0:
         return _err(502, 'ai_unreachable', f'Could not reach {name} (no internet, or a company proxy page answered instead)')
@@ -417,27 +406,11 @@ def _ai_list(cfg, data):
         mid = m.get('id') if isinstance(m, dict) else None
         if not isinstance(mid, str) or not _AI_MODEL_RE.fullmatch(mid):
             continue
-        if cfg.provider == 'company' and any(w in mid.lower() for w in _COMPANY_NOT_CHAT):
+        if any(w in mid.lower() for w in _COMPANY_NOT_CHAT):
             continue
-        if cfg.provider == 'chatgpt':
-            if not (mid.startswith(('gpt-', 'chatgpt-')) or re.match(r'o\d', mid)) or any(w in mid for w in _OPENAI_NOT_CHAT):
-                continue
-            out.append((m.get('created') or 0, mid, mid))
-        else:
-            out.append((str(m.get('created_at') or ''), mid, str(m.get('display_name') or mid)[:80]))
+        out.append((str(m.get('created_at') or ''), mid, str(m.get('display_name') or mid)[:80]))
     out.sort(key=lambda t: t[0], reverse=True)
     return [{'id': mid, 'label': label} for _, mid, label in out]
-
-
-def _ai_default(cfg, models):
-    ids = [m['id'] for m in models]
-    if cfg.provider == 'company':
-        pick = []
-    elif cfg.provider == 'claude':
-        pick = [i for i in ids if 'sonnet' in i]
-    else:
-        pick = [i for i in ids if i.startswith('gpt-') and not re.search(r'mini|nano', i)]
-    return (pick or ids or [None])[0]
 
 
 def _ai_company_models(cfg):
@@ -478,19 +451,8 @@ def _ai_check_model(cfg, model):
 
 
 def ai_models(cfg):
-    """(status, {'models', 'model'}) or an error, asking the provider which models this key can use."""
-    if cfg.provider == 'company':
-        return _ai_company_models(cfg)
-    status, data = _ai_request(cfg, 'GET', '/v1/models?limit=100' if cfg.provider == 'claude' else '/v1/models')
-    if status != 200 or data is None:
-        return _ai_error(cfg, status, data)
-    models = _ai_list(cfg, data)
-    if not models:
-        return _err(502, 'ai_upstream', f'{AI_NAMES[cfg.provider]} listed no model this page can use')
-    cfg.models = models
-    if cfg.model not in [m['id'] for m in models]:
-        cfg.model = _ai_default(cfg, models)
-    return 200, {'models': models, 'model': cfg.model}
+    """(status, {'models', 'model'}) or an error: the models of the company's AI this key can use."""
+    return _ai_company_models(cfg)
 
 
 def ai_pdf_files(files):
@@ -517,56 +479,38 @@ def _ai_content(cfg, prompt, pdfs):
     """The user message: the text alone, or the PDF files first (as the API takes them) and then the text."""
     if not pdfs:
         return prompt
-    if cfg.provider == 'chatgpt':
-        parts = [{'type': 'file', 'file': {'filename': n, 'file_data': 'data:application/pdf;base64,' + d}} for n, d in pdfs]
-    else:
-        parts = [{'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': d}, 'title': n} for n, d in pdfs]
+    parts = [{'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': d}, 'title': n} for n, d in pdfs]
     return parts + [{'type': 'text', 'text': prompt}]
 
 
 def _ai_pdf_refused(cfg, status, data, pdfs):
     """With PDF files, a request the AI refuses as such (400 / 413 / 415 / 422, not the output limit) is said plainly."""
-    if pdfs and status in (400, 413, 415, 422) and not re.search(r'max[_ ]?tokens|max_completion_tokens', _ai_message(data), re.I):
+    if pdfs and status in (400, 413, 415, 422) and not re.search(r'max[_ ]?tokens', _ai_message(data), re.I):
         return _err(422, 'ai_pdf', f'{AI_NAMES[cfg.provider]} could not read the PDF files' + (f' ({_ai_message(data)[:200]})' if _ai_message(data) else ''))
     return None
 
 
 def ai_chat(cfg, system, prompt, pdfs=()):
     """One question, one answer: (200, {'text', 'truncated', 'usage', 'model'}) or an error."""
-    if cfg.provider in ('claude', 'company'):
-        body = {'model': cfg.model, 'max_tokens': AI_MAX_OUT, 'system': system, 'messages': [{'role': 'user', 'content': _ai_content(cfg, prompt, pdfs)}]}
-        status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
-        for lower in (8192, 4096):   # a model (or a gateway) with a lower output limit is asked again with less
-            if not (status in (400, 422) and re.search(r'max[_ ]?tokens', _ai_message(data), re.I)):
-                break
-            body['max_tokens'] = lower; status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
-        if status != 200 or not isinstance(data, dict) or not isinstance(data.get('content'), list):
-            return _ai_pdf_refused(cfg, status, data, pdfs) or _ai_error(cfg, status if status != 200 else 0, data)
-        text = ''.join(c.get('text', '') for c in data['content'] if isinstance(c, dict) and c.get('type') == 'text')
-        u = data.get('usage') or {}
-        return 200, {'text': text, 'truncated': data.get('stop_reason') == 'max_tokens', 'usage': {'input': u.get('input_tokens', 0), 'output': u.get('output_tokens', 0)}, 'model': cfg.model}
-    body = {'model': cfg.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': _ai_content(cfg, prompt, pdfs)}], 'max_completion_tokens': AI_MAX_OUT}
-    status, data = _ai_request(cfg, 'POST', '/v1/chat/completions', body)
-    if status == 400 and 'max_completion_tokens' in _ai_message(data):
-        body.pop('max_completion_tokens'); body['max_tokens'] = AI_MAX_OUT; status, data = _ai_request(cfg, 'POST', '/v1/chat/completions', body)
-    ch = data.get('choices') if isinstance(data, dict) else None
-    if status != 200 or not isinstance(ch, list) or not ch or not isinstance(ch[0], dict):
+    body = {'model': cfg.model, 'max_tokens': AI_MAX_OUT, 'system': system, 'messages': [{'role': 'user', 'content': _ai_content(cfg, prompt, pdfs)}]}
+    status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
+    for lower in (8192, 4096):   # a model (or a gateway) with a lower output limit is asked again with less
+        if not (status in (400, 422) and re.search(r'max[_ ]?tokens', _ai_message(data), re.I)):
+            break
+        body['max_tokens'] = lower; status, data = _ai_request(cfg, 'POST', '/v1/messages', body)
+    if status != 200 or not isinstance(data, dict) or not isinstance(data.get('content'), list):
         return _ai_pdf_refused(cfg, status, data, pdfs) or _ai_error(cfg, status if status != 200 else 0, data)
-    msg = ch[0].get('message') or {}
+    text = ''.join(c.get('text', '') for c in data['content'] if isinstance(c, dict) and c.get('type') == 'text')
     u = data.get('usage') or {}
-    return 200, {'text': msg.get('content') or '', 'truncated': ch[0].get('finish_reason') == 'length', 'usage': {'input': u.get('prompt_tokens', 0), 'output': u.get('completion_tokens', 0)}, 'model': cfg.model}
+    return 200, {'text': text, 'truncated': data.get('stop_reason') == 'max_tokens', 'usage': {'input': u.get('input_tokens', 0), 'output': u.get('output_tokens', 0)}, 'model': cfg.model}
 
 
 # "Remember on this computer" for the AI key: its own Keychain service (account = provider), or ai.json (DPAPI) on Windows
 def ai_remember_load():
     try:
         if keychain_available():
-            r = _keychain_run(['find-generic-password', '-s', AI_KEY_SERVICE])
-            m = re.search(r'"acct"<blob>="([^"]*)"', r.stdout) if r.returncode == 0 else None
-            if not m or m.group(1) not in AI_PROVIDERS:
-                return None
-            w = _keychain_run(['find-generic-password', '-s', AI_KEY_SERVICE, '-a', m.group(1), '-w'])
-            return _ai_unpack(m.group(1), w.stdout.strip() if w.returncode == 0 else '')
+            w = _keychain_run(['find-generic-password', '-s', AI_KEY_SERVICE, '-a', 'company', '-w'])   # an old personal key (account claude / chatgpt) is not used
+            return _ai_unpack('company', w.stdout.strip() if w.returncode == 0 else '')
         if dpapi_available():
             d = json.loads((_dpapi_file().parent / 'ai.json').read_text())
             return _ai_unpack(d.get('provider'), DPAPI[1](base64.b64decode(d['blob'])).decode('utf-8'))
@@ -576,18 +520,14 @@ def ai_remember_load():
 
 
 def _ai_pack(cfg):
-    """What is kept: the key alone (Claude / ChatGPT), or for a company gateway the address, key, model and how the key is
-    sent, together (base64 of JSON, so it is one plain value for the Keychain / the encrypted file)."""
-    if cfg.provider != 'company':
-        return cfg._key
+    """What is kept: the address, key, model and how the key is sent, together (base64 of JSON, so it is one plain value for
+    the Keychain / the encrypted file)."""
     return 'v2:' + base64.b64encode(json.dumps({'k': cfg._key, 'b': cfg.base, 'm': cfg.model, 'a': cfg.key_as}).encode('utf-8')).decode('ascii')
 
 
 def _ai_unpack(provider, value):
-    if provider not in AI_PROVIDERS or not value:
+    if provider != 'company' or not value:
         return None
-    if provider != 'company':
-        return AiConfig(provider, value, via='keychain') if not ai_key_problem(provider, value) else None
     try:
         d = json.loads(base64.b64decode(value[3:]).decode('utf-8')) if value.startswith('v2:') else None
     except (ValueError, UnicodeDecodeError):
@@ -623,7 +563,7 @@ def ai_remember_save(cfg):
     if keychain_available():
         if not re.fullmatch(r'[^"\\\x00-\x1f]{1,8000}', value):
             return False
-        label = 'QA Workspace (company AI key)' if cfg.provider == 'company' else f'QA Workspace ({AI_NAMES[cfg.provider]} API key)'
+        label = 'QA Workspace (company AI key)'
         try:
             _keychain_run(['-i'], stdin=f'add-generic-password -U -s {AI_KEY_SERVICE} -a "{cfg.provider}" -l "{label}" -w "{value}"\nquit\n')
         except (OSError, subprocess.SubprocessError):
@@ -1130,9 +1070,7 @@ class Handler(BaseHTTPRequestHandler):
         c, where = self._ai_cfg(), remember_where()
         out = {'connected': bool(c), 'canRemember': bool(where), 'rememberIn': where}
         if c:
-            out.update(provider=c.provider, name=AI_NAMES[c.provider], last4=c.last4, model=c.model, remembered=c.via == 'keychain')
-            if c.provider == 'company':
-                out['base'] = c.base
+            out.update(provider=c.provider, name=AI_NAMES[c.provider], last4=c.last4, model=c.model, remembered=c.via == 'keychain', base=c.base)
             if c.models:
                 out['models'] = c.models
         return out
@@ -1141,26 +1079,23 @@ class Handler(BaseHTTPRequestHandler):
         srv = self.server
         if path == '/api/ai/connect':
             prov, key, remember = body.get('provider'), body.get('key'), body.get('remember') is True
+            if prov in AI_PERSONAL:
+                return _err(400, 'ai_input', 'Personal Claude / ChatGPT API keys are not used any more: use the free ways (copy and paste into your AI chat, or this page in claude.ai) or your company\'s AI')
             if prov not in AI_PROVIDERS or not isinstance(key, str) or not key.strip():
-                return _err(400, 'ai_input', 'Choose Claude, ChatGPT or your company\'s AI and paste its key')
+                return _err(400, 'ai_input', 'Paste the address and the key of your company\'s AI')
             key = key.strip().strip('"\'')
-            base, auth, model = None, 'x-api-key', None
-            if prov == 'company':
-                base, problem = company_base(body.get('base'))
-                if problem:
-                    return _err(400, 'ai_base', problem)
-                auth = body.get('auth') or 'x-api-key'
-                model = (body.get('model') or '').strip() if isinstance(body.get('model') or '', str) else None
-                if auth not in ('x-api-key', 'bearer') or model is None or (model and not _AI_MODEL_RE.fullmatch(model)):
-                    return _err(400, 'ai_input', 'Unknown way to send the key, or a model name with a space or a sign it cannot have')
+            base, problem = company_base(body.get('base'))
+            if problem:
+                return _err(400, 'ai_base', problem)
+            auth = body.get('auth') or 'x-api-key'
+            model = (body.get('model') or '').strip() if isinstance(body.get('model') or '', str) else None
+            if auth not in ('x-api-key', 'bearer') or model is None or (model and not _AI_MODEL_RE.fullmatch(model)):
+                return _err(400, 'ai_input', 'Unknown way to send the key, or a model name with a space or a sign it cannot have')
             problem = ai_key_problem(prov, key)
             if problem:
                 return _err(400, 'ai_key_format', problem)
             cfg, old = AiConfig(prov, key, base=base, key_as=auth), self._ai_cfg()
-            if prov == 'company':
-                cfg.model = model or None
-            elif old and old.provider == prov:
-                cfg.model = old.model
+            cfg.model = model or None
             status, out = ai_models(cfg)
             if status != 200:
                 return status, out   # the connection that worked before stays
@@ -1179,11 +1114,11 @@ class Handler(BaseHTTPRequestHandler):
             return 200, self._ai_status()
         c = self._ai_cfg()
         if not c:
-            return _err(409, 'ai_not_connected', 'Connect Claude, ChatGPT or your company\'s AI first')
+            return _err(409, 'ai_not_connected', 'Connect your company\'s AI first')
         if path == '/api/ai/model':
             m, ids = body.get('model'), [x['id'] for x in (c.models or [])]
             m = m.strip() if isinstance(m, str) else m
-            if c.provider == 'company' and isinstance(m, str) and m not in ids:
+            if isinstance(m, str) and m not in ids:
                 if not _AI_MODEL_RE.fullmatch(m):
                     return _err(400, 'ai_input', 'A model name has no spaces or signs like these')
                 status, out = _ai_check_model(c, m)   # another model the company has: checked before it is used
@@ -1194,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(m, str) or (ids and m not in ids) or (not ids and not _AI_MODEL_RE.fullmatch(m)):
                 return _err(400, 'ai_input', 'Choose one of the listed models')
             c.model = m
-            if c.provider == 'company' and c.via == 'keychain':
+            if c.via == 'keychain':
                 ai_remember_save(c)   # the remembered company connection keeps the model chosen
             return 200, {'model': m}
         system, prompt = body.get('system'), body.get('prompt')
