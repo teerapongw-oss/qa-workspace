@@ -1282,6 +1282,17 @@ function gAnyText(v, depth) {
   return '';
 }
 /* the claude.ai view: Jira's own connector gives the description and comments; attachments cannot be fetched there, so those are added by hand */
+/* Confluence page ids in a text: long links (…/pages/<id>, viewpage.action?pageId=<id>) and short links (…/wiki/x/<code>: the id as
+   little-endian bytes in base64, '/' → '-', '+' → '_', trailing 'A' and '=' dropped) of this site only, in order */
+function gTinyId(code) {
+  let bin; try { bin = atob(code.replace(/-/g, '/').replace(/_/g, '+').padEnd(11, 'A') + '='); } catch (e) { return null; }
+  let n = 0n; for (let i = bin.length - 1; i >= 0; i--) n = n * 256n + BigInt(bin.charCodeAt(i));
+  return n > 0n ? String(n) : null;
+}
+function gConfIds(t, host) {
+  return [...String(t || '').matchAll(/https?:\/\/([^\s)\]>"'\/]+)\/wiki\/(?:(?:spaces\/[^/\s]+\/)?pages\/(\d+)|pages\/viewpage\.action\?pageId=(\d+)|x\/([A-Za-z0-9_-]{1,11})(?=\/?(?:[?#\s)\]>"'.,;]|$)))/g)]
+    .filter((m) => !host || m[1].toLowerCase() === host).map((m) => m[2] || m[3] || (m[4] && gTinyId(m[4]))).filter(Boolean);
+}
 async function gGatherMcp(it) {
   try {
     const r = await call('getJiraIssue', { cloudId: S.site.id, issueIdOrKey: it.key, fields: ['summary', 'description', 'comment', 'issuetype'], responseContentFormat: 'markdown' });
@@ -1292,7 +1303,7 @@ async function gGatherMcp(it) {
     if (!desc) it.notes.push({ k: 'nodesc' });
     it.notes.push({ k: 'noatt' });
     let remote = []; try { const rl = await call('getJiraIssueRemoteIssueLinks', { cloudId: S.site.id, issueIdOrKey: it.key }); remote = (Array.isArray(rl) ? rl : (rl && (rl.values || rl.links)) || []).map((x) => (x && x.object && x.object.url) || '').filter(Boolean); } catch (e) { /* no remote links in this view */ }
-    const host = siteHost(), pageIds = (t) => [...t.matchAll(/https?:\/\/([^\s)\]>"'\/]+)\/wiki\/(?:(?:spaces\/[^/\s]+\/)?pages\/(\d+)|pages\/viewpage\.action\?pageId=(\d+))/g)].filter((m) => !host || m[1].toLowerCase() === host).map((m) => m[2] || m[3]);
+    const host = siteHost(), pageIds = (t) => gConfIds(t, host);
     const ids = [...new Set(pageIds([desc, ...cs, ...remote].join('\n')))].slice(0, 10);
     for (const id of ids) {
       try { const c = await call('getConfluencePage', { cloudId: S.site.id, pageId: id, contentFormat: 'markdown' }), t = gAnyText(c && (c.body || c.content || c.text || c)).trim(); if (!t) throw new Error('empty'); gAddA(it, 'spec', { kind: 'confluence', name: (c && c.title) || ('Confluence ' + id), text: gTidy(t) }); }
@@ -2123,6 +2134,23 @@ async function aiChat(prompt, signal, items, files) {
   if (!r.ok) { const er = (j && j.error) || {}; throw localFail(r.status, er.code || 'upstream_error', er.message || ('HTTP ' + r.status)); }
   return j;
 }
+/* an answer cut by the AI's output limit: ask it to go on from where it stopped (up to G_CUT_MORE more parts) and join the parts */
+const G_CUT_MORE = 2;
+const gCutAsk = (prompt, sofar) => prompt + '\n\n' + (G.lang === 'th'
+  ? 'YOUR ANSWER WAS CUT — คำตอบของคุณยาวจนถูกตัดที่ขีดจำกัดของ AI ให้เขียนต่อจากจุดที่หยุดทันที (ตัวอักษรถัดจากท้ายข้อความด้านล่าง) Do not repeat — ห้ามเขียนซ้ำ ห้ามเริ่มใหม่ ไม่ต้องมี ``` หรือคำอธิบาย Continue:'
+  : 'YOUR ANSWER WAS CUT off at the output limit. Continue from exactly where it stops: write the next character after the end shown below. Do not repeat anything, do not start again, no ``` fences, no explanation.')
+  + '\n' + (G.lang === 'th' ? 'ท้ายสิ่งที่คุณเขียนไว้:' : 'The end of what you wrote:') + '\n<<<\n' + String(sofar).slice(-1500) + '\n>>>';
+function gCutJoin(a, b) {
+  b = String(b || '').replace(/^\s*```[a-z]*[ \t]*\n/i, '');
+  for (let k = Math.min(600, a.length, b.length); k >= 20; k--) if (a.endsWith(b.slice(0, k))) return a + b.slice(k); /* the AI repeated the end it was shown */
+  return a + b;
+}
+async function gAskWhole(once, prompt) {
+  let r = await once(prompt), t = (r && r.text) || '';
+  for (let k = 0; r && r.truncated && k < G_CUT_MORE; k++) { r = await once(gCutAsk(prompt, t)); t = gCutJoin(t, (r && r.text) || ''); }
+  if (r && r.truncated) throw Object.assign(new Error('cut'), { code: 'ai_cut' });
+  return t;
+}
 const gPrevAnswer = (t) => (G.lang === 'th' ? 'คำตอบก่อนหน้าของคุณ:\n' : 'Your previous answer:\n') + String(t).slice(0, 120000);
 const gParseFix = (e) => (G.lang === 'th' ? 'คำตอบก่อนหน้าอ่านเป็น JSON ไม่ได้ (' + gErrText(e) + ') ส่ง JSON ฉบับเต็มกลับมาตามรูปแบบที่กำหนด ตอบเป็น JSON อย่างเดียว' : 'Your previous answer could not be read as the JSON asked for (' + gErrText(e) + '). Return the FULL JSON in the required shape, JSON only.');
 function gGenStatus() {
@@ -2146,12 +2174,11 @@ async function gRunAi() {
   const ctl = new AbortController(), gen = G.gen = { ctl, step: 'draft', t0: Date.now(), used: 0, err: null };
   G.c1 = G.c2 = null; G.f1 = []; G.f2 = []; G.diff = []; G.raw1 = G.raw2 = G.p2 = ''; G.genLast = null; renderStep6(); gTick();
   const step = (k) => { gen.step = k; const el = $('#g6GenSt'); if (el) el.textContent = gGenStatus(); };
-  const ask = async (prompt) => {
-    const r = await aiChat(prompt, ctl.signal, gBatches()[G.bi] || []); if (G.gen !== gen) throw Object.assign(new Error('stale'), { code: 'stale' });
+  const ask = (prompt) => gAskWhole(async (p) => {
+    const r = await aiChat(p, ctl.signal, gBatches()[G.bi] || []); if (G.gen !== gen) throw Object.assign(new Error('stale'), { code: 'stale' });
     gen.used += ((r.usage && r.usage.input) || 0) + ((r.usage && r.usage.output) || 0);
-    if (r.truncated) throw Object.assign(new Error('cut'), { code: 'ai_cut' });
-    return r.text || '';
-  };
+    return r;
+  }, prompt);
   try {
     const b = gBatches()[G.bi] || [];
     await gSumLoad();
@@ -2222,10 +2249,11 @@ function gToCheck(it, e) {
 }
 async function gAllOne(it, signal, row, run) {
   const batch = [it], step = (k) => { row.step = k; gAllPaint(); };
-  const ask = async (prompt, o = {}) => {
+  const ask = (prompt, o = {}) => o.sum ? once(prompt, o) : gAskWhole((p) => once(p, o), prompt);
+  const once = async (prompt, o) => {
     for (let n = 1; ; n++) {
       while (run && run.pauseUntil > Date.now() && !signal.aborted) await new Promise((res) => setTimeout(res, 200)); /* one Story was told to slow down: every Story waits */
-      try { const r = await aiChat(prompt, signal, batch, o.files); row.used += ((r.usage && r.usage.input) || 0) + ((r.usage && r.usage.output) || 0); if (r.truncated && !o.sum) throw Object.assign(new Error('cut'), { code: 'ai_cut' }); return o.sum ? r : r.text || ''; }
+      try { const r = await aiChat(prompt, signal, batch, o.files); row.used += ((r.usage && r.usage.input) || 0) + ((r.usage && r.usage.output) || 0); return r; }
       catch (e) { if (!(e && (e.code === 'ai_slow' || e.code === 'rate_limited')) || n >= 3 || signal.aborted) throw e; const was = row.step; row.step = 'slow'; gAllPaint(); if (run) run.pauseUntil = Math.max(run.pauseUntil || 0, Date.now() + G_SLOW_WAIT * n); await new Promise((res) => setTimeout(res, G_SLOW_WAIT * n)); row.step = was; }
     }
   };
@@ -2391,10 +2419,24 @@ async function gAnsTake(n, f, run) {
 const gAnsDrop = (n, run) => ({ ondragover: (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
   ondragleave: (e) => e.currentTarget.classList.remove('over'),
   ondrop: (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; e.currentTarget.classList.remove('over'); if (!f) return; e.preventDefault(); gAnsTake(n, f, run); } });
+/* a file dropped beside a drop box must not open in the browser — that replaces this page and its unsaved work. A drop that no box
+   took (and not on a file box of its own) is caught; with one answer box on the page, the file goes there. */
+const G_ANS_RUN = [() => gCheck0(), () => gCheck1(), () => gCheck2()];
+window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', (e) => {
+  if (e.defaultPrevented || !(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)) return;
+  if (e.target && e.target.closest && e.target.closest('input[type=file]')) return; /* a file box of its own takes it */
+  e.preventDefault();
+  const zs = [...document.querySelectorAll('.g6-drop[data-n]')].map((z) => +z.dataset.n); if (!zs.length) return;
+  const f = e.dataTransfer.files[0], nm = (f.name || '').toLowerCase(); /* several boxes: summary… / answer… / review… names the box */
+  const n = zs.length === 1 ? zs[0] : zs.find((k) => nm.startsWith(G_ANS_FILE[k].split('.')[0]));
+  if (n == null) return setMsg('#g6m' + zs[zs.length - 1], 'bad', () => L('“' + f.name + '” was dropped beside the boxes — drop it on the box it belongs to.', '“' + f.name + '” วางนอกกล่อง — ลากไปวางบนกล่องของไฟล์นั้น'));
+  gAnsTake(n, f, G_ANS_RUN[n]);
+});
 function gAnsZone(n, run) { /* the box the answer file goes to: drop it here, or choose it */
   const inp = h('input', { type: 'file', id: 'g6File' + n, hidden: true, accept: '.json,.txt,.md,.markdown', 'aria-label': L('The file the AI gave', 'ไฟล์ที่ AI ส่งมา'), onchange: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; gAnsTake(n, f, run); } });
   const fm = G['file' + n], got = fm && G['raw' + n] && fm.raw === G['raw' + n] ? fm : null, kb = (b) => (b < 1024 ? b + ' B' : Math.round(b / 1024).toLocaleString('en-US') + ' KB');
-  return h('div', Object.assign({ class: 'g6-drop' + (got ? ' got' : ''), id: 'g6drop' + n }, gAnsDrop(n, run)),
+  return h('div', Object.assign({ class: 'g6-drop' + (got ? ' got' : ''), id: 'g6drop' + n, 'data-n': String(n) }, gAnsDrop(n, run)),
     h('b', { text: got ? '✅ ' + got.name + ' · ' + kb(got.size) : L('Drop the file the AI gave here', 'ลากไฟล์ที่ AI ส่งมาวางที่นี่') }),
     h('span', { class: 'hint', text: got ? L('Checked below. A new answer? Drop or choose that file.', 'ตรวจด้านล่างแล้ว ได้คำตอบใหม่? ลากหรือเลือกไฟล์นั้น') : L('The request asks the AI for one file: ' + G_ANS_FILE[n] + '. Download it, then drop it here or choose it.', 'คำขอสั่งให้ AI ส่งไฟล์เดียว: ' + G_ANS_FILE[n] + ' ดาวน์โหลดแล้วลากมาวางที่นี่ หรือกดเลือก') }),
     h('div', { class: 'row' }, gBtn('g6FileBtn' + n, got ? L('Choose another file', 'เลือกไฟล์อื่น') : L('Choose the file the AI gave', 'เลือกไฟล์ที่ AI ส่งมา'), () => inp.click(), got ? 'ghost' : ''), inp));
@@ -2407,7 +2449,7 @@ function gViewBatch() {
   if (G.stage === 'p0' && G.p0) {
     const pdf = (G.p0src[G.p0i] || []).some((q) => q.kind === 'pdf');
     kids.push(h('h3', { class: 'g6-h', id: 'g6p0h', text: L('Summarize the files first', 'ย่อไฟล์ด้วย AI ก่อน') + (G.p0.length > 1 ? L(' — request ' + (G.p0i + 1) + ' of ' + G.p0.length, ' — คำขอ ' + (G.p0i + 1) + ' จาก ' + G.p0.length) : '') }),
-      h('p', { class: 'hint', text: L('The AI first writes a short test basis of each long file (APIs, fields, rules, codes), and the request for the cases is written from it. Copy, paste it in the AI chat and send, then drop the file it gives (summary.md) below.', 'ให้ AI ย่อไฟล์ยาวแต่ละไฟล์เป็นฐานการทดสอบสั้น ๆ ก่อน (API, field, กติกา, code) แล้วเว็บจะเขียนคำขอร่างเคสจากสรุปนี้ คัดลอก วางในแชต AI แล้วกดส่ง จากนั้นวางคำตอบทั้งหมดด้านล่าง') + (pdf ? L(' Attach the PDF files in the chat too.', ' แนบไฟล์ PDF ในแชตด้วย') : '') }),
+      h('p', { class: 'hint', text: L('The AI first writes a short test basis of each long file (APIs, fields, rules, codes), and the request for the cases is written from it. Copy, paste it in the AI chat and send, then drop the file it gives (summary.md) below.', 'ให้ AI ย่อไฟล์ยาวแต่ละไฟล์เป็นฐานการทดสอบสั้น ๆ ก่อน (API, field, กติกา, code) แล้วเว็บจะเขียนคำขอร่างเคสจากสรุปนี้ คัดลอก วางในแชต AI แล้วกดส่ง จากนั้นลากไฟล์ที่ได้ (summary.md) มาวางด้านล่าง') + (pdf ? L(' Attach the PDF files in the chat too.', ' แนบไฟล์ PDF ในแชตด้วย') : '') }),
       gPackBox('g6p0', G.p0[G.p0i], 'g6Copy0', 'g6m0c', G.p0src[G.p0i], true),
       gAnsZone(0, gCheck0), h('div', { id: 'g6m0' }));
     return kids;
@@ -2491,7 +2533,7 @@ function renderStep6() {
   tx($('#s6h'), () => L('Generate the test cases with AI', 'สร้าง Test case ด้วย AI'));
   { const el = $('#g6intro'); el.replaceChildren(h('span', { class: 'g6-lead' }), h('ol', { class: 'g6-steps' }, ...[0, 1, 2].map((n) => h('li', {}))), h('span', { class: 'g6-priv' }));
     const N = AI_NAME(S.ai.provider), D = aiOn() && !G.manual; /* connected: the batch really leaves this computer, so the intro must not say nothing is sent */
-    const P = [[L('The AI drafts the cases, you decide what goes into the file.', 'AI ร่างเคส ส่วนคุณเป็นคนตัดสินว่าอะไรลงไฟล์'), [S.source === 'jira' ? L('The page reads each Story from Jira by itself — with attachments and Confluence links. Add whatever it could not find (several files at once, or drop them on the Story).', 'เว็บอ่านแต่ละ Story จาก Jira ให้เอง — รวมไฟล์แนบและลิงก์ Confluence ส่วนที่อ่านไม่ได้ให้เพิ่มเอง (เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story)') : L('Add each Story’s User Story and API spec — several files at once, or drop them on the Story — or paste the text.', 'เพิ่ม User Story และ API spec ของแต่ละ Story — เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story — หรือวางข้อความ'), D ? (S.local ? L('Press Generate: the program sends each Story to ' + N + ' with your key, checks the answer and asks for a review in a separate request.', 'กดสร้าง: โปรแกรมส่งแต่ละ Story ไปที่ ' + N + ' ด้วย key ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง') : L('Press Generate: the page asks Claude with your Claude account, checks the answer and asks for a review in a separate request.', 'กดสร้าง: หน้าเว็บถาม Claude ด้วยบัญชี Claude ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง')) : L('Copy the request it prepares, paste it into the AI your company allows, and paste the answer back.', 'คัดลอกคำขอที่เว็บเตรียมไว้ ไปวางใน AI ที่บริษัทอนุญาต แล้ววางคำตอบกลับมา'), D ? L('You check the cases and approve them before the file is made.', 'คุณตรวจเคสและรับรองก่อนสร้างไฟล์') : L('The page checks it, a fresh AI chat reviews it, and you approve the cases.', 'เว็บตรวจให้ AI แชตใหม่รีวิว แล้วคุณรับรองเคส')], D ? L('The Story text, the spec and the files you add go to ' + N + ' only when you press Generate — nothing is sent before that.', 'ข้อความ Story, spec และไฟล์ที่เพิ่มจะถูกส่งไปที่ ' + N + ' เฉพาะตอนกดสร้าง — ก่อนหน้านั้นไม่มีอะไรถูกส่ง') : L('Nothing is sent from this page, and the files you add stay in your browser.', 'เว็บนี้ไม่ส่งอะไรออกไป และไฟล์ที่เพิ่มอยู่ในเบราว์เซอร์ของคุณเท่านั้น')]];
+    const P = [[L('The AI drafts the cases, you decide what goes into the file.', 'AI ร่างเคส ส่วนคุณเป็นคนตัดสินว่าอะไรลงไฟล์'), [S.source === 'jira' ? L('The page reads each Story from Jira by itself — with attachments and Confluence links. Add whatever it could not find (several files at once, or drop them on the Story).', 'เว็บอ่านแต่ละ Story จาก Jira ให้เอง — รวมไฟล์แนบและลิงก์ Confluence ส่วนที่อ่านไม่ได้ให้เพิ่มเอง (เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story)') : L('Add each Story’s User Story and API spec — several files at once, or drop them on the Story — or paste the text.', 'เพิ่ม User Story และ API spec ของแต่ละ Story — เลือกหลายไฟล์พร้อมกัน หรือลากมาวางที่ Story — หรือวางข้อความ'), D ? (S.local ? L('Press Generate: the program sends each Story to ' + N + ' with your key, checks the answer and asks for a review in a separate request.', 'กดสร้าง: โปรแกรมส่งแต่ละ Story ไปที่ ' + N + ' ด้วย key ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง') : L('Press Generate: the page asks Claude with your Claude account, checks the answer and asks for a review in a separate request.', 'กดสร้าง: หน้าเว็บถาม Claude ด้วยบัญชี Claude ของคุณ ตรวจคำตอบ แล้วขอให้รีวิวแยกอีกครั้ง')) : L('Copy the request it prepares, paste it into the AI your company allows; the AI gives one file — drop it back on this page.', 'คัดลอกคำขอที่เว็บเตรียมไว้ ไปวางใน AI ที่บริษัทอนุญาต AI จะส่งไฟล์มา 1 ไฟล์ — ลากมาวางในเว็บนี้'), D ? L('You check the cases and approve them before the file is made.', 'คุณตรวจเคสและรับรองก่อนสร้างไฟล์') : L('The page checks it, a fresh AI chat reviews it, and you approve the cases.', 'เว็บตรวจให้ AI แชตใหม่รีวิว แล้วคุณรับรองเคส')], D ? L('The Story text, the spec and the files you add go to ' + N + ' only when you press Generate — nothing is sent before that.', 'ข้อความ Story, spec และไฟล์ที่เพิ่มจะถูกส่งไปที่ ' + N + ' เฉพาะตอนกดสร้าง — ก่อนหน้านั้นไม่มีอะไรถูกส่ง') : L('Nothing is sent from this page, and the files you add stay in your browser.', 'เว็บนี้ไม่ส่งอะไรออกไป และไฟล์ที่เพิ่มอยู่ในเบราว์เซอร์ของคุณเท่านั้น')]];
     el.children[0].textContent = P[0][0]; [...el.children[1].children].forEach((li, n) => { li.textContent = P[0][1][n]; }); el.children[2].textContent = P[0][2]; el._t = null; el.classList.toggle('compact', G.stage !== 'setup'); } /* while a batch is open only the first line stays: the steps were read already */
   if (un === 'job') { body.replaceChildren(); return; }
   gSync();

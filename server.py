@@ -37,6 +37,7 @@ What it will and will not do
     answer is written to a file or a log
 """
 import base64
+import binascii
 import hashlib
 import hmac
 import http.client
@@ -380,6 +381,8 @@ def _ai_error(cfg, status, data):
         return _err(502, 'ai_cert', f'This computer does not trust the certificate of {host} — ask IT to install the company certificate')
     if status == 0:
         return _err(502, 'ai_unreachable', f'Could not reach {name} (no internet, or a company proxy page answered instead)')
+    if status in (400, 413) and _ai_too_big(status, msg) and not re.search(r'max[_ ]?tokens', msg, re.I):
+        return _err(413, 'ai_too_big', f'The request is too big for {name}' + (f' ({msg[:200]})' if msg else ''))
     if status == 401:
         return _err(401, 'ai_rejected', f'{name} rejected the API key — check it, or create a new one')
     if 'insufficient_quota' in kind or 'credit balance' in msg.lower() or status == 402:
@@ -484,10 +487,19 @@ def _ai_content(cfg, prompt, pdfs):
 
 
 def _ai_pdf_refused(cfg, status, data, pdfs):
-    """With PDF files, a request the AI refuses as such (400 / 413 / 415 / 422, not the output limit) is said plainly."""
-    if pdfs and status in (400, 413, 415, 422) and not re.search(r'max[_ ]?tokens', _ai_message(data), re.I):
-        return _err(422, 'ai_pdf', f'{AI_NAMES[cfg.provider]} could not read the PDF files' + (f' ({_ai_message(data)[:200]})' if _ai_message(data) else ''))
+    """With PDF files, a refusal about the PDF — or one that gives no reason — is said plainly. Other reasons (no credit, a
+    request too long or too large, the output limit, anything else the AI names) keep their own meaning (_ai_error)."""
+    msg = _ai_message(data)
+    if not pdfs or status not in (400, 413, 415, 422) or _ai_too_big(status, msg) or re.search(r'max[_ ]?tokens|credit balance|quota', msg, re.I):
+        return None
+    if status in (415, 422) or not msg or re.search(r'pdf|document|base64|media[_ ]?type|attachment', msg, re.I):
+        return _err(422, 'ai_pdf', f'{AI_NAMES[cfg.provider]} could not read the PDF files' + (f' ({msg[:200]})' if msg else ''))
     return None
+
+
+def _ai_too_big(status, msg):
+    """The request is longer than the model takes (tokens) or larger than the gateway takes (bytes)."""
+    return status == 413 or bool(re.search(r'prompt is too long|too many (input )?tokens|context (length|window)|maximum context|request (is )?too large|exceeds the maximum allowed', msg or '', re.I))
 
 
 def ai_chat(cfg, system, prompt, pdfs=()):
@@ -880,7 +892,7 @@ def storage_text(xhtml):
 
 
 def confluence_page_id(raw, host):
-    """The numeric page id of a Confluence link on THIS Jira site, or None (other host / short link / not a page)."""
+    """The numeric page id of a Confluence link on THIS Jira site (long or short link), or None (other host / not a page)."""
     try:
         u = urllib.parse.urlsplit((raw or '').strip())
     except ValueError:
@@ -894,7 +906,18 @@ def confluence_page_id(raw, host):
         q = urllib.parse.parse_qs(u.query)
         pid = (q.get('pageId') or [''])[0]
         return pid if DIGITS_RE.match(pid) else None
-    return None
+    m = re.fullmatch(r'/wiki/x/([A-Za-z0-9_-]{1,11})/?', u.path)   # a short link ("Copy link" in Confluence Cloud)
+    return tiny_page_id(m.group(1)) if m else None
+
+
+def tiny_page_id(code):
+    """A short link's code is the page id as little-endian bytes in base64 ('/' -> '-', '+' -> '_', trailing 'A' and '=' dropped)."""
+    try:
+        raw = base64.b64decode(code.replace('-', '/').replace('_', '+').ljust(11, 'A') + '=', validate=True)
+    except (ValueError, binascii.Error):
+        return None
+    n = int.from_bytes(raw, 'little')
+    return str(n) if n > 0 else None
 
 
 def links_in(text, host):
@@ -1337,7 +1360,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/confluence':
             pid = confluence_page_id(one('url'), self.cfg.host)
             if not pid:
-                return _err(400, 'bad_link', 'Paste a Confluence page link of the same site (…/wiki/spaces/…/pages/<number>/…)')
+                return _err(400, 'bad_link', 'Paste a Confluence page link of the same site (…/wiki/spaces/…/pages/<number>/… or a short link …/wiki/x/…)')
             status, data = self._jira('/wiki/api/v2/pages/' + pid, {'body-format': 'storage'})
             if status != 200:
                 return _upstream_error(status, data)
