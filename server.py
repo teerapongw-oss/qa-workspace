@@ -846,7 +846,7 @@ def adf_text(node, depth=0):
         return str(attrs.get('text') or '')
     if t == 'emoji':
         return str(attrs.get('text') or attrs.get('shortName') or '')
-    if t == 'inlineCard':
+    if t in ('inlineCard', 'blockCard', 'embedCard'):
         return '<' + str(attrs.get('url') or '') + '>' if attrs.get('url') else ''
     if t == 'status':
         return '[' + str(attrs.get('text') or '') + ']'
@@ -1382,6 +1382,12 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(a, dict) and DIGITS_RE.match(str(a.get('id') or '')):
                     atts.append({'id': str(a['id']), 'name': tidy_text(a.get('filename'), 200), 'size': a.get('size') if isinstance(a.get('size'), int) else 0, 'mime': tidy_text(a.get('mimeType'), 100)})
             links = links_in(desc + '\n' + '\n'.join(c['text'] for c in comments), self.cfg.host)
+            rs, rl = self._jira('/rest/api/3/issue/' + key + '/remotelink', {})   # the Story's own "Confluence pages" / web links
+            for r in (rl if rs == 200 and isinstance(rl, list) else [])[:30]:
+                u = ((r.get('object') or {}).get('url') if isinstance(r, dict) and isinstance(r.get('object'), dict) else '') or ''
+                if isinstance(u, str) and confluence_page_id(u, self.cfg.host) and u not in links:
+                    links.append(u)
+            links = links[:10]
             it = f.get('issuetype') if isinstance(f.get('issuetype'), dict) else {}
             return 200, {'key': key, 'summary': tidy_text(f.get('summary'), 500), 'type': tidy_text(it.get('name'), 60), 'description': desc, 'comments': comments, 'attachments': atts, 'links': links}
         if path == '/api/attachment':
