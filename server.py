@@ -751,7 +751,7 @@ def _upstream_error(status, data):
 PROJECT_KEY_RE = re.compile(r'^[A-Z][A-Z0-9_]{1,30}$')
 ISSUE_KEY_RE = re.compile(r'^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$')
 DIGITS_RE = re.compile(r'^\d{1,20}$')
-MAX_TEXT = 60000            # characters of one description / page
+MAX_TEXT = 200000           # characters of one description / page (as many as the page reads from a file); a longer one says its real length
 MAX_COMMENT = 8000          # characters of one comment
 MAX_COMMENTS = 30
 MAX_ATTACH = 8 * 1024 * 1024
@@ -1303,7 +1303,8 @@ class Handler(BaseHTTPRequestHandler):
             if status != 200:
                 return _upstream_error(status, data)
             f = data.get('fields') if isinstance(data, dict) and isinstance(data.get('fields'), dict) else {}
-            desc = tidy_text(adf_text(f.get('description')) if isinstance(f.get('description'), (dict, list)) else f.get('description'), MAX_TEXT)
+            dfull = tidy_text(adf_text(f.get('description')) if isinstance(f.get('description'), (dict, list)) else f.get('description'), None)
+            desc = dfull[:MAX_TEXT]
             com = f.get('comment') if isinstance(f.get('comment'), dict) else {}
             comments = []
             for c in (com.get('comments') or [])[:MAX_COMMENTS]:
@@ -1324,7 +1325,10 @@ class Handler(BaseHTTPRequestHandler):
                     links.append(u)
             links = links[:10]
             it = f.get('issuetype') if isinstance(f.get('issuetype'), dict) else {}
-            return 200, {'key': key, 'summary': tidy_text(f.get('summary'), 500), 'type': tidy_text(it.get('name'), 60), 'description': desc, 'comments': comments, 'attachments': atts, 'links': links}
+            out = {'key': key, 'summary': tidy_text(f.get('summary'), 500), 'type': tidy_text(it.get('name'), 60), 'description': desc, 'comments': comments, 'attachments': atts, 'links': links}
+            if len(dfull) > MAX_TEXT:
+                out['descriptionFull'] = len(dfull)
+            return 200, out
         if path == '/api/attachment':
             att = one('id').strip()
             if not DIGITS_RE.match(att):
@@ -1338,7 +1342,11 @@ class Handler(BaseHTTPRequestHandler):
             if status != 200:
                 return _upstream_error(status, data)
             body = ((data.get('body') or {}).get('storage') or {}).get('value') if isinstance(data, dict) else ''
-            return 200, {'title': tidy_text(data.get('title') if isinstance(data, dict) else '', 300), 'text': tidy_text(storage_text(body), MAX_TEXT)}
+            full = tidy_text(storage_text(body), None)
+            out = {'title': tidy_text(data.get('title') if isinstance(data, dict) else '', 300), 'text': full[:MAX_TEXT]}
+            if len(full) > MAX_TEXT:
+                out['textFull'] = len(full)   # the page says it is cut and how long it really is
+            return 200, out
         return _err(404, 'not_found', 'Not found')
 
 
