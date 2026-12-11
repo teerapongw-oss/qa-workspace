@@ -19,6 +19,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libreoffice-calc
       - run: python scripts/bundle_v2.py --check
       - run: python -m py_compile server.py
+      - run: python tests/qa_release_hardening.py
+      - run: python tests/qa_server2.py
+      - run: python tests/qa_server3.py
+      - run: python tests/qa_ai_api.py
       - run: python tests/qa_v2_regression.py
       - run: python tests/qa_summary_auto_regression.py
       - run: python tests/qa_summary_merge_regression.py
