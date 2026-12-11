@@ -3299,7 +3299,7 @@ $('#btnClearFilter').addEventListener('click', () => { S.filter = NO_FILTER(); c
    r.sheet = the name of a combined sheet chosen here ('' = the Story's own sheet, named by its key). A combined sheet belongs to one group.
    Only a name that 2 or more Stories in the file share counts (comboMap); a Story left alone gets its own sheet.
    When updating a file, only Stories that get a new sheet now can be combined. A team template: 1 Story = 1 sheet. */
-const comboOn = () => !(updMode() ? S.upd && S.upd.info && S.upd.info.meta && S.upd.info.meta.tpl : curTpl());
+const comboOn = () => !(updMode() ? S.upd && S.upd.info && (S.upd.info.smart || (S.upd.info.meta && S.upd.info.meta.tpl)) : curTpl());
 const comboFresh = (r) => !updMode() || ['new', 'skip', 'deleted'].includes(r.chg);
 function comboMap(c) {
   const by = new Map(), seen = new Set();
@@ -3335,6 +3335,8 @@ function comboDefault(keys, old) {
 /* under the Jira ID: the issue type (when the list mixes types) and the sheet the Story is written in */
 function keyExtras(r, kd, b) {
   if (r._typed && r.type) kd.append(h('div', { class: 'tyline', text: r.type }));
+  const smart=updMode()&&S.upd&&S.upd.info&&S.upd.info.smart;
+  if(smart&&!r.err&&['new','skip','deleted'].includes(r.chg)&&smart.unmapped.length){const sel=h('select',{'aria-label':L('Map existing sheet for ','จับคู่ sheet เดิมกับ ')+r.key,onchange:e=>{const name=e.target.value;if(!name||!smart.unmapped.includes(name))return;const k=r.key.toUpperCase();smart.links.set(k,[name]);smart.unmapped=smart.unmapped.filter(n=>n!==name);S.upd.info.stories.set(k,{key:k,title:'',sheet:name});r.inc=true;annotate();S.filter.chg=null;renderBlocks();renderUpdInfo();}},h('option',{value:'',text:L('New standard sheet (default)','สร้าง sheet ใหม่ (ค่าเริ่มต้น)')}),...smart.unmapped.map(name=>h('option',{value:name,text:L('Use existing: ','ใช้ sheet เดิม: ')+name})));kd.append(sel);}
   const inFile = updMode() && S.upd && S.upd.info ? (S.upd.info.stories.get(String(r.key).toUpperCase()) || {}).sheet : '';
   if (inFile) kd.append(h('div', { class: 'shline', text: L('In sheet “' + inFile + '” in the file', 'อยู่ใน sheet “' + inFile + '” ในไฟล์') }));
   else if (r.sheet) kd.append(h('div', { class: 'shline', text: L('Sheet: ', 'sheet: ') + r.sheet }));
@@ -3363,7 +3365,7 @@ function fillCombo(b) {
   });
   const eligible = b.rows.filter((r) => !r.err && comboFresh(r) && inFile(r)).length;
   const btn = h('button', { type: 'button', class: 'ghost combo-add', disabled: !on || eligible < 2, text: names.length ? L('Combine more Stories…', 'รวม Story เพิ่ม…') : L('Write several Stories in one sheet…', 'รวมหลาย Story เป็น sheet เดียว…'), onclick: () => openCombo(b, null) });
-  const why = !on ? L('Combined sheets work with the standard sheet — with a team template every Story has its own sheet', 'sheet รวมใช้ได้กับ sheet มาตรฐาน — template ของทีมได้ 1 Story ต่อ 1 sheet')
+  const why = !on && updReady() && S.upd.info.smart ? L('Smart import: one standard sheet for each new Story.','Smart Import: Story ใหม่ใช้ sheet มาตรฐานแยกกัน') : !on ? L('Combined sheets work with the standard sheet — with a team template every Story has its own sheet', 'sheet รวมใช้ได้กับ sheet มาตรฐาน — template ของทีมได้ 1 Story ต่อ 1 sheet')
     : updMode() && eligible < 2 && b.rows.length ? L('Only Stories that get a new sheet can be combined — the others keep the sheet they have in the file', 'รวมได้เฉพาะ Story ที่จะได้ sheet ใหม่ — Story อื่นใช้ sheet เดิมในไฟล์') : '';
   const rest = on && chips.length && !updMode() ? b.rows.filter((r) => inFile(r) && !r.sheet).length : 0;
   b._combo.replaceChildren(h('span', { class: 'flabel', text: 'Sheet' }), ...(chips.length ? chips : [h('span', { class: 'hint', text: L('1 Story = 1 sheet', '1 Story ต่อ 1 sheet') })]), btn, ...(rest ? [h('span', { class: 'hint combo-rest', text: L('The other ' + pl(rest, 'Story', 'Stories') + ': one sheet each', 'อีก ' + rest + ' Story: 1 Story ต่อ 1 sheet') })] : []), ...(why ? [h('span', { class: 'hint', text: why })] : []));
@@ -3977,12 +3979,12 @@ function bookKit(sb, tc) {
     STAT.slice(0, 8).forEach((s, i) => sm.set(r, 4 + i, H(s[0], s[1]))); sm.set(r, 12, H('Total', TEAL)); STAT.forEach((s, i) => sm.set(r, 13 + i, H(s[0], s[1]))); sm.set(r, 22, H('Not counted', 'FFEB9C', '9C5700')); sm.set(r, 23, H('Remark', 'D9D9D9', '000000')); sm.rows.get(r).ht = 20; r++;
     const f = r, sum = new Array(9).fill(0); let all = 0, other = 0;
     items.forEach((x) => {
-      const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last == null ? "'_qaws_sum'!$B$" + (r - f + 2) : String(Math.max(x.first, x.last)), rng = (c) => q + '$' + colName(c) + '$' + x.start + ':INDEX(' + q + '$' + colName(c) + ':$' + colName(c) + ',' + end + ')';
-      const A = rng(x.idCol), R = rng(x.resCol), mask = sumIdMask(A, x.idRules);
+      const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last == null ? (x.endRef || ("'_qaws_sum'!$B$" + (r - f + 2))) : String(Math.max(x.first, x.last)), rng = (c) => q + '$' + colName(c) + '$' + x.start + ':INDEX(' + q + '$' + colName(c) + ':$' + colName(c) + ',' + end + ')';
+      const A = rng(x.idCol), R = x.resCol == null ? null : rng(x.resCol), mask = sumIdMask(A, x.idRules);
       sm.set(r, 0, { v: cleanText(x.name), s: text(x.name, LINK) }); sm.link('A' + r, x.name);
       sm.set(r, 1, { v: x.keys.join(', '), s: text(x.keys.join(', ')) });
       sm.set(r, 12, { f: 'IFERROR(SUMPRODUCT(' + mask + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
-      STAT.forEach((s, i) => { const result = sumResultMask(R, x.terms[s[0]] || [], s[0] === 'Not Start'); sm.set(r, 13 + i, { f: 'IFERROR(SUMPRODUCT(' + mask + ',' + result + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
+      STAT.forEach((s, i) => { const result = R == null ? null : sumResultMask(R, x.terms[s[0]] || [], s[0] === 'Not Start'); sm.set(r, 13 + i, { f: R == null ? (s[0] === 'Not Start' ? 'IFERROR(N(M' + r + '),0)' : '0') : 'IFERROR(SUMPRODUCT(' + mask + ',' + result + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
       sm.set(r, 22, { f: 'IF(ISNUMBER(M' + r + '),M' + r + '-SUM(N' + r + ':V' + r + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.other });
       rates(sm, r, false, x.cv.total, x.cv.counts); sm.set(r, 23, { v: cleanText(x.remark || ''), s: text(x.remark || '') }); { const hs = rowHt([[cleanText(x.remark || ''), sm.cols[23]], [x.keys.join(', '), sm.cols[1]]]); if (hs) sm.rows.get(r).ht = hs; }
       all += x.cv.total; other += x.cv.other; r++;
@@ -4577,14 +4579,19 @@ function indexLayout(g) {
 async function readExisting(bytes) {
   const book = await openBook(bytes);
   const sm = sheetByName(book, 'Summary'), ix = sheetByName(book, 'Index');
-  if (!sm || !ix || !sm.path || !ix.path) { const lost = [!sm || !sm.path ? 'Summary' : '', !ix || !ix.path ? 'Index' : ''].filter(Boolean); if (lost.length === 1 && sheetByName(book, META_SHEET)) throw syncErr('sheet_lost', lost[0]); /* made by this page, one of the two sheets deleted or renamed */ throw syncErr('not_ours'); }
   let meta = null; const ms = sheetByName(book, META_SHEET);
   if (ms && ms.path) {
     const g = grid(book, ms);
     if (g.get(1, 0) === META_MARK) { let j = ''; for (let r = 2; g.rows.has(r); r++) j += g.get(r, 0); try { const m = JSON.parse(j); if (m && m.app === 'qa-workspace' && m.stories && typeof m.stories === 'object' && m.project && m.project.key) meta = m; } catch (e) { /* unreadable note: treat as a file without one */ } }
   }
+  if (meta && meta.smart) return readSmartExisting(book, meta);
+  if (ms && !meta) throw syncErr('smart_meta_invalid');
+  if (!sm || !ix || !sm.path || !ix.path || !isWorksheet(book, sm) || !isWorksheet(book, ix) || !summaryLayout(grid(book, sm)).heads.length) {
+    if (meta) throw syncErr('sheet_lost', 'Summary / Index');
+    return readSmartExisting(book, null);
+  }
   const sg = grid(book, sm), SL = summaryLayout(sg);
-  if (!SL.heads.length) throw syncErr('not_our_layout'); /* no "Sheet Name / US Description" header row: not a layout this page can update safely */
+  if(!meta && book.sheets.some(sh=>isWorksheet(book,sh)&&!KEY_RE.test(sh.name)&&SL.rowsOf(sh.name).length))return readSmartExisting(book,null);
   const stories = new Map();
   book.sheets.forEach((s) => {
     if (!KEY_RE.test(s.name) || !s.path) return; const g = grid(book, s);
@@ -4603,6 +4610,111 @@ async function readExisting(bytes) {
   const groups = IL.heads.map((h) => ({ name: h.name, keys: h.keys }));
   return { book, meta, stories, groups, sheetCount: book.sheets.filter((s) => s.state === 'visible').length };
 }
+/* Non-native workbook update: preserve the original package's worksheet parts. Only the new managed reports
+   and our own metadata are regenerated. A Jira key is evidence, not a reason to rename a team sheet. */
+function smartSheetKeys(name) {
+  const value=String(name).toUpperCase(), keys=[...value.matchAll(/(?:^|[^A-Z0-9])([A-Z][A-Z0-9]{0,15})-(\d+)(?=$|[^A-Z0-9])/g)].map(m=>m[1]+'-'+m[2]);
+  const projects=new Set(keys.map(k=>k.split('-')[0]));
+  // A spaced key is accepted only when a hyphenated key in the same name corroborates its project.
+  for(const m of value.matchAll(/(?:^|[^A-Z0-9])([A-Z][A-Z0-9]{0,15}) +(\d+)(?=$|[^A-Z0-9])/g))if(projects.has(m[1]))keys.push(m[1]+'-'+m[2]);
+  return [...new Set(keys)];
+}
+function smartName(book, base) {
+  let n = base, i = 2; while (sheetByName(book, n)) n = base + ' ' + i++; return n;
+}
+function smartAnalyze(book, managed) {
+  const skip = new Set(['Summary','Index','Overview','Team Summary','QA Summary','QA Index', META_SHEET, SUM_META, TPL_MODEL, ...(managed ? [managed.summary, managed.index] : [])].map(n=>String(n).toUpperCase()));
+  const sum = readSumMeta(book); if (sum) { skip.add(String(sum.summary).toUpperCase()); skip.add(String(sum.index).toUpperCase()); }
+  const results = [];
+  for (const sh of book.sheets) {
+    if (!isWorksheet(book,sh) || skip.has(sh.name.toUpperCase()) || sh.name.startsWith('_qaws') || /^Summary(?:\s|$)/i.test(sh.name)) continue;
+    const a = teamAnalyze(book,sh,true); if (!a.ok) continue;
+    const keys = new Set(smartSheetKeys(sh.name)), titles = new Map();
+    // Only explicit title/header evidence, never Jira mentions in test descriptions, labels or actual results.
+    for (const [r,o] of a.g.rows) {
+      if (r >= a.first || r > 60) continue;
+      for (const [c] of o.cells) {
+        const v = cellNorm(a.g.get(r,c)); const m = /^(?:(?:user\s*story|story(?:\s*id)?|jira(?:\s*key)?)\s*[:=]\s*)?([A-Z][A-Z0-9_]*-\d+)(?:\s*[:–—]\s*(.+))?$/i.exec(v);
+        if (!m || (r >= a.head && (c!==a.idCol || !m[2]))) continue; const k=m[1].toUpperCase(); keys.add(k);
+        const title=m[2] || (c===0 && r===1 ? cellNorm(a.g.get(r,1)) : ''); if(title) titles.set(k,title.replace(UPDATED_RE,'').trim());
+      }
+    }
+    a.keys=[...keys]; a.titles=titles; results.push(a);
+  }
+  return results;
+}
+function readSmartExisting(book, meta) {
+  const managed = meta && meta.smart;
+  if (managed && (!managed.summary || !managed.index || managed.summary===managed.index || !/^QA Jira Summary(?: \d+)?$/.test(managed.summary) || !/^QA Jira Index(?: \d+)?$/.test(managed.index))) throw syncErr('smart_meta_invalid');
+  if(managed) for(const [name,marker] of [[managed.summary,'Jira workbook — execution by sheet (each sheet counted once)'],[managed.index,'Jira stories and existing sheets']]){const sh=sheetByName(book,name);if(sh&&(!isWorksheet(book,sh)||grid(book,sh).get(1,0)!==marker))throw syncErr('smart_collision',name);}
+  const sheets=smartAnalyze(book,managed), stories=new Map(), links=new Map();
+  for (const a of sheets) for(const key of a.keys) {
+    if(!links.has(key)) links.set(key,[]); links.get(key).push(a.name);
+    if(!stories.has(key)) stories.set(key,{key,title:a.titles.get(key)||'',sheet:a.name});
+    else if(!stories.get(key).title && a.titles.has(key)) stories.get(key).title=a.titles.get(key);
+  }
+  if(meta) for(const [key,v] of Object.entries(meta.stories)) {
+    const k=key.toUpperCase(); if(!v || !KEY_RE.test(k)) continue;
+    // Keep explicit mappings only if the named test-case sheet still exists. Never trust a deleted sheet.
+    const old=Array.isArray(v.sheets)?v.sheets:typeof v.sh==='string'?[v.sh]:[];
+    for(const name of old) if(sheets.some(a=>a.name===name)) {if(!links.has(k)) links.set(k,[]);if(!links.get(k).includes(name))links.get(k).push(name);}
+    if(links.has(k)) stories.set(k,{key:k,title:normTitle(v.s),sheet:links.get(k)[0]});
+  }
+  if(!book.sheets.some(sh=>isWorksheet(book,sh))) throw syncErr('tpl_no_sheet');
+  const smart={summary:managed?managed.summary:smartName(book,'QA Jira Summary'),index:managed?managed.index:smartName(book,'QA Jira Index'),sheets,links,unmapped:sheets.filter(a=>!a.keys.length&&!Array.from(links.values()).some(ns=>ns.includes(a.name))).map(a=>a.name)};
+  return {book,meta,stories,groups:[],smart,sheetCount:book.sheets.filter(s=>s.state==='visible').length};
+}
+async function applySmartUpdate(info, plan) {
+  const book=info.book, smart=info.smart, meta=JSON.parse(JSON.stringify(plan.meta)), rep={titles:0,remarks:0,sheets:0,groups:0,missing:[],skipped:[],formulas:[],layoutChanged:false};
+  if (!meta || !meta.project || !meta.stories) throw syncErr('smart_meta_invalid');
+  const protectedParts=new Map(book.sheets.filter(s=>s.path && ![smart.summary,smart.index,META_SHEET].includes(s.name)).map(s=>[s.path,book.files.get(s.path)]));
+  const sb=new StyleBook(), kit=bookKit(sb), ser=new XMLSerializer(), additions=[], keys=new Set();
+  // New stories use exactly the normal standard ticket sheet, not the team's old layout.
+  for(const block of plan.added||[]) for(const x of block.rows) {
+    const k=String(x.key).toUpperCase(); if(!KEY_RE.test(k)||k.length>31)throw syncErr('smart_key',k);
+    if(x.moved||smart.links.has(k)||keys.has(k))continue;
+    if(sheetByName(book,k))throw syncErr('smart_collision',k);
+    keys.add(k); additions.push(ticketSheet(sb,k,x.summary,plan.pad||2,{platforms:[],matrix:true,team:''}));
+  }
+  // Add ticket sheets first so the shared detector computes real counts, including the standard placeholder case.
+  const styleMap=mergeStyles(book,sb,kit.dxfs);
+  for(const t of additions) {addSheet(book,t.name,ser.serializeToString(remapSheetXml(t.xml(),styleMap)),true);rep.sheets++;}
+  // addSheet updates the XML relationships; reopen to get a consistent relationship index.
+  const sName=smart.summary, iName=smart.index;
+  meta.smart={summary:sName,index:iName}; delete meta.tpl;delete meta.team;delete meta.platforms;delete meta.sum;
+  const b=await openBook(await bookBytes(book,true)), all=readSmartExisting(b,meta), links=all.smart.links;
+  const entries=new Map(Object.entries(meta.stories).map(([k,v])=>[k.toUpperCase(),v]));
+  for(const [k,v] of all.stories) if(!entries.has(k))entries.set(k,{s:v.title,g:null});
+  for(const x of plan.changed||[]) {const k=x.key.toUpperCase(),v=entries.get(k)||{};v.s=normTitle(x.summary);entries.set(k,v);rep.titles++;}
+  for(const block of plan.added||[]) for(const x of block.rows) if(!x.moved){const k=x.key.toUpperCase(),v=entries.get(k)||{};v.s=normTitle(x.summary);entries.set(k,v);}
+  for(const [k,v] of entries) {const ns=links.get(k)||[]; if(ns.length){v.sh=ns[0];v.sheets=ns.slice();}else{delete v.sh;delete v.sheets;}}
+  meta.stories=Object.fromEntries(entries);
+  const eff=effStatus((readSumMeta(b)||{}).map||{}), analyzed=all.smart.sheets.filter(a=>a.cases>0||a.keys.length),terms=teamTerms(analyzed,eff), ns=STAT.findIndex(x=>x[0]==='Not Start');
+  const reports=new StyleBook(), rk=bookKit(reports), sm=rk.teamSheet(sName);sm.sel=false;
+  const items=analyzed.map((a,i)=>{
+    const counts=new Array(9).fill(0);let other=0;counts[ns]+=a.blank;
+    for(const [v,n] of a.vals){const j=STAT.findIndex(x=>x[0]===eff(v));if(j>=0)counts[j]+=n;else other+=n;}
+    const ks=[...links].filter(([,names])=>names.includes(a.name)).map(([k])=>k);
+    const remark=[...ks.map(k=>k+(entries.get(k)?.s?' — '+entries.get(k).s:'')+((meta.gone||[]).some(g=>g.toUpperCase()===k)?' (not in selected scope)':'')),!ks.length?'Unmapped Jira key — review in Jira Index':'',a.resCol==null?'No Test Result column; counted as Not Start':''].filter(Boolean).join('\n');
+    return {name:a.name,keys:ks,start:a.bodyFirst,first:a.first,last:a.last,lastCase:a.lastCase,idCol:a.idCol,resCol:a.resCol,idRules:a.idRules.length?a.idRules:[{prefix:'TC_',standard:true},{prefix:'TCM_',standard:true}],terms,cv:{total:a.cases,counts,other},remark,endRef:"'_qaws'!$B$"+(i+2)};
+  });
+  rk.teamBlock(sm,'Jira workbook — execution by sheet (each sheet counted once)',items,1,1);
+  const ix=rk.indexSheet(false);ix.name=iName;ix.cols=[26,24,65,20,20,20,20,26];
+  const prior=new Map();const oldIndex=info.meta&&info.meta.smart&&sheetByName(b,iName);if(oldIndex){const g=grid(b,oldIndex);for(const [r] of g.rows)if(r>2){const nm=g.get(r,0),key=g.get(r,1);prior.set(JSON.stringify([nm,key]),[3,4,5,6,7].map(c=>g.get(r,c)));}}
+  const ixRows=[];for(const [k,v] of entries){const names=links.get(k)||[];if(!names.length)continue;for(const name of names)ixRows.push({key:k,sheet:name,summary:v.s||'(Jira title not yet synced)',epic:name});}
+  for(const a of analyzed)if(![...links.values()].some(ns=>ns.includes(a.name)))ixRows.push({key:'Unmapped',sheet:a.name,summary:'No reliable Jira key detected — existing sheet kept',epic:a.name});
+  ixRows.forEach(x=>{x.ixVals=prior.get(JSON.stringify([x.sheet,x.key]))||prior.get(JSON.stringify([x.sheet,'Unmapped']))||null;});
+  rk.indexBlock(ix,{name:'Jira stories and existing sheets',head:['Existing sheet','Jira key','Jira title / mapping note','TCM status','TC status','Internal Review','BA Review','Status Report from Dev'],rows:ixRows},0,1);
+  const md=metaSheet(meta);items.forEach((x,i)=>{if(x.last!=null)return;const q="'"+x.name.replace(/'/g,"''")+"'!",c='$'+colName(x.idCol),r=q+c+'$'+x.start+':'+c+'$'+TC_LAST;md.set(i+2,1,{f:'IFERROR(LOOKUP(2,1/('+r+'<>""),ROW('+r+')),'+x.start+')',cv:Math.max(x.start,x.lastCase),s:0});});
+  const rm=mergeStyles(b,reports,rk.dxfs);
+  const write=(name,xml,hidden)=>{const sh=sheetByName(b,name);if(sh){if(!info.meta||!info.meta.smart||![info.meta.smart.summary,info.meta.smart.index,META_SHEET].includes(name))throw syncErr('smart_collision',name);b.docs.delete(sh.path);b.dirty.delete(sh.path);b.files.set(sh.path,new TextEncoder().encode(xml));}else addSheet(b,name,xml,false,hidden?'veryHidden':undefined);};
+  write(sName,ser.serializeToString(remapSheetXml(sm.xml(),rm)),false);write(iName,ser.serializeToString(remapSheetXml(ix.xml(),rm)),false);write(META_SHEET,md.xml(),true);
+  const calc=ensure(b.wb,b.wb.documentElement,'calcPr');calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('calcMode','auto');b.dirty.add(b.wbPath);dropCalcChain(b);
+  for(const [path,old] of protectedParts){const now=b.files.get(path);if(!now||now.length!==old.length||!old.every((v,i)=>v===now[i])||b.dirty.has(path))throw syncErr('smart_preserve',path);}
+  rep.groups=1;rep.smart=true;rep.summary=sName;rep.index=iName;rep.cases=items.reduce((n,x)=>n+x.cv.total,0);
+  return {bytes:await bookBytes(b,true),report:rep};
+}
+
 /* add the styles of a fresh StyleBook to the workbook's styles.xml, reusing an identical font / fill / border / format
    that is already there (updating many times must not grow the file towards Excel's style limits); returns the index maps */
 function mergeStyles(book, sb, dxfs) {
@@ -4645,6 +4757,7 @@ function setRemark(g, r, col, line, kind) {
 /* plan = { date: 'dd/mm/yyyy', changed: [{ key, summary, old }], gone: [{ key, where }], back: [key], added: [{ name, rows: [{ key, summary, epic }] }], meta, pad }
    Returns { bytes, report } — report lists what was written and what could not be (for the message on the page). */
 async function applyUpdate(info, plan) {
+  if (info.smart) return applySmartUpdate(info, plan);
   const book = info.book, rep = { titles: 0, remarks: 0, sheets: 0, groups: 0, missing: [], skipped: [], formulas: [], layoutChanged: false };
   const T = (plan.meta && plan.meta.tpl) || (info.meta && info.meta.tpl) || null;
   const TM = T ? '' : teamOf(plan.meta || info.meta), PL = T ? [] : platsOf(plan.meta || info.meta), STD = PL.length > 1 ? { resCols: PL.map((_, i) => TC_RESULT_COL + i) } : null; /* the platforms the file was made with */
@@ -5113,12 +5226,12 @@ function tidyStyles(book) {
   const fills = kids(kid(root, 'fills'), 'fill'); const pf = (i) => fills[i] && kid(fills[i], 'patternFill');
   if (pf(0) && !pf(0).getAttribute('patternType')) { pf(0).setAttribute('patternType', 'none'); book.dirty.add(book.stylesPath); }
 }
-async function bookBytes(book) {
+async function bookBytes(book, preserveParts = false) {
   const ser = new XMLSerializer(), enc = new TextEncoder();
   book.docs.forEach((d, path) => { if (!book.dirty.has(path)) return; book.files.set(path, enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ser.serializeToString(d).replace(/^<\?xml[^>]*\?>\s*/, ''))); });
   /* every XML part starts with its declaration (parts copied from the team's file may not have one) */
   const dec = new TextDecoder();
-  book.files.forEach((v, k) => { if (!/\.(xml|rels)$/.test(k) || (v[0] === 0x3C && v[1] === 0x3F)) return; const t = dec.decode(v).replace(/^\uFEFF/, ''); if (!t.startsWith('<?xml')) book.files.set(k, enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + t)); });
+  if (!preserveParts) book.files.forEach((v, k) => { if (!/\.(xml|rels)$/.test(k) || (v[0] === 0x3C && v[1] === 0x3F)) return; const t = dec.decode(v).replace(/^\uFEFF/, ''); if (!t.startsWith('<?xml')) book.files.set(k, enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + t)); });
   book.dirty.clear(); return zipWrite(book.files);
 }
 /* the model with every placeholder cell turned into a marker, serialised once; one copy per Story is a string fill */
@@ -6105,6 +6218,7 @@ function renderUpdPreview() {
   else $('#pvBody').replaceChildren(...rows.slice(0, SHOW).map((r) => h('tr', {}, h('td', { text: r.key, title: r.key }), h('td', { text: r.summary || '—', title: r.summary || '' }), h('td', {}, h('span', { class: 'chg ' + r.chg, text: r.chg === 'changed' ? L('Title', 'ชื่อ') : L('New', 'ใหม่') })))), ...(rows.length > SHOW ? [h('tr', { class: 'pv-more' }, h('td', { colspan: '3', text: L('+ ' + (rows.length - SHOW) + ' more', 'และอีก ' + (rows.length - SHOW)) }))] : []));
   $('#pvEmpty').hidden = true;
   const keys = [...u.info.stories.values()].map((x) => x.key);
+  if(u.info.smart){const a=u.info.smart;$('#pvTabs').replaceChildren(...[a.summary,a.index].map(t=>h('span',{class:'fixed',text:t,title:t})));$('#pvFoot').textContent=L('All original sheets kept · '+nNew+' new standard sheets · '+nCh+' Jira titles in reports','เก็บ sheet เดิมทั้งหมด · sheet มาตรฐานใหม่ '+nNew+' · ชื่อ Jira ในรายงาน '+nCh);return;}
   $('#pvTabs').replaceChildren(...[['Summary', '#FF66CC'], ['Index', '#C55A11']].concat(keys.slice(0, 2).map((k) => [k, '#5B9BD5'])).map(([t, c], i) => h('span', { class: i < 2 ? 'fixed' : '', style: '--c:' + c, text: t, title: t })), ...(keys.length + nNew > 2 ? [h('span', { class: 'more', text: '+' + (keys.length + nNew - 2) })] : []));
   $('#pvFoot').textContent = L(pl(keys.length, 'Story sheet', 'Story sheets') + ' in the file now' + (nNew ? ' · ' + nNew + ' new' : '') + (nCh ? ' · ' + nCh + ' title change' + (nCh > 1 ? 's' : '') : '') + ' · test cases are not touched', 'ตอนนี้ไฟล์มี Story ' + keys.length + ' sheet' + (nNew ? ' · ใหม่ ' + nNew : '') + (nCh ? ' · ชื่อเปลี่ยน ' + nCh : '') + ' · ไม่แตะ test case');
 }
@@ -6574,7 +6688,7 @@ function jobLabels() {
   const u = updMode(); const b = $('#btnBuild'); const t = lastText(b);
   if (t) t.textContent = u ? L('Update the file', 'อัปเดตไฟล์') : L('Create .xlsx file', 'สร้างไฟล์ .xlsx'); if (!u) b.classList.remove('idle');
   tx($('#s5h'), s5Title);
-  { const sub = $('#pageSub'); const tool = S.job === 'ai' ? [L('Choose the Stories from Jira or type their keys, add their User Story and API spec files, and Claude, ChatGPT or your company’s AI drafts the test cases and the Test Coverage Matrix. You check and approve them, and get a new Excel file — Summary, Index and one sheet per Story.', 'เลือก Story จาก Jira หรือพิมพ์ key เอง เพิ่มไฟล์ User Story และ API spec แล้วให้ Claude, ChatGPT หรือ AI ของบริษัทร่าง test case และ Test Coverage Matrix คุณตรวจและรับรอง แล้วได้ไฟล์ Excel ใหม่ — Summary, Index และ 1 sheet ต่อ Story')] : S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'update' ? [L('Choose the test-case file you exported before: the page reads its Project and Sprint, checks Jira again, adds a sheet for each new Story and marks changed titles. Nothing the testers wrote is touched.', 'เลือกไฟล์ test case ที่เคย export: หน้าเว็บอ่าน Project และ Sprint จากไฟล์ เช็กกับ Jira อีกครั้ง เพิ่ม sheet ให้ Story ใหม่ และทำเครื่องหมายชื่อที่เปลี่ยน สิ่งที่ tester เขียนไว้ไม่ถูกแตะ')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
+  { const sub = $('#pageSub'); const tool = S.job === 'ai' ? [L('Choose the Stories from Jira or type their keys, add their User Story and API spec files, and Claude, ChatGPT or your company’s AI drafts the test cases and the Test Coverage Matrix. You check and approve them, and get a new Excel file — Summary, Index and one sheet per Story.', 'เลือก Story จาก Jira หรือพิมพ์ key เอง เพิ่มไฟล์ User Story และ API spec แล้วให้ Claude, ChatGPT หรือ AI ของบริษัทร่าง test case และ Test Coverage Matrix คุณตรวจและรับรอง แล้วได้ไฟล์ Excel ใหม่ — Summary, Index และ 1 sheet ต่อ Story')] : S.job === 'sum' ? [L('For a file your team already writes test cases in, in its own layout: the page adds a Summary sheet that counts every test-case sheet’s results and an Index sheet that links to them. No Jira needed, and nothing the team wrote is changed.', 'สำหรับไฟล์ที่ทีมเขียน test case อยู่แล้วในแบบของทีมเอง: หน้าเว็บจะเพิ่ม sheet Summary ที่นับผลเทสของทุก sheet test case และ sheet Index ที่ลิงก์ไปแต่ละ sheet ไม่ต้องใช้ Jira และสิ่งที่ทีมเขียนไว้ไม่ถูกแก้')] : S.job === 'update' ? [L('Choose any supported .xlsx test-case workbook. The page detects existing sheets, checks Jira, adds standard sheets for new Stories in team files and keeps original data. Review unmatched Jira keys before exporting.', 'เลือกไฟล์ test case .xlsx ที่รองรับได้ทั้งไฟล์จากเว็บและไฟล์ทีม ระบบตรวจ sheet เดิม เช็ก Jira และสร้าง sheet มาตรฐานให้ Story ใหม่ในไฟล์ทีมโดยรักษาข้อมูลเดิม ตรวจ Jira Key ที่ยังจับคู่ไม่ได้ก่อน Export')] : S.job === 'merge' ? [L('Each tester wrote in a file of their own? Choose all the files: the test cases are put in the standard columns, grouped by Story, and saved as a new file with Summary, Index and one sheet per Story. No Jira needed.', 'tester แต่ละคนเขียนในไฟล์ของตัวเอง? เลือกไฟล์ทั้งหมด: test case จะถูกใส่ในคอลัมน์มาตรฐาน จัดกลุ่มตาม Story แล้วบันทึกเป็นไฟล์ใหม่ที่มี Summary, Index และ 1 sheet ต่อ Story ไม่ต้องใช้ Jira')] : null;
     if (tool) { sub.textContent = tool[0]; sub.dataset.sum = '1'; } else if (sub.dataset.sum) { delete sub.dataset.sum; const e = STATIC.find((x) => x[0] === '.sub'); if (e && sub._en) sub.textContent = LANG === 'th' ? e[2] : sub._en.text; } }
   $('#pageTitle').textContent = S.job === 'ai' ? L('Create test cases with AI from User Stories and the API spec', 'สร้าง Test case ด้วย AI จาก User Story และ API spec') : S.job === 'sum' ? L('Add a Summary and Index to a team’s test-case file', 'เพิ่ม Summary และ Index ให้ไฟล์ test case ของทีม') : S.job === 'merge' ? L('Merge testers’ files into the standard template', 'รวมไฟล์ของ tester เข้า template มาตรฐาน') : u ? L('Update a test-case file from Jira', 'อัปเดตไฟล์ test case จาก Jira') : L('Create a test-case workbook from Jira', 'สร้างไฟล์ test case จาก Jira');
   $('#fChg').hidden = $('#fChgLbl').hidden = !updReady();
@@ -6881,6 +6995,10 @@ const SYNC_MSG = {
   tpl_broken: () => L('The saved template cannot be read any more — remove it and add it again.', 'อ่าน template ที่บันทึกไว้ไม่ได้แล้ว — ลบแล้วเพิ่มใหม่'),
   tpl_name_clash: (e) => L('The template has a sheet called “' + e.detail + '”, the same as a Story — rename it in the template.', 'template มี sheet ชื่อ “' + e.detail + '” ซ้ำกับ Story — เปลี่ยนชื่อใน template'),
   tpl_model_gone: () => L('This file was made from a team template, but the hidden copy of the team’s sheet is gone, so new Stories cannot get it. Titles can still be updated: untick the new Stories in step 4, or make a new file.', 'ไฟล์นี้สร้างจาก template ของทีม แต่สำเนา sheet ของทีมที่ซ่อนไว้หายไป Story ใหม่จึงได้ sheet แบบทีมไม่ได้ — ยังอัปเดตชื่อได้: เอาติ๊ก Story ใหม่ออกในขั้นที่ 4 หรือสร้างไฟล์ใหม่'),
+  smart_meta_invalid: () => L('Workbook sync metadata is invalid. Restore a valid copy before updating.','Metadata ของ workbook ไม่ถูกต้อง กรุณาใช้สำเนาที่สมบูรณ์'),
+  smart_key: e => L('Invalid Jira key: ','Jira Key ไม่ถูกต้อง: ')+e.detail,
+  smart_collision: e => L('Sheet name already exists; no original sheet was overwritten: ','ชื่อ sheet ซ้ำ ระบบไม่เขียนทับ: ')+e.detail,
+  smart_preserve: e => L('Original worksheet changed unexpectedly; export blocked: ','พบ sheet เดิมถูกเปลี่ยน ระบบหยุด Export: ')+e.detail,
   not_our_layout: () => L('The Summary sheet of this workbook is not in the layout this page makes (a team’s own template?), so it cannot be updated safely — titles could land in the wrong cells. Choose a file that was exported from this page.', 'sheet Summary ของไฟล์นี้ไม่ใช่รูปแบบที่หน้านี้สร้าง (อาจเป็น template ของทีมเอง) จึงอัปเดตอย่างปลอดภัยไม่ได้ — ชื่อ Story อาจไปลงผิดช่อง ให้เลือกไฟล์ที่ export จากหน้านี้'),
   old_browser: () => L('This browser cannot open compressed workbooks — use a current Chrome, Edge, Safari or Firefox', 'เบราว์เซอร์นี้เปิด workbook ที่บีบอัดไม่ได้ — ใช้ Chrome, Edge, Safari หรือ Firefox รุ่นปัจจุบัน'),
   too_big: () => L('The workbook is too large to update here', 'workbook ใหญ่เกินกว่าจะอัปเดตที่นี่'),
@@ -6920,13 +7038,15 @@ $('#updFile').addEventListener('click', () => { $('#updFile').value = ''; });
 $('#csvFile').addEventListener('click', () => { $('#csvFile').value = ''; });
 /* ---- the Summary format of the file being updated: what it has now, and what the tester wants it to have ---- */
 function updCurSum(info) {
+  if(info && info.smart) return 'standard';
   const m = info && info.meta; if (m) return m.sum === 'overview' || m.sum === 'team' ? m.sum : 'standard';
   return info && info.book ? (sheetByName(info.book, OV_NAME) ? 'overview' : sheetByName(info.book, TS_NAME) ? 'team' : 'standard') : 'standard'; /* a file from before this version has no note: read its tabs */
 }
-const updSumLocked = (info) => !!(info && info.meta && info.meta.tpl); /* a team template has its own result columns: no Overview, no Team layout */
+const updSumLocked = (info) => !!(info && (info.smart || (info.meta && info.meta.tpl))); /* a team template has its own result columns: no Overview, no Team layout */
 const updSumOf = (u) => (u && u.info ? (updSumLocked(u.info) ? 'standard' : SUMS.includes(u.sum) ? u.sum : updCurSum(u.info)) : 'standard');
 function updSumNote(u) {
   const cur = updCurSum(u.info), to = updSumOf(u), has = { overview: !!sheetByName(u.info.book, OV_NAME), team: !!sheetByName(u.info.book, TS_NAME) };
+  if (u.info.smart) return L('Smart import: original sheets stay unchanged; new stories use Standard QA Workspace. The generated Jira reports are refreshed on update; use original sheets for notes.','Smart Import: เก็บ sheet เดิมทั้งหมด Story ใหม่ใช้ Standard QA Workspace และอัปเดตรายงาน Jira ที่สร้างเพิ่ม ให้บันทึกหมายเหตุใน sheet เดิม');
   if (updSumLocked(u.info)) return L('This file uses a team template, which has its own result columns — the Summary format is not changed.', 'ไฟล์นี้ใช้ template ของทีม ซึ่งมีคอลัมน์ผลของตัวเอง — ไม่เปลี่ยนรูปแบบ Summary');
   if (to === cur) return L('Same as the file has now — nothing changes. Choose another one to switch.', 'เหมือนที่ไฟล์เป็นอยู่ — ไม่มีอะไรเปลี่ยน เลือกแบบอื่นถ้าต้องการสลับ');
   const out = cur === 'overview' && has.overview ? L(' The Overview tab is removed (nothing is typed in it).', ' tab Overview จะถูกลบ (ไม่มีอะไรที่พิมพ์เองอยู่ในนั้น)') : cur === 'team' && has.team ? L(' The Team Summary tab is removed — what was typed in Phase and Test Phase goes with it.', ' tab Team Summary จะถูกลบ — ข้อความที่พิมพ์ใน Phase และ Test Phase จะหายไปด้วย') : '';
@@ -6955,12 +7075,13 @@ function renderUpdInfo() {
   const m = u.info.meta, n = u.info.stories.size;
   const line = (k, v) => h('div', {}, h('b', { text: k + ': ' }), v);
   if (m) {
-    const names = m.scope.filter((x) => (x.mode || m.mode) === m.mode).map((x) => x.name).join(', ');
+    const names = (m.scope||[]).filter((x) => (x.mode || m.mode) === m.mode).map((x) => x.name).join(', ');
     box.replaceChildren(line(L('File', 'ไฟล์'), u.name), line('Project', m.project.key + (m.project.name ? ' — ' + m.project.name : '')), line(L('Pulled by ', 'ดึงตาม ') + modeWord(m.mode), names || '—'),
       line(L('Stories in the file', 'Story ในไฟล์'), String(n)), line(L('Last updated from Jira', 'อัปเดตจาก Jira ล่าสุด'), fmtWhen(m.synced) || '—'));
     if (S.connected && m.site && siteHost() && m.site !== siteHost()) setMsg('#updMsg', 'warn', () => L('This file came from ' + m.site + ' but you are connected to ' + siteHost() + ' — sign in to the same Jira site', 'ไฟล์นี้มาจาก ' + m.site + ' แต่ตอนนี้เชื่อมต่อกับ ' + siteHost() + ' — ล็อกอิน Jira site เดียวกัน'));
   } else box.replaceChildren(line(L('File', 'ไฟล์'), u.name), line(L('Stories in the file', 'Story ในไฟล์'), String(n)),
-    h('div', { text: L('This file does not say where it came from (it was made before this version, or by hand from the same template). Choose its Project and Sprint / Module in steps 2–3 and pull — the Stories already in the file are recognised by their sheet names. After this update the file remembers, so next time this is automatic.', 'ไฟล์นี้ไม่มีข้อมูลว่ามาจากไหน (สร้างก่อนเวอร์ชันนี้ หรือทำเองจาก template เดียวกัน) — เลือก Project และ Sprint / Module ในขั้นที่ 2–3 แล้วดึง Story ที่มีในไฟล์แล้วจะรู้จากชื่อ sheet หลังอัปเดตครั้งนี้ไฟล์จะจำไว้ ครั้งหน้าจะทำให้เอง') }));
+    h('div', { text: L('No Jira sync metadata in this file. Choose Project and Sprint / Module, then pull. Existing stories are detected from sheet names or explicit titles; review unmapped sheets. After this update the file remembers the scope.', 'ไฟล์นี้ยังไม่มีข้อมูล Jira Sync — เลือก Project และ Sprint / Module แล้วดึง Story ระบบจะตรวจชื่อ sheet หรือหัวเรื่องที่ระบุ Jira Key และให้ตรวจ sheet ที่จับคู่ไม่ได้ หลังอัปเดตไฟล์จะจำ Scope ไว้') }));
+  if(u.info.smart){const a=u.info.smart;box.append(line(L('Smart import','Smart Import'), L(a.sheets.length+' test-case sheets detected; reports: '+a.summary+' / '+a.index,a.sheets.length+' sheet test case ที่ตรวจพบ; รายงาน: '+a.summary+' / '+a.index)),h('p',{class:'hint',text:L('Original sheets and their titles stay unchanged. Jira titles are updated in the new reports. New stories use the standard template.','เก็บ sheet เดิมและหัวเรื่องเดิม ชื่อจาก Jira จะอัปเดตในรายงานใหม่ Story ใหม่ใช้ Standard Template')}));if(!a.sheets.length)box.append(h('p',{class:'msg warn',text:L('No supported test-case header detected. All original sheets are kept; review them. The new reports count only detected and new standard sheets.','ไม่พบหัวตาราง test case ที่รองรับ เก็บ sheet เดิมทั้งหมด โปรดตรวจสอบ รายงานใหม่จะนับเฉพาะ sheet ที่ตรวจพบและ sheet มาตรฐานใหม่')}));if(a.unmapped.length)box.append(h('p',{class:'hint',text:L('No reliable Jira key: ','ยังไม่พบ Jira Key ที่ชัดเจน: ')+a.unmapped.join(', ')+L(' — review these before adding stories to avoid duplicates.',' — ตรวจสอบก่อนเลือก Story ใหม่เพื่อไม่ให้ซ้ำ')}));}
   renderUpdSum(); renderStale();
 }
 function renderStale() {
@@ -7070,16 +7191,18 @@ function updPlan() {
   const goneAll = new Set(((m && m.gone) || []).filter((k) => !back.some((x) => x.toUpperCase() === k.toUpperCase()))); gone.forEach((x) => goneAll.add(x.key));
   const scope = ((m && m.scope) || []).slice(); S.blocks.forEach((b) => { if (b.scope && !scope.some((x) => String(x.id) === String(b.scope.id) && (x.mode || (m && m.mode)) === S.mode)) scope.push({ mode: S.mode, id: String(b.scope.id), name: b.scope.name }); });
   const meta = { app: 'qa-workspace', v: 1, fid: (m && m.fid) || newFid(), site: siteHost() || (m && m.site) || '', project: { key: S.project ? S.project.key : m.project.key, name: S.project ? S.project.name || '' : m.project.name }, mode: S.mode, issueType: typeSpec(), scope, stories, excluded: [...excluded], gone: [...goneAll], created: (m && m.created) || nowIso(), synced: nowIso() }; if (m && m.tpl) meta.tpl = m.tpl; if (platsOf(m).length) meta.platforms = platsOf(m); if (teamOf(m)) meta.team = teamOf(m); if (newSum === 'overview' || newSum === 'team') meta.sum = newSum;
+  if(info.smart){meta.smart={summary:info.smart.summary,index:info.smart.index};for(const [k,v] of info.stories)if(!findKey(k))meta.stories[k]={s:v.title,g:null};for(const [k,v] of Object.entries(meta.stories)){const names=info.smart.links.get(k.toUpperCase());if(names&&names.length){v.sh=names[0];v.sheets=names.slice();}}}
   const same = act.filter(({ r }) => r.chg === 'same').length;
-  return { date, pad: 2, changed, added, gone, back, meta, same, combo: cm, sumChange, any: !!(changed.length || added.length || gone.length || back.length || sumChange), legacy: !m };
+  return { date, pad: 2, changed, added, gone, back, meta, same, combo: cm, sumChange, any: !!(info.smart || changed.length || added.length || gone.length || back.length || sumChange), legacy: !m };
 }
 const keyList = (ks, n) => ks.slice(0, n || 8).join(', ') + (ks.length > (n || 8) ? ', …' : '');
 function renderUpdPlan() {
   const p = updPlan(); q2UpdatePreview(p); const nNew = p.added.reduce((a, b) => a + b.rows.filter((r) => !r.moved).length, 0), mv = p.added.flatMap((b) => b.rows.filter((r) => r.moved).map((r) => r.key)), mvTo = p.added.filter((b) => b.rows.some((r) => r.moved)).map((b) => b.name);
   const dd = (t, v) => [h('dt', { text: t }), h('dd', { text: v })];
   { const b = $('#btnBuild'), t = lastText(b), idle = !p.any && !p.legacy; b.classList.toggle('idle', idle); if (t) t.textContent = idle ? L('Nothing to update', 'ไม่มีอะไรต้องอัปเดต') : L('Update the file', 'อัปเดตไฟล์'); }
+  if(S.upd.info.smart){const a=S.upd.info.smart;$('#plan').replaceChildren(...dd(L('New standard sheets','Sheet ใหม่แบบ Standard'),String(nNew)),...dd(L('Jira titles updated in reports','ชื่อ Jira ที่อัปเดตในรายงาน'),String(p.changed.length)),...dd(L('Reports','รายงาน'),a.summary+' / '+a.index),...dd(L('Preservation','การรักษาข้อมูล'),L('All original sheets remain unchanged. Only managed Jira reports and metadata refresh.','เก็บ sheet เดิมทั้งหมดโดยไม่แก้ไข สร้างหรืออัปเดตเฉพาะรายงาน Jira และ metadata')),...dd(L('Unmapped sheets (review before export)','Sheet ที่ยังจับคู่ Jira ไม่ได้ (ตรวจสอบก่อน Export)'),a.unmapped.join(', ')||'—'));return;}
   if (!p.any) {
-    $('#plan').replaceChildren(...dd(L('File', 'ไฟล์'), cleanDownloadName(S.upd.name)), ...dd(L('Result', 'ผล'), p.legacy ? L('Nothing changed in Jira. Updating once adds the hidden note, so this file is recognised automatically next time.', 'Jira ไม่มีอะไรเปลี่ยน — อัปเดต 1 ครั้งเพื่อใส่ข้อมูลซ่อนไว้ในไฟล์ ครั้งหน้าหน้าเว็บจะรู้จักไฟล์นี้เอง') : L('✓ The file already matches Jira — nothing to update (' + p.same + ' Stories checked)', '✓ ไฟล์ตรงกับ Jira แล้ว — ไม่มีอะไรต้องอัปเดต (ตรวจ ' + p.same + ' Story)')));
+    $('#plan').replaceChildren(...dd(L('File', 'ไฟล์'), cleanDownloadName(S.upd.name)), ...dd(L('Result', 'ผล'), p.legacy ? (S.upd.info.smart ? L('Create Jira Summary and Index without changing original sheets.','สร้าง Jira Summary และ Index โดยเก็บ sheet เดิมทั้งหมด') : L('Nothing changed in Jira. Updating once adds the hidden note, so this file is recognised automatically next time.', 'Jira ไม่มีอะไรเปลี่ยน — อัปเดต 1 ครั้งเพื่อใส่ข้อมูลซ่อนไว้ในไฟล์ ครั้งหน้าหน้าเว็บจะรู้จักไฟล์นี้เอง')) : L('✓ The file already matches Jira — nothing to update (' + p.same + ' Stories checked)', '✓ ไฟล์ตรงกับ Jira แล้ว — ไม่มีอะไรต้องอัปเดต (ตรวจ ' + p.same + ' Story)')));
     return;
   }
   $('#plan').replaceChildren(...dd(L('File', 'ไฟล์'), cleanDownloadName(S.upd.name)),
@@ -7120,6 +7243,7 @@ async function buildUpdate() {
     S.blocks.forEach((b) => b.rows.forEach((r) => { r.chgSeen = false; })); annotate(); renderBlocks();
     tx($('#pvSaved'), () => (how === 'picker' ? L('Updated — saved as ' + saved, 'อัปเดตแล้ว — บันทึกเป็น ' + saved) : L('Updated — check your Downloads folder', 'อัปเดตแล้ว — ดูในโฟลเดอร์ Downloads'))); $('#pvSaved').hidden = false; $('#preview').classList.add('saved');
     const extra = [];
+    if(rep.smart) extra.push(()=>L('Open '+rep.summary+' and '+rep.index+' for updated Jira data. Original team tabs are unchanged.','เปิด '+rep.summary+' และ '+rep.index+' เพื่อดูข้อมูล Jira ล่าสุด โดย tab เดิมของทีมไม่ถูกแก้ไข'));
     if (rep.missing.length) extra.push(() => L('Title not changed for ' + rep.missing.join(', ') + ': its sheet was renamed or its title row moved in the file.', 'ไม่ได้เปลี่ยนชื่อ ' + rep.missing.join(', ') + ': sheet ถูกเปลี่ยนชื่อ หรือแถวหัวเรื่องถูกย้ายในไฟล์'));
     if (rep.layoutChanged) extra.push(() => L('The team changed the columns of Summary or Index: titles and remarks were written by the column headers; the new group uses the standard layout — check it.', 'ทีมเปลี่ยนคอลัมน์ของ Summary หรือ Index: เขียนชื่อและ Remark ตามหัวคอลัมน์ให้แล้ว แต่กลุ่มใหม่ใช้รูปแบบมาตรฐาน — ตรวจดูอีกครั้ง'));
     if (rep.grandSkipped) extra.push(() => L('The “Grand Total” row was not changed (its columns or formula were changed in the file) — add the new Total Overview rows to it by hand.', 'ไม่ได้แก้แถว “Grand Total” (คอลัมน์หรือสูตรของแถวนี้ถูกแก้ในไฟล์) — เพิ่มแถว Total Overview ใหม่เข้าไปเอง'));
