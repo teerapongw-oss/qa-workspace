@@ -3623,6 +3623,10 @@ const COV_W = (c) => (c >= 32 && c <= 38 ? 3 : 4);
 const COV_TYPES = ['Mismatch Type', 'Mismatch Length', 'Not Found', 'Empty', 'Null', 'Missing Field'];
 const INFER_FILL = 'FFF2CC'; /* a case the AI had to infer (not stated in the Story / Spec): pale yellow until a person confirms it */
 const TC_RESULT_COL = 7; /* column H: the column the Summary formulas count */
+/* A cell containing only U+00A0 is visually blank, not a test case ID. Use a literal Unicode criterion,
+   not CHAR(160): its interpretation/recalculation varies between spreadsheet engines. Keep the full live range. */
+const countTestIds = (ids) => 'COUNTIFS(' + ids + ',"<>",' + ids + ',"<>\u00a0")';
+const countTestIdsByResult = (ids, results, criterion) => 'COUNTIFS(' + ids + ',"<>",' + ids + ',"<>\u00a0",' + results + ',' + criterion + ')';
 const TC_READY = 20; /* rows ready-formatted for test cases (row 7 = first case) */
 /* values seen in the sample sheet (priority, verify/validation, sizing, P/N, Y/N, manual/automate); suggestions only, not enforced */
 const TC_LISTS = { 9: ['High', 'Medium', 'Low'], 10: ['Verify', 'Validation'], 11: ['S', 'M', 'L'], 12: ['P', 'N'], 13: ['Y', 'N'], 14: ['Manual', 'Automate'] };
@@ -3869,8 +3873,8 @@ function bookKit(sb, tc) {
       /* Total and every status count read the SAME rows (row 7 to the end of the sheet) and only rows that have a Test case no.,
          so the 9 counts can never add up to more than Total. A renamed / deleted story sheet shows "No sheet" (and the row turns red) instead of a silent 0. */
       const ind = (rng) => 'INDIRECT("\'"&$A' + r + '&"\'!' + rng + '")', A = colName(T.idCol) + T.first + ':' + colName(T.idCol) + T_LAST, Hs = RC.map((c) => colName(c) + T.first + ':' + colName(c) + T_LAST);
-      sm.set(r, 12, { f: 'IF(ISREF(' + ind('A1') + '),' + (one > 1 ? one + '*' : '') + 'COUNTA(' + ind(A) + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.total : one });
-      STAT.forEach((s, i) => sm.set(r, 13 + i, { f: 'IFERROR(' + Hs.map((Hh) => 'COUNTIFS(' + ind(A) + ',"<>",' + ind(Hh) + ',"' + s[0] + '")').join('+') + ',0)', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.counts[i] : s[0] === 'Not Start' ? one : 0 }));
+      sm.set(r, 12, { f: 'IF(ISREF(' + ind('A1') + '),' + (one > 1 ? one + '*' : '') + countTestIds(ind(A)) + ',"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.total : one });
+      STAT.forEach((s, i) => sm.set(r, 13 + i, { f: 'IFERROR(' + Hs.map((Hh) => countTestIdsByResult(ind(A), ind(Hh), '"' + s[0] + '"')).join('+') + ',0)', s: sb.get({ border: true, h: 'center' }), cv: x.counts ? x.counts[i] : s[0] === 'Not Start' ? one : 0 }));
       rates(sm, r, false, x.counts ? x.total : one, x.counts);
       if (b.remarkFrom) sm.set(r, 22, { f: 'IFERROR(""&INDEX(Summary!$' + b.remarkFrom.rem + ':$' + b.remarkFrom.rem + ',MATCH($A' + r + ',Summary!$' + b.remarkFrom.key + ':$' + b.remarkFrom.key + ',0)),"")', s: sb.get({ border: true }), cv: x.remark ? cleanText(x.remark) : '' }); /* a platform tab shows the Remark written in Summary */
       else sm.set(r, 22, { v: x.remark ? cleanText(x.remark) : '', s: sb.get({ border: true }) });
@@ -3918,10 +3922,10 @@ function bookKit(sb, tc) {
     const f = r, sum = new Array(9).fill(0); let all = 0, other = 0;
     items.forEach((x) => {
       const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last || TC_LAST, rng = (c) => q + '$' + colName(c) + '$' + x.first + ':$' + colName(c) + '$' + end;
-      const A = rng(x.idCol), R = rng(x.resCol), cnt = (crit) => 'COUNTIFS(' + A + ',"<>",' + R + ',' + crit + ')';
+      const A = rng(x.idCol), R = rng(x.resCol), cnt = (crit) => countTestIdsByResult(A, R, crit);
       sm.set(r, 0, { v: cleanText(x.name), s: text(x.name, LINK) }); sm.link('A' + r, x.name);
       sm.set(r, 1, { v: x.keys.join(', '), s: text(x.keys.join(', ')) });
-      sm.set(r, 12, { f: 'IFERROR(COUNTA(' + A + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
+      sm.set(r, 12, { f: 'IFERROR(' + countTestIds(A) + ',"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
       STAT.forEach((s, i) => { const t = (x.terms[s[0]] || []).map((v) => cnt(critEq(v))); if (s[0] === 'Not Start') t.push(cnt('""')); sm.set(r, 13 + i, { f: t.length ? 'IFERROR(' + t.join('+') + ',0)' : '0', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
       sm.set(r, 22, { f: 'IF(ISNUMBER(M' + r + '),M' + r + '-SUM(N' + r + ':V' + r + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.other });
       rates(sm, r, false, x.cv.total, x.cv.counts); sm.set(r, 23, { v: cleanText(x.remark || ''), s: text(x.remark || '') }); { const hs = rowHt([[cleanText(x.remark || ''), sm.cols[23]], [x.keys.join(', '), sm.cols[1]]]); if (hs) sm.rows.get(r).ht = hs; }
@@ -4059,8 +4063,8 @@ function teamSummarySheet(sb, o) {
     const hx = rowHt([[cleanText(x.summary), t.cols[3]]]); if (hx) t.rows.get(rr).ht = hx;
     PB.forEach((p, j) => {
       const rc = L(resCol(p)), RES = q + '$' + rc + '$' + TC_FIRST + ':$' + rc + '$' + TC_LAST, v = cell9(R1 + n, j), sty = body({ fill: bodyFill(j), h: 'center', v: 'top' });
-      t.set(rr, bc(j, 0), { f: 'IFERROR(COUNTA(' + ID + '),0)', s: sty, cv: v[0] });
-      TS_WORD.forEach((w, k) => t.set(rr, bc(j, 1 + k), { f: 'IFERROR(COUNTIFS(' + ID + ',"<>",' + RES + ',"' + w + '"),0)', s: sty, cv: v[1 + k] }));
+      t.set(rr, bc(j, 0), { f: 'IFERROR(' + countTestIds(ID) + ',0)', s: sty, cv: v[0] });
+      TS_WORD.forEach((w, k) => t.set(rr, bc(j, 1 + k), { f: 'IFERROR(' + countTestIdsByResult(ID, RES, '"' + w + '"') + ',0)', s: sty, cv: v[1 + k] }));
       t.set(rr, bc(j, 8), { f: L(bc(j, 0)) + rr + '-' + [1, 2, 3, 4, 5, 6, 7].map((k) => L(bc(j, k)) + rr).join('-'), s: sty, cv: v[8] });
     });
     if (multi) { const sty = body({ fill: bodyFill(nk - 1), h: 'center', v: 'top' }), v = cell9(R1 + n, nk - 1); for (let k = 0; k < 9; k++) t.set(rr, bc(nk - 1, k), { f: PB.map((p, j) => L(bc(j, k)) + rr).join('+'), s: sty, cv: v[k] }); }
@@ -5452,7 +5456,7 @@ function storyCounts(book, key, tc) {
   const sh = sheetByName(book, key); if (!sh || !sh.path) return null; let g; try { g = grid(book, sh); } catch (e) { return null; }
   const first = (tc && tc.first) || TC_FIRST, last = (tc && tc.last) || TC_LAST, idc = tc && tc.idCol != null ? tc.idCol : 0, rcs = tc && tc.resCols && tc.resCols.length ? tc.resCols : [tc && tc.resCol != null ? tc.resCol : TC_RESULT_COL];
   let total = 0; const counts = STAT.map(() => 0);
-  g.rows.forEach((o, r) => { if (r < first || r > last || String(g.get(r, idc)) === '') return; rcs.forEach((rc) => { total++; const v = String(g.get(r, rc)).toLowerCase(), i = STAT.findIndex((x) => x[0].toLowerCase() === v); if (i >= 0) counts[i]++; }); });
+  g.rows.forEach((o, r) => { if (r < first || r > last || cellNorm(g.get(r, idc)) === '') return; rcs.forEach((rc) => { total++; const v = String(g.get(r, rc)).toLowerCase(), i = STAT.findIndex((x) => x[0].toLowerCase() === v); if (i >= 0) counts[i]++; }); });
   return { total, counts };
 }
 /* The numbers stored in the Total Overview and Grand Total rows (what a viewer that does not recalculate shows; Excel recalculates on open) worked out from the
