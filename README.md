@@ -297,3 +297,18 @@ python tests/qa_smart_update.py --workbook /path/to/local.xlsx
 ```
 
 The first two suites use synthetic data and LibreOffice for independent recalculation; the third accepts an optional local workbook. Do not commit team test data or credentials.
+
+### Unified workbook intelligence — cross-workflow parity
+
+Update, Add Summary, Merge, Validation, Management comparison and the update integrity check now consume the shared universal classifier. A detected sheet contains individual table mappings and normalized row records; a multi-table or custom-ID sheet is no longer interpreted using only its first table's columns. Normal layouts retain dynamic summary ranges; custom layouts use live status formulas over the mapped ID cells. Re-import after adding custom rows or changing IDs. Hidden case sheets are detected; Summary/Merge retain the explicit inclusion choice. Uncertain sheets must be acknowledged before exporting; they are not silently counted. To confirm a proposed ambiguous column pair, use Update Workbook and re-open its saved workbook. The existing native workbook Summary and multi-platform behavior remains distinct (a platform result can count as an execution); Merge's original blank starter row handling is unchanged. New stories still use the standard template. No network access or AI is needed for the local adapter.
+
+```sh
+python scripts/bundle_v2.py --check
+python tests/qa_cross_workflow_retest.py --recalc --results /tmp/qa-parity.json
+python tests/qa_exotic_retest.py --recalc
+python tests/qa_summary_merge_regression.py --workbook /path/to/local-workbook.xlsx
+python tests/qa_smart_update.py --workbook /path/to/local-workbook.xlsx
+python tests/qa_release_hardening.py
+```
+
+The cross-workflow gate verifies 18 fixtures × four consumers, actual Summary/Merge output, preserved IDs/results and source cells, independent LibreOffice recalculation, deep single-UUID header detection, uncertain-sheet UI export guards, and second-table integrity protection. It does not certify every arbitrary layout, simultaneous multi-platform execution definition, remote Jira, Microsoft Excel Online, or production deployment. Never commit company fixture workbooks or credentials.
