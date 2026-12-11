@@ -279,3 +279,21 @@ The Update task accepts readable `.xlsx` team workbooks even when `Summary` and 
 - Each selected new story receives the normal standard QA Workspace API ticket sheet, with its initial `TC_<key>_01` row in `Not Start` (a starter, not an AI-generated scenario). Missing result columns in team sheets are left alone; detected cases there are counted as Not Start and explicitly marked in the new report.
 - Native generated workbooks continue using their original update route. Damaged native sync metadata or a missing required native sheet is rejected rather than overwritten. Invalid/protected/non-XLSX files remain rejected. Smart reports cannot infer every custom ID convention, unlinked sheet or Jira relationship; review the preview and validate the exported copy before replacing a shared file.
 - Regression: `python tests/qa_smart_update.py` (synthetic). Optional `--workbook /path/to/approved.xlsx` for the Lotto fixture; source workbooks are not committed.
+
+### Universal workbook adapter (Jira Update)
+
+Team workbooks retain all original worksheets (including hidden sheets). New Jira stories use the normal standard ticket template. The generated QA Jira Summary counts each detected sheet once; the QA Jira Index links detected story keys to their existing sheets, including keys from explicit Jira/Story ID columns. Existing team reports are not overwritten. Combined sheets are not split into per-story totals.
+
+The adapter scans populated rows rather than assuming a fixed header position, recognizes Thai and alternative headings (including Scenario Ref/Verdict), UUIDs and Unicode-numbered IDs in explicit case columns, and detects vertically stacked tables with different column orders. Conventional layouts retain live ID-family summary formulas. Custom/multi-table and confirmed fallback layouts use a managed hidden row map: edits to results of mapped cases recalculate live; re-import after adding/removing rows or changing IDs/layout. A headerless layout is auto-detected only if TC/TCM IDs consistently pair with explicit execution values. A generic ID/Status transaction table alone is not enough evidence to classify it as a case table.
+
+The Update upload preview shows detected tables/columns, excluded sheets and unresolved layouts. Where plausible ID/result column pairs exist, a tester may confirm a suggested mapping; otherwise the tester must explicitly review and accept exclusion of uncertain sheets before export. Confirmed mappings are stored in the workbook metadata with their row/ID evidence (not uploaded or shared across workbooks); changed evidence requires a new confirmation. This conservative rule does not promise support for arbitrary free-text identifiers, parallel/side-by-side tables or multiple ambiguous result columns. Do not rely on counts for sheets excluded from the report. Existing original sheets are protected by byte comparison before export. Direct Jira and Excel Online/SharePoint integration requires separate live testing.
+
+Regression:
+
+```sh
+python tests/qa_exotic_retest.py --recalc --results /tmp/qa-exotic-results.json
+python tests/qa_universal_review.py
+python tests/qa_smart_update.py --workbook /path/to/local.xlsx
+```
+
+The first two suites use synthetic data and LibreOffice for independent recalculation; the third accepts an optional local workbook. Do not commit team test data or credentials.

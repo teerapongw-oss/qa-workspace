@@ -25,6 +25,8 @@ jobs:
       - run: python tests/qa_ai_api.py
       - run: python tests/qa_ai_response_regression.py
       - run: python tests/qa_smart_update.py
+      - run: python tests/qa_exotic_retest.py --recalc
+      - run: python tests/qa_universal_review.py
       - run: python tests/qa_v2_regression.py
       - run: python tests/qa_summary_auto_regression.py
       - run: python tests/qa_summary_merge_regression.py
