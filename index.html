@@ -3921,12 +3921,12 @@ function bookKit(sb, tc) {
     STAT.slice(0, 8).forEach((s, i) => sm.set(r, 4 + i, H(s[0], s[1]))); sm.set(r, 12, H('Total', TEAL)); STAT.forEach((s, i) => sm.set(r, 13 + i, H(s[0], s[1]))); sm.set(r, 22, H('Not counted', 'FFEB9C', '9C5700')); sm.set(r, 23, H('Remark', 'D9D9D9', '000000')); sm.rows.get(r).ht = 20; r++;
     const f = r, sum = new Array(9).fill(0); let all = 0, other = 0;
     items.forEach((x) => {
-      const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last || TC_LAST, rng = (c) => q + '$' + colName(c) + '$' + x.first + ':$' + colName(c) + '$' + end;
-      const A = rng(x.idCol), R = rng(x.resCol), cnt = (crit) => countTestIdsByResult(A, R, crit);
+      const q = "'" + x.name.replace(/'/g, "''") + "'!", end = x.last == null ? "'_qaws_sum'!$B$" + (r - f + 2) : String(Math.max(x.first, x.last)), rng = (c) => q + '$' + colName(c) + '$' + x.start + ':INDEX(' + q + '$' + colName(c) + ':$' + colName(c) + ',' + end + ')';
+      const A = rng(x.idCol), R = rng(x.resCol), mask = sumIdMask(A, x.idRules);
       sm.set(r, 0, { v: cleanText(x.name), s: text(x.name, LINK) }); sm.link('A' + r, x.name);
       sm.set(r, 1, { v: x.keys.join(', '), s: text(x.keys.join(', ')) });
-      sm.set(r, 12, { f: 'IFERROR(' + countTestIds(A) + ',"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
-      STAT.forEach((s, i) => { const t = (x.terms[s[0]] || []).map((v) => cnt(critEq(v))); if (s[0] === 'Not Start') t.push(cnt('""')); sm.set(r, 13 + i, { f: t.length ? 'IFERROR(' + t.join('+') + ',0)' : '0', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
+      sm.set(r, 12, { f: 'IFERROR(SUMPRODUCT(' + mask + '),"No sheet")', s: sb.get({ border: true, h: 'center' }), cv: x.cv.total });
+      STAT.forEach((s, i) => { const result = sumResultMask(R, x.terms[s[0]] || [], s[0] === 'Not Start'); sm.set(r, 13 + i, { f: 'IFERROR(SUMPRODUCT(' + mask + ',' + result + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.counts[i] }); sum[i] += x.cv.counts[i]; });
       sm.set(r, 22, { f: 'IF(ISNUMBER(M' + r + '),M' + r + '-SUM(N' + r + ':V' + r + '),0)', s: sb.get({ border: true, h: 'center' }), cv: x.cv.other });
       rates(sm, r, false, x.cv.total, x.cv.counts); sm.set(r, 23, { v: cleanText(x.remark || ''), s: text(x.remark || '') }); { const hs = rowHt([[cleanText(x.remark || ''), sm.cols[23]], [x.keys.join(', '), sm.cols[1]]]); if (hs) sm.rows.get(r).ht = hs; }
       all += x.cv.total; other += x.cv.other; r++;
@@ -3948,7 +3948,7 @@ function bookKit(sb, tc) {
   const teamLegend = (sm, r, date) => {
     const note = sb.get({ color: '595959', wrap: false });
     ['Not counted: a test case whose Test Result is none of the values in the header (or the words the team uses for them). Choose one from the drop-down, or run “Add a Summary and Index” again and say what it counts as.',
-      'Not Start includes test cases that have no Test Result yet.',
+      'Not Start includes test cases that have no Test Result yet. IDs of detected types count as rows are added; regenerate after introducing a new ID format.',
       'Row in red with “No sheet”: that sheet was deleted.',
       'Made by QA Workspace on ' + date + '. After adding sheets, run “Add a Summary and Index to a team’s own file” again: this Summary and the Index are made again (anything typed in them is replaced).'].forEach((t, i) => sm.set(r + i, 1, { v: t, s: note }));
     return r + 5;
@@ -5164,6 +5164,40 @@ async function checkTemplateBuild(bytes, keys) {
    choices, so running it again on the same file makes the Summary again instead of adding a second one. */
 const SUM_META = '_qaws_sum', SUM_MARK = 'qa-workspace-summary v1 (do not edit this sheet)', SUM_RES = 'Test Result';
 const TEAM_ID_RE = /^(external\s*id|ext\.?\s*id|(test\s*)?scenario\s*(no\.?|id|code)|(test\s*)?case\s*code|tc\s*code|test\s*id|no\.|ลำดับ(ที่)?)$/i;
+/* Summary recognizes the team's real ID formats, not just nonempty cells. A compact
+   numbered ID (e.g. R-01, S1) or a TC/TCM ID can be extended by appending rows. */
+const SUM_ID_HEAD = /^(?:tcm[ _-]*(?:no\.?|number|id|code)|\*?id\s+tc[_<].*)$/i;
+const SUM_TC_PREFIX = /^(?:tcm?|test[ _-]?case)[ _.-]/i;
+const sumIdRule = (value) => {
+  const v = cellNorm(value).toUpperCase();
+  if (/^\d+$/.test(v)) return { numeric: true };
+  if (!/\d$/.test(v)) return null;
+  const m = SUM_TC_PREFIX.exec(v);
+  if (m) return { prefix: m[0], standard: true };
+  if (/^[A-Z][A-Z0-9_.-]*\d$/.test(v)) return { prefix: v.replace(/\d+$/, '') };
+  return null;
+};
+const sumIdRules = (g, rows, col) => {
+  const rules = new Map(); rows.forEach((r) => { const x = sumIdRule(g.get(r, col)); if (x) rules.set(x.numeric ? '#' : x.prefix, x); });
+  const all = [...rules.values()];
+  /* A Jira key / sequence number is not an extra case when the sheet uses TC/TCM IDs. */
+  return all.some((x) => x.standard) ? all.filter((x) => x.standard) : all;
+};
+const sumValidId = (v, rules) => { const t = cellNorm(v).toUpperCase(); return !!t && rules.some((x) => x.numeric ? /^\d+$/.test(t) : t.startsWith(x.prefix) && (x.standard ? /\d$/.test(t) : /^\d+$/.test(t.slice(x.prefix.length)))); };
+/* Live formulas share detected ID families; the hidden note stores the dynamic last row once per sheet. */
+const sumExcelText = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+function sumIdMask(A, rules) {
+  const t = 'UPPER(TRIM(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(' + A + ',"\u00a0"," "),CHAR(9)," "),CHAR(10)," "),CHAR(13)," ")))';
+  const digits = (x) => '(' + x + '<>"")*(LEN(' + [...'0123456789'].reduce((v, d) => 'SUBSTITUTE(' + v + ',"' + d + '","")', x) + ')=0)';
+  const last = 'IFERROR(ISNUMBER(--RIGHT(' + t + ',1)),FALSE)';
+  const tests = rules.map((x) => x.numeric ? digits(t) : '(LEFT(' + t + ',' + x.prefix.length + ')=' + sumExcelText(x.prefix) + ')*' + (x.standard ? last : '(' + digits('MID(' + t + ',' + (x.prefix.length + 1) + ',32767)') + ')'));
+  return tests.length ? 'IFERROR(--((' + tests.join('+') + ')>0),0)' : '0';
+}
+function sumResultMask(R, terms, blank) {
+  const tests = [...new Set(terms.map((v) => String(v).toLowerCase()))].map((v) => '(' + R + '=' + sumExcelText(v) + ')');
+  if (blank) tests.push('(' + R + '= "")');
+  return tests.length ? 'IFERROR(--((' + tests.join('+') + ')>0),0)' : '0';
+}
 const TEAM_ID_BARE = /^(test\s*)?scenario$/i; /* a description in most files, so any real ID heading in the row wins */
 const TEAM_ID_WEAK = /^(id|no|#)$/i; /* "No" may be an answer and "ID" a column of anything: only with a result heading in the same row */
 const SIGNOFF_RE = /^(prepared|reviewed|approved|tested|verified|signed?|sign[\s-]?off|remarks?|notes?|ผู้จัดทำ|ผู้ตรวจ(สอบ)?|ผู้อนุมัติ|ผู้ทดสอบ|ลงชื่อ|ลงนาม|หมายเหตุ)(?=$|[\s:：.\-–—(])/i;
@@ -5185,7 +5219,7 @@ const autoStatus = (v) => RES_AUTO.get(resNorm(v)) || '';
 const jiraKeys = (name) => [...new Set((String(name).match(/[A-Z][A-Z0-9_]{1,9}-\d+/g) || []))];
 const cellNorm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 /* one sheet: header row, test-case ID column, result column (or where one would go), the test-case rows */
-function teamAnalyze(book, sh) {
+function teamAnalyze(book, sh, auto = false) {
   const a = { name: sh.name, hidden: sh.state !== 'visible', ok: false, on: false };
   let g; try { g = grid(book, sh); } catch (e) { return a; }
   const rows = [...g.rows.keys()].sort((x, y) => x - y); let best = null;
@@ -5193,9 +5227,22 @@ function teamAnalyze(book, sh) {
     if (r > 60) break; let id = null, idRank = 9, res = null, resRank = 99; const cs = [...g.rows.get(r).cells.keys()].sort((x, y) => x - y);
     cs.forEach((c) => { const t = cellNorm(g.get(r, c)); if (!t || t.length > 60) return; const q = TPL_RES_RE.findIndex((x) => x.test(t)); if (q >= 0 && q < resRank) { resRank = q; res = c; } });
     cs.forEach((c) => { const t = cellNorm(g.get(r, c)); if (!t || t.length > 60) return;
-      const k = TPL_ID_RE.test(t) ? 0 : TEAM_ID_RE.test(t) ? 1 : TEAM_ID_WEAK.test(t) ? (res == null ? 9 : 2) : TEAM_ID_BARE.test(t) ? 3 : 9; if (k < idRank) { idRank = k; id = c; } });
+      const k = TPL_ID_RE.test(t) || (auto && SUM_ID_HEAD.test(t)) ? 0 : TEAM_ID_RE.test(t) ? 1 : TEAM_ID_WEAK.test(t) ? (res == null ? 9 : 2) : TEAM_ID_BARE.test(t) ? (auto ? 9 : 3) : 9; if (k < idRank) { idRank = k; id = c; } });
     if (id == null) continue; if (res === id) res = null; if (idRank === 2 && res == null) continue;
     const score = idRank * 2 + (res == null ? 1 : 0); if (!best || score < best.score) best = { score, r, id, res }; if (score === 0) break;
+  }
+  if (!best && auto) {
+    for (const r of rows) {
+      if (r > 60) break;
+      const cs = [...g.rows.get(r).cells.keys()];
+      const res = cs.find((c) => TPL_RES_RE.some((re) => re.test(cellNorm(g.get(r, c)))));
+      if (res == null) continue;
+      const cols = new Map(); rows.filter((n) => n > r).forEach((n) => g.rows.get(n).cells.forEach((_, c) => {
+        if (c !== res && SUM_TC_PREFIX.test(cellNorm(g.get(n, c))) && sumIdRule(g.get(n, c))) cols.set(c, (cols.get(c) || 0) + 1);
+      }));
+      const found = [...cols].sort((x,y) => y[1] - x[1])[0];
+      if (found && found[1] >= 2) { best = { r, id: found[0], res, score: 10 }; break; }
+    }
   }
   if (!best) return a;
   const merges = [...g.doc.getElementsByTagNameNS(NS.main, 'mergeCell')].map((m) => { const [x, y] = String(m.getAttribute('ref')).split(':'); const p = refRC(x), q = refRC(y || x); return p && q ? { r1: p.r, c1: p.c, r2: q.r, c2: q.c } : null; }).filter(Boolean);
@@ -5207,22 +5254,28 @@ function teamAnalyze(book, sh) {
   let lastHead = Math.max(best.id, res == null ? -1 : res, ...heads.keys()); merges.forEach((m) => { if (m.r1 <= best.r && m.r2 >= best.r && m.c1 <= lastHead + 1) lastHead = Math.max(lastHead, m.c2); });
   /* a sign-off block or note under the test cases ("Prepared by", "หมายเหตุ") is not a test case */
   let last = null;
-  for (const r of rows) { if (r < first) continue; const o = g.rows.get(r); const lead = [...o.cells.keys()].sort((x, y) => x - y).map((c) => cellNorm(g.get(r, c))).find(Boolean) || ''; if (lead && SIGNOFF_RE.test(lead)) { last = Math.max(first - 1, r - 1); break; } }
+  for (const r of rows) { if (r < first) continue; const o = g.rows.get(r); const lead = [...o.cells.keys()].sort((x, y) => x - y).map((c) => cellNorm(g.get(r, c))).find(Boolean) || ''; if (lead && SIGNOFF_RE.test(lead) && (!auto || !rows.some((n) => n > r && sumIdRule(g.get(n, best.id))))) { last = Math.max(first - 1, r - 1); break; } }
   /* the team's Remark column: a new Test Result column goes in front of it */
   /* several headings can name the result ("Result" with details, a Draft / Approved "Status", then the real "Test Status"): when the column the headings favour holds
      words that are not results but another one holds results (Pass, Fail, ผ่าน…), that one is the result column. Nothing written yet → the headings decide. */
   if (res != null) {
-    const cand = []; for (let r = best.r; r < first; r++) { const o = g.rows.get(r); if (o) o.cells.forEach((_, c) => { const t = cellNorm(g.get(r, c)), q = !t || t.length > 60 ? -1 : TPL_RES_RE.findIndex((x) => x.test(t)); if (q >= 0 && c !== best.id && !cand.some((x) => x.c === c)) cand.push({ c, q }); }); }
+    const cand = []; for (let r = best.r; r < first; r++) { const o = g.rows.get(r); if (o) o.cells.forEach((_, c) => { const t = cellNorm(g.get(r, c)), q = !t || t.length > 60 ? -1 : TPL_RES_RE.findIndex((x) => x.test(t)); if (q >= 0 && c !== best.id && !cand.some((x) => x.c === c)) cand.push({ c, q, r, t }); }); }
     if (cand.length) {
-      const end = last == null ? Infinity : last, body = rows.filter((r) => r >= first && r <= end && cellNorm(g.get(r, best.id)));
-      cand.forEach((x) => { let n = 0, ok = 0; body.forEach((r) => { const v = cellNorm(g.get(r, x.c)); if (v) { n++; if (autoStatus(v)) ok++; } }); x.n = n; x.good = n > 0 && ok * 2 >= n; });
+      const end = last == null ? Infinity : last, body = rows.filter((r) => r >= first && r <= end && (auto ? sumIdRule(g.get(r, best.id)) : cellNorm(g.get(r, best.id))));
+      cand.forEach((x) => { let n = 0, ok = 0, explicit = 0; body.forEach((r) => { const v = cellNorm(g.get(r, x.c)); if (v) { n++; if (autoStatus(v)) ok++; if (/^(passed|failed|pwc|not start(?:ed)?|not tested|no run|ผ่าน|ไม่ผ่าน|ยังไม่ทดสอบ)$/i.test(v)) explicit++; } }); x.n = n; x.good = n > 0 && ok * 2 >= n; x.execution = n > 0 && ok === n && explicit > 0 && x.r === best.r; });
       const cur = cand.find((x) => x.c === res), alt = cand.filter((x) => x.good).sort((p, q) => p.q - q.q || p.c - q.c)[0];
       if (cur && cur.q === 4 && !cur.good) res = alt ? alt.c : null;   /* an Actual Result column that holds no results is the team's text: a new Test Result column is added next to it, it is not counted */
-      else if (cur && cur.n > 0 && !cur.good && alt) res = alt.c;
+      else if (cur && !cur.good && alt) {
+        if (!auto) { if (cur.n > 0) res = alt.c; }
+        else if (cur.q === 0) { /* a transaction Status must not override Test Result */
+          const execution = cand.filter((x) => x.c !== cur.c && x.execution).sort((p,q) => p.q - q.q || p.c - q.c)[0];
+          if (cur.n === 0 && execution) res = execution.c;
+        } else if (cur.n > 0 || alt.execution) res = alt.c;
+      }
     }
   }
   const rem = [...heads.entries()].filter(([c, t]) => c > best.id && REMARK_HEAD_RE.test(t)).map(([c]) => c).sort((x, y) => x - y)[0];
-  Object.assign(a, { ok: true, g, head: best.r, first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name), remCol: rem == null ? null : rem, insBlock: rem == null ? '' : insertBlocker(book, sh, rem) });
+  Object.assign(a, { ok: true, auto, g, head: best.r, first, bodyFirst: first, last, idCol: best.id, resCol: res, add: res == null, heads, lastHead, keys: jiraKeys(sh.name), remCol: rem == null ? null : rem, insBlock: rem == null ? '' : insertBlocker(book, sh, rem) });
   a.cols = []; for (let c = 0; c <= Math.max(lastHead, 7) && c < 200; c++) a.cols.push({ c, text: heads.get(c) || '' });
   teamCount(a); a.on = !a.hidden && a.cases > 0;
   return a;
@@ -5230,7 +5283,13 @@ function teamAnalyze(book, sh) {
 /* the test-case rows (a value in the ID column), the results written in them, and where a new result column would go */
 function teamCount(a) {
   const g = a.g, end = a.last == null ? Infinity : a.last, rows = [...g.rows.keys()].sort((x, y) => x - y);
-  a.caseRows = rows.filter((r) => r >= a.first && r <= end && cellNorm(g.get(r, a.idCol)));
+  if (a.auto) a.first = a.bodyFirst;
+  const body = rows.filter((r) => r >= a.first && r <= end);
+  if (a.auto) {
+    a.idRules = sumIdRules(g, body, a.idCol);
+    a.caseRows = body.filter((r) => sumValidId(g.get(r, a.idCol), a.idRules));
+    if (a.caseRows.length) a.first = a.caseRows[0];
+  } else a.caseRows = body.filter((r) => cellNorm(g.get(r, a.idCol)));
   a.cases = a.caseRows.length; a.lastCase = a.cases ? a.caseRows[a.cases - 1] : a.first - 1;
   a.ins = a.remCol != null && !a.insBlock && a.remCol > a.idCol; /* in front of Remark (Remark and what follows move right) */
   if (a.ins) a.addCol = a.remCol; else { let c = Math.max(a.lastHead, a.idCol) + 1; while (c < a.lastHead + 60 && a.caseRows.some((r) => cellNorm(g.get(r, c)))) c++; a.addCol = c; }
@@ -5243,9 +5302,14 @@ function readSumMeta(book) {
   const ms = sheetByName(book, SUM_META); if (!ms || !ms.path) return null;
   try { const g = grid(book, ms); if (g.get(1, 0) !== SUM_MARK) return null; let j = ''; for (let r = 2; g.rows.has(r); r++) j += g.get(r, 0); const m = JSON.parse(j); return m && m.app === 'qa-workspace' && m.kind === 'team-summary' && Array.isArray(m.sheets) ? m : null; } catch (e) { return null; }
 }
-function sumMetaSheet(meta) {
-  const t = new Sheet(SUM_META, '808080'); t.cols = [60]; const json = JSON.stringify(meta);
+function sumMetaSheet(meta, sheets) {
+  const t = new Sheet(SUM_META, '808080'); t.cols = [60, 15]; const json = JSON.stringify(meta);
   t.set(1, 0, { v: SUM_MARK, s: 0 }); for (let i = 0, r = 2; i < json.length; i += META_CHUNK, r++) t.set(r, 0, { v: json.slice(i, i + META_CHUNK), s: 0 });
+  sheets.forEach((x, i) => {
+    if (x.last != null) return;
+    const q = "'" + x.name.replace(/'/g, "''") + "'!", col = '$' + colName(x.idCol), a = q + col + '$' + x.start + ':' + col + '$' + TC_LAST;
+    t.set(i + 2, 1, { f: 'IFERROR(LOOKUP(2,1/(' + a + '<>""),ROW(' + a + ')),' + x.start + ')', cv: x.lastCase, s: 0 });
+  });
   return t;
 }
 /* open a team's file: every sheet with the page's best guess (or the choices made last time) */
@@ -5256,9 +5320,9 @@ async function inspectTeamFile(bytes) {
   if (meta && meta.index && sheetByName(book, meta.index)) skip.add(meta.index.toUpperCase());
   const ws = book.sheets.filter((x) => isWorksheet(book, x) && !skip.has(x.name.toUpperCase())); if (!ws.length) throw syncErr('tpl_no_sheet');
   const sheets = ws.map((x) => {
-    const a = teamAnalyze(book, x), prev = meta && meta.sheets.find((y) => y && y.name === x.name);
-    if (a.ok && prev && prev.on === false && !Number.isInteger(prev.idCol)) a.on = false; /* left unticked last time: the page's own reading, not counted */
-    if (a.ok && prev && Number.isInteger(prev.idCol) && Number.isInteger(prev.resCol) && Number.isInteger(prev.first)) { Object.assign(a, { idCol: prev.idCol, resCol: prev.resCol, add: false, first: prev.first, last: Number.isInteger(prev.last) ? prev.last : null }); teamCount(a); a.on = !!prev.on; a.prev = true; }
+    const a = teamAnalyze(book, x, true), prev = meta && meta.sheets.find((y) => y && y.name === x.name);
+    /* Do not resurrect bad column/row mappings from old workbooks. Only retain the sheet inclusion choice. */
+    if (a.ok && prev) { a.on = !!prev.on && a.cases > 0; a.prev = true; }
     return a;
   });
   if (!sheets.some((a) => a.ok)) throw syncErr('sum_none');
@@ -5568,11 +5632,11 @@ async function buildTeamSummary(bytes, plan) {
   addSheet(book, plan.summary, ser.serializeToString(remapSheetXml(sm.xml(), styles)), false);
   addSheet(book, plan.index, ser.serializeToString(remapSheetXml(ix.xml(), styles)), false);
   const meta = { app: 'qa-workspace', kind: 'team-summary', v: 1, summary: plan.summary, index: plan.index, made: new Date().toISOString(), map: plan.map || {}, sheets: plan.sheets.map((x) => ({ name: x.name, idCol: x.idCol, resCol: x.resCol, first: x.first, last: x.last == null ? null : x.last, on: true, added: !!x.add })).concat((plan.off || []).map((n) => ({ name: n, on: false }))) };
-  addSheet(book, SUM_META, sumMetaSheet(meta).xml(), false, 'veryHidden');
+  addSheet(book, SUM_META, sumMetaSheet(meta, plan.sheets).xml(), false, 'veryHidden');
   orderSheets(book, [plan.summary, plan.index]);
   /* only the Summary tab is selected (two selected tabs would open as a group, and typing would go into both) */
   book.sheets.forEach((x) => { if (x.name === plan.summary || !x.path || !isWorksheet(book, x)) return; const d = book.doc(x.path); if (!d) return; [...d.getElementsByTagNameNS(NS.main, 'sheetView')].forEach((v) => { if (v.getAttribute('tabSelected')) { v.removeAttribute('tabSelected'); book.dirty.add(x.path); } }); });
-  const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath); dropCalcChain(book);
+  const wr = book.wb.documentElement, calc = ensure(book.wb, wr, 'calcPr'); calc.setAttribute('calcMode', 'auto'); calc.setAttribute('fullCalcOnLoad', '1'); book.dirty.add(book.wbPath); dropCalcChain(book);
   tidyStyles(book);
   return { bytes: await bookBytes(book), stats: { sheets: plan.sheets.length, added: plan.sheets.filter((x) => x.add).map((x) => x.name), moved: plan.sheets.filter((x) => x.ins).map((x) => x.name), cases: plan.sheets.reduce((n, x) => n + x.cv.total, 0), dropped, hidden } };
 }
@@ -6460,34 +6524,31 @@ function renderSum() {
   const info = s.info, ok = info.sheets.filter((a) => a.ok), other = info.sheets.filter((a) => !a.ok), on = ok.filter((a) => a.on), eff = effStatus(s.map);
   const facts = h('div', { class: 'facts', id: 'sumFacts' }, h('b', { text: s.name }), ' — ' + L(pl(ok.length, 'test-case sheet', 'test-case sheets') + ' found', 'พบ sheet test case ' + ok.length + ' sheet'));
   if (other.length) facts.append(h('br'), L('Left as they are (no test-case header row): ', 'ไม่แตะ (ไม่มีแถวหัวตาราง test case): ') + other.map((a) => a.name).join(', '));
-  if (info.meta) facts.append(h('br'), (info.indexOwn ? L('This file already has a Summary and an Index made here (“' + info.summary + '”, “' + info.index + '”). Both are made again — anything typed in those sheets is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary และ Index ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”, “' + info.index + '”) จะสร้างใหม่ทั้งคู่ — สิ่งที่พิมพ์ไว้ใน sheet เหล่านั้นจะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว') : L('This file already has a Summary made here (“' + info.summary + '”). It is made again and an Index (“' + info.index + '”) is added — anything typed in the Summary is replaced. The choices from last time are filled in.', 'ไฟล์นี้มี Summary ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”) จะสร้างใหม่ และเพิ่ม Index (“' + info.index + '”) — สิ่งที่พิมพ์ไว้ใน Summary จะถูกแทนที่ ตัวเลือกจากครั้งก่อนกรอกไว้ให้แล้ว')));
+  if (info.meta) facts.append(h('br'), (info.indexOwn ? L('This file already has a Summary and an Index made here (“' + info.summary + '”, “' + info.index + '”). Both are made again — anything typed in those sheets is replaced. Sheet inclusion and result-word choices are retained; rows and columns are detected again.', 'ไฟล์นี้มี Summary และ Index ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”, “' + info.index + '”) จะสร้างใหม่ทั้งคู่ — สิ่งที่พิมพ์ไว้ใน sheet เหล่านั้นจะถูกแทนที่ จำเฉพาะ sheet ที่เลือกและการจับคู่ผลเทส ส่วนแถวและคอลัมน์จะตรวจใหม่') : L('This file already has a Summary made here (“' + info.summary + '”). It is made again and an Index (“' + info.index + '”) is added — anything typed in the Summary is replaced. Sheet inclusion and result-word choices are retained; rows and columns are detected again.', 'ไฟล์นี้มี Summary ที่ทำจากหน้านี้แล้ว (“' + info.summary + '”) จะสร้างใหม่ และเพิ่ม Index (“' + info.index + '”) — สิ่งที่พิมพ์ไว้ใน Summary จะถูกแทนที่ จำเฉพาะ sheet ที่เลือกและการจับคู่ผลเทส ส่วนแถวและคอลัมน์จะตรวจใหม่')));
   v.append(facts);
   /* 1. the sheets */
   const colOpt = (a, c) => colName(c) + (a.heads.get(c) ? ' · ' + a.heads.get(c) : '');
   const keep = (a, k) => { S.sumFocus = { sheet: a.name, k }; };
   const tb = h('tbody');
   ok.forEach((a) => {
-    const re = () => { teamCount(a); renderSum(); };
-    const cb = h('input', { type: 'checkbox', checked: a.on, 'data-k': 'on', 'aria-label': L('Count “' + a.name + '”', 'นับ “' + a.name + '”'), onchange: (e) => { a.on = e.target.checked; keep(a, 'on'); renderSum(); } });
+    const cb = h('input', { type: 'checkbox', checked: a.on, disabled: !a.cases, 'data-k': 'on', 'aria-label': L('Count “' + a.name + '”', 'นับ “' + a.name + '”'), onchange: (e) => { a.on = e.target.checked; keep(a, 'on'); renderSum(); } });
+    const re = () => { teamCount(a); if (!a.cases) a.on = false; renderSum(); };
     const idSel = h('select', { 'data-k': 'id', 'aria-label': L('Test case ID column of “' + a.name + '”', 'คอลัมน์รหัส test case ของ “' + a.name + '”'), onchange: (e) => { a.idCol = +e.target.value; if (!a.add && a.resCol === a.idCol) { a.add = true; a.resCol = null; } keep(a, 'id'); re(); } },
       ...a.cols.map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: x.c === a.idCol })));
     const resSel = h('select', { 'data-k': 'res', 'aria-label': L('Test Result column of “' + a.name + '”', 'คอลัมน์ผลเทสของ “' + a.name + '”'), onchange: (e) => { if (e.target.value === 'add') { a.add = true; a.resCol = null; } else { a.add = false; a.resCol = +e.target.value; } keep(a, 'res'); re(); } },
       h('option', { value: 'add', text: a.ins ? L('New column ' + colName(a.addCol) + ' · Test Result (before ' + (a.heads.get(a.remCol) || 'Remark') + ')', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result (แทรกก่อน ' + (a.heads.get(a.remCol) || 'Remark') + ')') : L('New column ' + colName(a.addCol) + ' · Test Result', 'คอลัมน์ใหม่ ' + colName(a.addCol) + ' · Test Result'), selected: a.add }),
       ...a.cols.filter((x) => x.c !== a.idCol).map((x) => h('option', { value: String(x.c), text: colOpt(a, x.c), selected: !a.add && x.c === a.resCol })));
-    const fi = h('input', { type: 'number', 'data-k': 'first', min: String(a.head + 1), max: '1048575', value: String(a.first), 'aria-label': L('First test-case row of “' + a.name + '”', 'แถวแรกของ test case ใน “' + a.name + '”'),
-      onchange: (e) => { const n = Math.floor(+e.target.value); if (n > a.head && n < 1048576) { a.first = n; if (a.last != null && a.last < n) a.last = null; } keep(a, 'first'); re(); } });
-    const la = h('input', { type: 'number', 'data-k': 'last', min: String(a.first), max: '1048576', value: a.last == null ? '' : String(a.last), placeholder: L('end', 'ท้ายสุด'), 'aria-label': L('Last test-case row of “' + a.name + '” (empty = to the end)', 'แถวสุดท้ายของ test case ใน “' + a.name + '” (ว่าง = ถึงท้ายสุด)'),
-      onchange: (e) => { const t = e.target.value.trim(), n = Math.floor(+t); if (t === '') a.last = null; else if (n >= a.first && n <= 1048576) a.last = n; keep(a, 'last'); re(); } });
+    const rowRange = a.cases ? String(a.first) + '–' + String(a.lastCase) : '—';
     tb.append(h('tr', { class: a.on ? '' : 'off', 'data-sheet': a.name },
       h('td', { 'data-l': L('Count', 'นับ') }, cb),
       h('td', { 'data-l': 'Sheet' }, h('b', { text: a.name }), a.hidden ? h('span', { class: 'hint', text: ' ' + L('(hidden)', '(ซ่อนอยู่)') }) : null),
       h('td', { class: 'cnt', 'data-l': L('Test cases', 'Test case'), text: String(a.cases) }),
       h('td', { 'data-l': L('Test case ID', 'รหัส test case') }, idSel),
       h('td', { 'data-l': 'Test Result' }, resSel, a.add && a.remCol != null && !a.ins && a.insBlock ? h('div', { class: 'hint', 'data-k': 'insblock', text: insWhy(a) }) : null),
-      h('td', { 'data-l': L('Rows', 'แถว') }, h('span', { class: 'sumrows' }, fi, '–', la))));
+      h('td', { 'data-l': L('Rows', 'แถว') }, h('span', { class: 'sumrows', text: rowRange }))));
   });
   const sec1 = h('section', { class: 'sumsec', 'aria-labelledby': 'sumS1' }, h('h3', { id: 'sumS1', text: L('1. Sheets to count', '1. Sheet ที่จะนับ') }),
-    h('p', { class: 'hint', text: L('Check the columns the page found. A sheet without a result column gets a “Test Result” column: in front of its Remark column when it has one, otherwise after its last column. Test-case rows = rows with something in the ID column.', 'ตรวจคอลัมน์ที่หน้าเว็บหาให้ sheet ไหนไม่มีคอลัมน์ผลเทส จะเพิ่มคอลัมน์ “Test Result” ให้: แทรกก่อนคอลัมน์ Remark ถ้ามี ไม่มีก็ต่อจากคอลัมน์สุดท้าย · แถว test case = แถวที่มีค่าในคอลัมน์รหัส') }),
+    h('p', { class: 'hint', text: L('ID column, result column and test-case rows are detected automatically. You can correct the columns if needed; rows are automatic. Only recognized numbered IDs count. A missing Test Result column is added automatically.', 'ระบบตรวจคอลัมน์รหัส คอลัมน์ผลเทส และแถว test case อัตโนมัติ ปรับคอลัมน์ได้ถ้าจำเป็น ไม่ต้องเลือกแถว นับเฉพาะรหัสที่มีเลข ถ้าไม่มี Test Result จะเพิ่มให้อัตโนมัติ') }),
     h('div', { class: 'sumwrap' + (on.length ? '' : ' is-invalid') }, h('table', { class: 'sumtbl', id: 'sumTbl' }, h('thead', {}, h('tr', {}, ...[L('Count', 'นับ'), 'Sheet', L('Test cases', 'Test case'), L('Test case ID column', 'คอลัมน์รหัส test case'), L('Test Result column', 'คอลัมน์ผลเทส'), L('Test-case rows', 'แถว test case')].map((t) => h('th', { scope: 'col', text: t })))), tb)));
   /* 2. the words used for results */
   const vals = new Map(); let blank = 0; on.forEach((a) => { blank += a.blank; a.vals.forEach((n, x) => vals.set(x, (vals.get(x) || 0) + n)); });
@@ -6533,7 +6594,7 @@ function sumPlan() {
     const counts = new Array(9).fill(0); let other = 0; counts[NS_I] += a.blank;
     a.vals.forEach((n, x) => { const i = STAT.findIndex((y) => y[0] === eff(x)); if (i >= 0) counts[i] += n; else other += n; });
     const resCol = a.add ? a.addCol : a.resCol;
-    return { name: a.name, head: a.head, first: a.first, last: a.last, idCol: a.idCol, resCol, add: a.add, ins: !!(a.add && a.ins), lastHead: a.lastHead, lastCase: a.lastCase, keys: a.keys, terms, cv: { total: a.cases, counts, other },
+    return { name: a.name, head: a.head, first: a.first, start: a.bodyFirst, last: a.last, idCol: a.idCol, resCol, add: a.add, ins: !!(a.add && a.ins), lastHead: a.lastHead, lastCase: a.lastCase, idRules: a.idRules, keys: a.keys, terms, cv: { total: a.cases, counts, other },
       remark: 'ID in column ' + colName(a.idCol) + ', result in column ' + colName(resCol) + (a.add ? (a.ins ? ' (added before ' + (a.heads.get(a.remCol) || 'Remark') + ')' : ' (added)') : '') + ', test cases from row ' + a.first + (a.last ? ' to ' + a.last : '') };
   });
   const map = {}; Object.keys(s.map).forEach((k) => { if (s.map[k] !== autoStatus(k)) map[k] = s.map[k]; });
