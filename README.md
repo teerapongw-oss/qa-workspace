@@ -269,3 +269,46 @@ The source-summary step (`summary.md`) is different from case generation (`answe
 For requests above 120,000 characters, download the full UTF-8 request, attach it in an organisation-approved AI chat, then paste the short instruction. The full copy option remains. No additional request text is removed by this download route. The existing source/file size limits and AI provider context/output limits still apply; an attachment does not guarantee the model can process it. Reduce Stories per batch or split large sources when necessary. Never send sensitive data to an unapproved provider. The app cannot force an external chat to create a downloadable file; a complete JSON code block can be pasted instead.
 
 Offline regression: `python tests/qa_ai_response_regression.py` (Playwright Chromium). It uses synthetic content only, with no Jira or AI credentials.
+
+### Update a team workbook from Jira (Smart Workbook Import)
+
+The Update task accepts readable `.xlsx` team workbooks even when `Summary` and `Index` do not use the generator's layout. The original worksheet parts, names, order, visibility, styles and formulas are kept. On the first update, separate collision-safe `QA Jira Summary` and `QA Jira Index` reports are added, and `_qaws` remembers the Jira scope and the mappings. Do not confuse the original team reports with the new Jira reports: old reports are intentionally not overwritten. On later updates the generated reports and sync metadata are refreshed; use the original sheets for free-form notes. Recognised Index status fields are carried over by sheet and Jira key.
+
+- Existing sheets are linked using a Jira key in the name or an explicit title before the first detected test case. Multiple stories can link to one existing sheet and one story can link to multiple existing sheets. The execution summary counts each sheet once, not once per Jira key. The title is updated in the Jira reports rather than in the team's cells.
+- When a pulled story is not automatically linked, optionally select an unmapped test-case sheet in the story review instead of creating a new sheet. Do not guess a Jira key based on text in a test case description. Review the list of unmapped sheets before saving. If no supported test-case headers are found, the original sheets are still kept; the reports only count detected and newly generated sheets.
+- Each selected new story receives the normal standard QA Workspace API ticket sheet, with its initial `TC_<key>_01` row in `Not Start` (a starter, not an AI-generated scenario). Missing result columns in team sheets are left alone; detected cases there are counted as Not Start and explicitly marked in the new report.
+- Native generated workbooks continue using their original update route. Damaged native sync metadata or a missing required native sheet is rejected rather than overwritten. Invalid/protected/non-XLSX files remain rejected. Smart reports cannot infer every custom ID convention, unlinked sheet or Jira relationship; review the preview and validate the exported copy before replacing a shared file.
+- Regression: `python tests/qa_smart_update.py` (synthetic). Optional `--workbook /path/to/approved.xlsx` for the Lotto fixture; source workbooks are not committed.
+
+### Universal workbook adapter (Jira Update)
+
+Team workbooks retain all original worksheets (including hidden sheets). New Jira stories use the normal standard ticket template. The generated QA Jira Summary counts each detected sheet once; the QA Jira Index links detected story keys to their existing sheets, including keys from explicit Jira/Story ID columns. Existing team reports are not overwritten. Combined sheets are not split into per-story totals.
+
+The adapter scans populated rows rather than assuming a fixed header position, recognizes Thai and alternative headings (including Scenario Ref/Verdict), UUIDs and Unicode-numbered IDs in explicit case columns, and detects vertically stacked tables with different column orders. Conventional layouts retain live ID-family summary formulas. Custom/multi-table and confirmed fallback layouts use a managed hidden row map: edits to results of mapped cases recalculate live; re-import after adding/removing rows or changing IDs/layout. A headerless layout is auto-detected only if TC/TCM IDs consistently pair with explicit execution values. A generic ID/Status transaction table alone is not enough evidence to classify it as a case table.
+
+The Update upload preview shows detected tables/columns, excluded sheets and unresolved layouts. Where plausible ID/result column pairs exist, a tester may confirm a suggested mapping; otherwise the tester must explicitly review and accept exclusion of uncertain sheets before export. Confirmed mappings are stored in the workbook metadata with their row/ID evidence (not uploaded or shared across workbooks); changed evidence requires a new confirmation. This conservative rule does not promise support for arbitrary free-text identifiers, parallel/side-by-side tables or multiple ambiguous result columns. Do not rely on counts for sheets excluded from the report. Existing original sheets are protected by byte comparison before export. Direct Jira and Excel Online/SharePoint integration requires separate live testing.
+
+Regression:
+
+```sh
+python tests/qa_exotic_retest.py --recalc --results /tmp/qa-exotic-results.json
+python tests/qa_universal_review.py
+python tests/qa_smart_update.py --workbook /path/to/local.xlsx
+```
+
+The first two suites use synthetic data and LibreOffice for independent recalculation; the third accepts an optional local workbook. Do not commit team test data or credentials.
+
+### Unified workbook intelligence — cross-workflow parity
+
+Update, Add Summary, Merge, Validation, Management comparison and the update integrity check now consume the shared universal classifier. A detected sheet contains individual table mappings and normalized row records; a multi-table or custom-ID sheet is no longer interpreted using only its first table's columns. Normal layouts retain dynamic summary ranges; custom layouts use live status formulas over the mapped ID cells. Re-import after adding custom rows or changing IDs. Hidden case sheets are detected; Summary/Merge retain the explicit inclusion choice. Uncertain sheets must be acknowledged before exporting; they are not silently counted. To confirm a proposed ambiguous column pair, use Update Workbook and re-open its saved workbook. The existing native workbook Summary and multi-platform behavior remains distinct (a platform result can count as an execution); Merge's original blank starter row handling is unchanged. New stories still use the standard template. No network access or AI is needed for the local adapter.
+
+```sh
+python scripts/bundle_v2.py --check
+python tests/qa_cross_workflow_retest.py --recalc --results /tmp/qa-parity.json
+python tests/qa_exotic_retest.py --recalc
+python tests/qa_summary_merge_regression.py --workbook /path/to/local-workbook.xlsx
+python tests/qa_smart_update.py --workbook /path/to/local-workbook.xlsx
+python tests/qa_release_hardening.py
+```
+
+The cross-workflow gate verifies 18 fixtures × four consumers, actual Summary/Merge output, preserved IDs/results and source cells, independent LibreOffice recalculation, deep single-UUID header detection, uncertain-sheet UI export guards, and second-table integrity protection. It does not certify every arbitrary layout, simultaneous multi-platform execution definition, remote Jira, Microsoft Excel Online, or production deployment. Never commit company fixture workbooks or credentials.
