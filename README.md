@@ -312,3 +312,49 @@ python tests/qa_release_hardening.py
 ```
 
 The cross-workflow gate verifies 18 fixtures × four consumers, actual Summary/Merge output, preserved IDs/results and source cells, independent LibreOffice recalculation, deep single-UUID header detection, uncertain-sheet UI export guards, and second-table integrity protection. It does not certify every arbitrary layout, simultaneous multi-platform execution definition, remote Jira, Microsoft Excel Online, or production deployment. Never commit company fixture workbooks or credentials.
+
+### One-file AI answer validation and repair
+
+In manual AI generation, download/copy the full request and ask the approved AI to return `answer.json`. Upload or paste the answer into the same input. The web checks structure, selected stories, case IDs, required fields, coverage links, checkpoint sequences and matching expected results, and TCM marks (`x`, `x1`, `x2`, …, or comma-separated `x1,x3`). If validation fails, copy/download the repair prompt containing the original source, previous answer and findings; ask AI for the full corrected `answer.json` and reimport it. Repair must not silently remove existing case IDs or paired checkpoints. The default flow needs no second review file. For large or unreadable sources follow the source warnings and attach originals to the approved AI; extracted source text has limits.
+
+After a web validation pass, review the content against the source and approve before Excel export. The standard export is marked as web + human review, not independent AI validation. Optional advanced evidence review uses a source/answer-bound report, findings, change-set repair, in-session version history and an independent quality gate. Local checks cannot establish complete business coverage or semantic accuracy; AI reports also require human verification. Use only organization-approved AI services for confidential data. Run `python tests/qa_ai_repair_loop.py`, `python tests/qa_ai_quality_gate.py`, and `python tests/qa_ai_response_regression.py` to exercise the new workflow. The quality gate runs them in CI.
+
+#### Repair integrity follow-up
+
+The selected Story mode is authoritative; a replacement answer cannot switch a feature to technical mode to bypass numbered AC coverage. Every declared TCM value must be covered at every depth; no fabricated mark is required for a checkpoint without an applicable TCM value. On reimport, previously structurally valid case-level marks are protected even if another case still covers that column. The repair prompt includes the retained prior baseline and exact missing marks. A tester may explicitly confirm an intentional TCM change against the source; this does not override other blockers. Changed paired checkpoint text is shown as a before/after warning; semantic correctness still requires source review. A complete omission from the first answer cannot always be inferred from its structure alone.
+
+Run `python tests/qa_extra_repair_retest.py` for the additional browser cases and confirmation controls. These include explicit tests of known semantic limitations, not a claim of complete business accuracy.
+
+### Source-grounded AI validation — single-file repair
+
+The normal workflow remains `answer.json` → import → web checks → full repair prompt → re-import the same answer file → human approval. No second validation file is required in this flow. The web independently identifies explicit numbered AC lines and candidate declarative `must/shall/required to` lines from complete extracted originals. The generation prompt carries their source/line identifiers (e.g. `S1:L4`). Cite the exact anchor ID or original quote in `coverage.item`, the original source name or ID in `coverage.from`, and actual case IDs in `coverage.cases`. These anchors are not an exhaustive requirement inventory, and line IDs refer to extracted text, not physical PDF page numbers. A false-positive or out-of-scope anchor may require source clarification or a corrected source selection; never fabricate a case to satisfy it.
+
+The web rejects missing explicit coverage links, blank coverage source references, exact supported accepted/rejected contradictions (limited English/Thai forms), explicit checkpoint-location versus TCM mismatches, and unresolved expected placeholders without a BA/PO question. It does not interpret arbitrary prose, conditions, tables, status mappings or domain semantics. In particular, linking a real case to a requirement does not prove that the case tests the requirement. The independent evidence review remains optional in the normal single-file flow; the strict validated export requires its evidence report and human confirmation. The report must account for each detected anchor with a distinct requirement entry and exact original quote. Unreadable sources and unresolved source retrieval gaps prevent strict validation.
+
+Replacement answers also detect TCM definition changes under an existing key. The main import screen exposes searchable field-level comparison against the first answer, including story coverage and understanding. The existing advanced session history can restore a valid previous candidate and resets approval; it is not persistent multi-user audit storage. Findings support severity filtering, search and pagination, with a single main AI stepper and mobile focus styling. The structural PASS label explicitly states that business content has not been verified.
+
+Before copying a prompt or sending its text to a connected AI, the browser warns about common token/private-key patterns. This is a heuristic warning, not a DLP policy; attachments, encoded values, PII and other confidential content still require organisation-approved handling. The HTTP server adds a restrictive frame/object/base/form CSP (not a strict script policy). The evidence module is authored in `src/ai-evidence.js` and embedded by `scripts/bundle_v2.py` to retain standalone deployment.
+
+```sh
+python scripts/bundle_v2.py --check
+python tests/qa_evidence_review.py
+python tests/qa_ai_repair_loop.py
+python tests/qa_ai_quality_gate.py
+python tests/qa_extra_repair_retest.py
+```
+
+These are synthetic browser checks, not live AI or semantic accuracy certification. Never commit original bank fixtures or credentials. Live Jira/AI/SharePoint, enterprise SSO, direct SharePoint writeback, persistent central audit and a complete UI/accessibility and security assessment remain separate work.
+
+### Source evidence and repair hardening
+
+Manual import, connected AI and bulk AI review now share a repair-integrity check for existing case IDs, paired checkpoints and TCM definitions/marks. Review candidates that lose these records are rejected rather than silently accepted. A deliberate change needs human review; the original draft remains available. First-answer acceptance reruns validation against the current source selection. For narrowly supported explicit accept/reject and HTTP status rules (e.g. `HTTP status for invalid request must be 400.`), the actual linked expected checkpoint must state the same outcome, not just link an arbitrary case. Source conflicts are reported for BA/PO resolution rather than choosing a rule. This is a limited grammar, not a general semantic verifier. References to duplicate source names require the unique source ID. Unrecognized rules and complex contexts still require human/source review.
+
+The answer and independent report parser rejects duplicate JSON properties (including escaped keys), unsafe `__proto__` properties, and nesting deeper than 128. The prompt download and copy/open actions warn on recognizable credential patterns; this does not replace DLP or organizational policy. Download the session validation summary for local metadata (counts, story keys, version summaries, finding codes) without source text or actual case content. It is not a persistent audit trail or a certification. The single `answer.json` import/repair workflow stays unchanged; independent evidence review remains optional, and the ordinary export is labelled as not independently validated.
+
+Regression: `python tests/qa_quality_evidence_hardening.py` (synthetic Chromium tests). No live Jira, SharePoint, Microsoft Excel Online, or AI provider is certified by this test. Never commit actual company source material or credentials.
+
+### Source-reference parity and traceability
+
+Generation and review prompts label each source with a Story-scoped `SOURCE REFERENCE` ID. Shared sources show the corresponding ID for each Story. IDs remain aligned with the source list even if a source is excluded. Coverage must use that ID (optionally a valid `:L<n>` reference), or an unambiguous exact source name. File-level API-spec coverage and explicit requirement anchors use the same resolver; substring matching, invented IDs and ambiguous names no longer satisfy coverage. This validates reference identity, not the semantic correctness of all cited requirements. Regenerate older prompts if necessary.
+
+Regression: `python tests/qa_source_reference_parity.py` (synthetic source fixtures, browser UI and generated prompts).

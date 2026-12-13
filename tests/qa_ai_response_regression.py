@@ -3,6 +3,7 @@
 import json, os, shutil, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from qa_ai_quality_gate import report
 ROOT = Path(__file__).resolve().parents[1]
 
 def main():
@@ -35,8 +36,8 @@ def main():
         print('PASS: Story mismatch, missing/duplicate cases, malformed schema, aliases and review validation',flush=True)
         # Real input and paste controls, invalid input clears any previously accepted review.
         p.locator('#g6drop1 details summary').click();p.locator('#g6Paste1').fill('Summary only');p.locator('#g6PasteCheck1').click();assert p.locator('#g6Repair1').is_visible();assert not p.locator('#g6drop2').count()
-        p.locator('#g6drop1 details summary').click();p.locator('#g6Paste1').fill(raw);p.locator('#g6PasteCheck1').click();assert p.locator('#g6drop2').count()==1
-        path=Path(td)/'review.md';path.write_text('```json\n'+raw+'\n```');p.locator('#g6File2').set_input_files(str(path));p.wait_for_selector('#g6Accept');assert p.locator('#g6Accept').is_enabled()
+        p.locator('#g6drop1 details summary').click();p.locator('#g6Paste1').fill(raw);p.locator('#g6PasteCheck1').click();assert p.locator('#g6drop2').count()==0 and p.locator('#g6Accept').is_visible()
+        path=Path(td)/'answer.md';path.write_text('```json\n'+raw+'\n```');p.locator('#g6File1').set_input_files(str(path));p.wait_for_selector('#g6Accept');assert p.locator('#g6Accept').is_enabled()
         path=Path(td)/'summary.md';path.write_text('# Summary\n```json\n{"http": 200}\n```');p.locator('#g6File1').set_input_files(str(path));p.wait_for_selector('#g6Repair1');assert not p.locator('#g6Accept').count()
         print('PASS: paste/upload/repair/review UI; invalid replacement clears review',flush=True)
         # Large request retains all content, starts/ends with contract and downloads full UTF-8 file.
@@ -48,15 +49,15 @@ def main():
         # Stale upload cannot overwrite the newest answer.
         assert p.evaluate('''async raw=>{const mk=(text,delay)=>({name:'answer.json',size:text.length,text:async()=>{await new Promise(r=>setTimeout(r,delay));return text;}});await Promise.all([gAnsTake(1,mk('old summary',80),gCheck1),gAnsTake(1,mk(raw,0),gCheck1)]);return G.raw1===raw;}''',raw)
         # Review and export the valid answer; make sure the generated workbook contains the case.
-        p.evaluate('''raw=>{gTake1(raw);gTake2(raw);gAccept();}''',raw)
-        p.wait_for_selector('#g6Approve'); p.locator('#g6Approve').check();p.locator('#g6fname').fill('QA-AI-Regression.xlsx')
-        with p.expect_download(timeout=10000) as dl:p.locator('#g6Export').click()
+        p.evaluate('''raw=>{G.raw1=raw;gCheck1();}''',raw);p.locator('#g6Accept').click()
+        p.wait_for_selector('#g6Approve'); p.locator('#g6AdvancedFinal-PPS-24515 > summary').click(); root='#aq-final-PPS-24515'; p.locator(root+'-paste').fill(json.dumps(report(p)));p.locator(root+'-import').click();p.locator(root+'-confirm').check();p.locator('#g6Approve').check();p.locator('#g6fname').fill('QA-AI-Regression.xlsx')
+        with p.expect_download(timeout=10000) as dl:p.locator('#g6AdvancedExport').evaluate('(e)=>e.open=true');p.locator('#g6Export').click()
         from openpyxl import load_workbook
         import io; w=load_workbook(io.BytesIO(dl.value.path().read_bytes()),data_only=True); assert any('TC_PPS-24515_01'==c.value for sh in w for row in sh for c in row)
         print('PASS: accepted JSON reaches actual Excel export and case ID survives',flush=True)
         # Selected Story without an accepted answer cannot silently export an empty sheet.
         p.evaluate('''()=>{S.blocks[0].rows.push({key:'PPS-24516',summary:'Missing',inc:true});gSync();G.stage='review';renderStep6();}''')
-        p.locator('#g6Approve').check();p.locator('#g6Export').click();assert 'PPS-24516' in p.locator('#s6msg').inner_text()
+        p.locator('#g6Approve').check();p.locator('#g6AdvancedExport').evaluate('(e)=>e.open=true');p.locator('#g6Export').click();assert 'PPS-24516' in p.locator('#s6msg').inner_text()
         print('PASS: incomplete selected Story blocks export',flush=True)
         assert not errors,errors
         print('PASS: stale upload protection; no uncaught page errors',flush=True)
