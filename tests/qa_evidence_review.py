@@ -19,6 +19,7 @@ def main():
         c['expected'][1]='[CP2] DB: Verify persisted'
         c['expected'][2]='[CP3] Redis: Verify key'
         c['expected'][3]='[CP4] Log: Verify record'
+        c['expected'][4]='[CP5] Duplicate request is rejected'
         c['matrix']['second']='x2';c['matrix']['third']='x3'
         st['matrix']['groups'][0]['params'][0]['values'][1]['label']='DB'
         st['matrix']['groups'][0]['params'][0]['values'][2]['label']='Redis'

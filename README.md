@@ -344,3 +344,11 @@ python tests/qa_extra_repair_retest.py
 ```
 
 These are synthetic browser checks, not live AI or semantic accuracy certification. Never commit original bank fixtures or credentials. Live Jira/AI/SharePoint, enterprise SSO, direct SharePoint writeback, persistent central audit and a complete UI/accessibility and security assessment remain separate work.
+
+### Source evidence and repair hardening
+
+Manual import, connected AI and bulk AI review now share a repair-integrity check for existing case IDs, paired checkpoints and TCM definitions/marks. Review candidates that lose these records are rejected rather than silently accepted. A deliberate change needs human review; the original draft remains available. First-answer acceptance reruns validation against the current source selection. For narrowly supported explicit accept/reject and HTTP status rules (e.g. `HTTP status for invalid request must be 400.`), the actual linked expected checkpoint must state the same outcome, not just link an arbitrary case. Source conflicts are reported for BA/PO resolution rather than choosing a rule. This is a limited grammar, not a general semantic verifier. References to duplicate source names require the unique source ID. Unrecognized rules and complex contexts still require human/source review.
+
+The answer and independent report parser rejects duplicate JSON properties (including escaped keys), unsafe `__proto__` properties, and nesting deeper than 128. The prompt download and copy/open actions warn on recognizable credential patterns; this does not replace DLP or organizational policy. Download the session validation summary for local metadata (counts, story keys, version summaries, finding codes) without source text or actual case content. It is not a persistent audit trail or a certification. The single `answer.json` import/repair workflow stays unchanged; independent evidence review remains optional, and the ordinary export is labelled as not independently validated.
+
+Regression: `python tests/qa_quality_evidence_hardening.py` (synthetic Chromium tests). No live Jira, SharePoint, Microsoft Excel Online, or AI provider is certified by this test. Never commit actual company source material or credentials.
