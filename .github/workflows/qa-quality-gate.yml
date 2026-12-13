@@ -24,6 +24,8 @@ jobs:
       - run: python tests/qa_server3.py
       - run: python tests/qa_ai_api.py
       - run: python tests/qa_ai_response_regression.py
+      - run: python tests/qa_ai_quality_gate.py
+      - run: python tests/qa_ai_repair_loop.py
       - run: python tests/qa_smart_update.py
       - run: python tests/qa_exotic_retest.py --recalc
       - run: python tests/qa_cross_workflow_retest.py --recalc
