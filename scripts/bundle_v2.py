@@ -10,8 +10,8 @@ root = Path(__file__).resolve().parents[1]
 p = root / 'index.html'
 text = p.read_text(encoding='utf-8')
 out = text
-for kind, file in [('CSS', 'workspace-v2.css'), ('JS', 'workspace-v2.js')]:
-    marker = re.compile(r'(\/\* Q2 ' + kind + r' START \*\/\n).*?(\n\/\* Q2 ' + kind + r' END \*\/)', re.S)
+for prefix, kind, file in [('Q2', 'CSS', 'workspace-v2.css'), ('Q2', 'JS', 'workspace-v2.js'), ('AI EVIDENCE', 'JS', 'ai-evidence.js')]:
+    marker = re.compile(r'(/\* ' + prefix + ' ' + kind + r' START \*/\n).*?(\n/\* ' + prefix + ' ' + kind + r' END \*/)', re.S)
     if len(marker.findall(out)) != 1:
         raise SystemExit(f'Expected one {kind} marker pair')
     out = marker.sub(lambda m: m[1] + (root / 'src' / file).read_text(encoding='utf-8').rstrip() + m[2], out)

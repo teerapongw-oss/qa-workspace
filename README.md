@@ -324,3 +324,23 @@ After a web validation pass, review the content against the source and approve b
 The selected Story mode is authoritative; a replacement answer cannot switch a feature to technical mode to bypass numbered AC coverage. Every declared TCM value must be covered at every depth; no fabricated mark is required for a checkpoint without an applicable TCM value. On reimport, previously structurally valid case-level marks are protected even if another case still covers that column. The repair prompt includes the retained prior baseline and exact missing marks. A tester may explicitly confirm an intentional TCM change against the source; this does not override other blockers. Changed paired checkpoint text is shown as a before/after warning; semantic correctness still requires source review. A complete omission from the first answer cannot always be inferred from its structure alone.
 
 Run `python tests/qa_extra_repair_retest.py` for the additional browser cases and confirmation controls. These include explicit tests of known semantic limitations, not a claim of complete business accuracy.
+
+### Source-grounded AI validation — single-file repair
+
+The normal workflow remains `answer.json` → import → web checks → full repair prompt → re-import the same answer file → human approval. No second validation file is required in this flow. The web independently identifies explicit numbered AC lines and candidate declarative `must/shall/required to` lines from complete extracted originals. The generation prompt carries their source/line identifiers (e.g. `S1:L4`). Cite the exact anchor ID or original quote in `coverage.item`, the original source name or ID in `coverage.from`, and actual case IDs in `coverage.cases`. These anchors are not an exhaustive requirement inventory, and line IDs refer to extracted text, not physical PDF page numbers. A false-positive or out-of-scope anchor may require source clarification or a corrected source selection; never fabricate a case to satisfy it.
+
+The web rejects missing explicit coverage links, blank coverage source references, exact supported accepted/rejected contradictions (limited English/Thai forms), explicit checkpoint-location versus TCM mismatches, and unresolved expected placeholders without a BA/PO question. It does not interpret arbitrary prose, conditions, tables, status mappings or domain semantics. In particular, linking a real case to a requirement does not prove that the case tests the requirement. The independent evidence review remains optional in the normal single-file flow; the strict validated export requires its evidence report and human confirmation. The report must account for each detected anchor with a distinct requirement entry and exact original quote. Unreadable sources and unresolved source retrieval gaps prevent strict validation.
+
+Replacement answers also detect TCM definition changes under an existing key. The main import screen exposes searchable field-level comparison against the first answer, including story coverage and understanding. The existing advanced session history can restore a valid previous candidate and resets approval; it is not persistent multi-user audit storage. Findings support severity filtering, search and pagination, with a single main AI stepper and mobile focus styling. The structural PASS label explicitly states that business content has not been verified.
+
+Before copying a prompt or sending its text to a connected AI, the browser warns about common token/private-key patterns. This is a heuristic warning, not a DLP policy; attachments, encoded values, PII and other confidential content still require organisation-approved handling. The HTTP server adds a restrictive frame/object/base/form CSP (not a strict script policy). The evidence module is authored in `src/ai-evidence.js` and embedded by `scripts/bundle_v2.py` to retain standalone deployment.
+
+```sh
+python scripts/bundle_v2.py --check
+python tests/qa_evidence_review.py
+python tests/qa_ai_repair_loop.py
+python tests/qa_ai_quality_gate.py
+python tests/qa_extra_repair_retest.py
+```
+
+These are synthetic browser checks, not live AI or semantic accuracy certification. Never commit original bank fixtures or credentials. Live Jira/AI/SharePoint, enterprise SSO, direct SharePoint writeback, persistent central audit and a complete UI/accessibility and security assessment remain separate work.
