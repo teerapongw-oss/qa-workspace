@@ -352,3 +352,9 @@ Manual import, connected AI and bulk AI review now share a repair-integrity chec
 The answer and independent report parser rejects duplicate JSON properties (including escaped keys), unsafe `__proto__` properties, and nesting deeper than 128. The prompt download and copy/open actions warn on recognizable credential patterns; this does not replace DLP or organizational policy. Download the session validation summary for local metadata (counts, story keys, version summaries, finding codes) without source text or actual case content. It is not a persistent audit trail or a certification. The single `answer.json` import/repair workflow stays unchanged; independent evidence review remains optional, and the ordinary export is labelled as not independently validated.
 
 Regression: `python tests/qa_quality_evidence_hardening.py` (synthetic Chromium tests). No live Jira, SharePoint, Microsoft Excel Online, or AI provider is certified by this test. Never commit actual company source material or credentials.
+
+### Source-reference parity and traceability
+
+Generation and review prompts label each source with a Story-scoped `SOURCE REFERENCE` ID. Shared sources show the corresponding ID for each Story. IDs remain aligned with the source list even if a source is excluded. Coverage must use that ID (optionally a valid `:L<n>` reference), or an unambiguous exact source name. File-level API-spec coverage and explicit requirement anchors use the same resolver; substring matching, invented IDs and ambiguous names no longer satisfy coverage. This validates reference identity, not the semantic correctness of all cited requirements. Regenerate older prompts if necessary.
+
+Regression: `python tests/qa_source_reference_parity.py` (synthetic source fixtures, browser UI and generated prompts).

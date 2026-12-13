@@ -1359,7 +1359,7 @@ async function gGather(it) {
 }
 
 /* ---- the Data pack: the prompt the tester copies into the AI ---- */
-const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n      "understanding": {\n        "change": "<what this Story changes, in 1–3 sentences>",\n        "flow": ["<step 1: which API (method and path) is called, by whom, and what it needs>", "<step 2>"],\n        "rules": ["<a rule the cases must test>"],\n        "risks": ["<what could go wrong for the customer or the bank>"],\n        "questions": ["<what the Story / spec do not say clearly — for the PO; [] when none>"]\n      },\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["[CP1] <step 1>", "[CP2] <step 2>"],\n          "expected": ["[CP1] <checkpoint 1>", "[CP2] <checkpoint 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2 | x3 | ..." }' : '') + '\n        }\n      ],\n      "coverage": [\n        { "item": "<one testable item: an AC, an API, a field rule, a status / code, a business rule>", "from": "<the exact source name shown in DATA, e.g. the file name>", "cases": ["c1", "c3"] }\n      ]\n    }\n  ]\n}';
+const G_SCHEMA = (mx) => '{\n  "version": 1,\n  "language": "<th|en>",\n  "stories": [\n    {\n      "key": "<Jira key>",\n      "mode": "<feature|tech>",\n      "understanding": {\n        "change": "<what this Story changes, in 1–3 sentences>",\n        "flow": ["<step 1: which API (method and path) is called, by whom, and what it needs>", "<step 2>"],\n        "rules": ["<a rule the cases must test>"],\n        "risks": ["<what could go wrong for the customer or the bank>"],\n        "questions": ["<what the Story / spec do not say clearly — for the PO; [] when none>"]\n      },\n' + (mx ? '      "matrix": { "groups": [\n        { "id": "br",  "title": "Business Rule", "params": [ { "name": "<condition>", "values": [ { "key": "br.<cond>.<value>", "label": "<value>" } ] } ] },\n        { "id": "req", "title": "API Request",   "params": [ { "name": "<field> (M|O|C)", "values": [ { "key": "req.<field>.valid", "label": "Valid" }, { "key": "req.<field>.invalid", "label": "Invalid" } ] } ] },\n        { "id": "res", "title": "API Response",  "params": [ { "name": "Http 200", "values": [ { "key": "res.200.<code>", "label": "Code <code> <meaning>" } ] } ] }\n      ] },\n' : '') + '      "cases": [\n        {\n          "id": "c1",\n          "description": "<one line>",\n          "preconditionData": ["<pre-condition or one test-data set per line>"],\n          "steps": ["[CP1] <step 1>", "[CP2] <step 2>"],\n          "expected": ["[CP1] <checkpoint 1>", "[CP2] <checkpoint 2>"],\n          "priority": "High|Medium|Low",\n          "positiveNegative": "P|N",\n          "validateVerify": "Verify|Validation",\n          "errorHandling": "Y|N",\n          "source": "<AC-2 | Impacts | Suggested Testing Approach | Spec: Request Schema | Inferred>",\n          "inferred": false,\n          "baComment": "<question when the data is not enough, else empty>"' + (mx ? ',\n          "matrix": { "<value key>": "x | x1 | x2 | x3 | ..." }' : '') + '\n        }\n      ],\n      "coverage": [\n        { "item": "<one testable item: an AC, an API, a field rule, a status / code, a business rule>", "from": "<SOURCE REFERENCE ID for this Story, e.g. S2; exact source name only if unique>", "cases": ["c1", "c3"] }\n      ]\n    }\n  ]\n}';
 const G_DEPTH_TXT = {
   en: { core: 'Core: about 5–8 cases per Story — the happy path and the main negative cases.', standard: 'Standard: about 10–15 cases per Story — add validation and alternate flows.', thorough: 'Thorough: 20+ cases per Story — add boundary values and every field.' },
   th: { core: 'Core: ประมาณ 5–8 เคสต่อ Story — happy path และ negative หลัก', standard: 'Standard: ประมาณ 10–15 เคสต่อ Story — เพิ่ม validation และ alternate flow', thorough: 'Thorough: 20 เคสขึ้นไปต่อ Story — เพิ่ม boundary และทุก field' }
@@ -1438,19 +1438,20 @@ function gRules(lang, depth, mx) {
 }
 /* the DATA block: one section per Story, its sources by slot; shared sources once at the end */
 function gDataBlock(items, lang) {
-  const th = lang === 'th', slotName = (id) => (G_SLOTS().find((x) => x[0] === id) || [0, id])[1], out = [], one = (s) => {
+  const th = lang === 'th', slotName = (id) => (G_SLOTS().find((x) => x[0] === id) || [0, id])[1], out = [], one = (s, ref) => {
     if (s.off) return null;
+    const prefix = 'SOURCE REFERENCE: ' + ref + '\n';
     const sm = aiOn() && !G.manual ? gSumOf(s) : null;
-    if (sm) return '[' + slotName(s.slot) + ' — ' + (s.name || s.kind) + ']\n' + (th ? '(สรุปทั้งไฟล์โดย AI — the AI’s summary of the whole file)\n' : '(the AI’s summary of the whole file)\n') + sm.sumtext + (sm.cut ? (th ? '\n[… สรุปถูกตัด อาจไม่ครบ]' : '\n[… the summary was cut off and may be incomplete]') : '');
-    if (s.kind === 'pdf') { const way = gPdfWay(); return '[' + slotName(s.slot) + ' — PDF: ' + s.name + (s.pages ? ' (' + s.pages + (th ? ' หน้า' : ' pages') + ')' : '') + (way === 'send' ? (th ? ' — แนบมากับข้อความนี้เป็นเอกสาร (attached to this message)]' : ' — attached to this message as a document]') : way === 'none' ? (th ? ' — ส่งไฟล์นี้มาไม่ได้ คุณไม่เห็นไฟล์นี้]' : ' — could not be sent; you do not have it]') : (th ? ' — เว็บไม่ได้อ่านไฟล์นี้ ผู้ใช้แนบไว้ในแชตนี้แล้ว]' : ' — NOT read by the page; the tester attached it to this chat]')); }
-    return '[' + slotName(s.slot) + ' — ' + (s.name || s.kind) + ']\n' + s.text + (s.full ? (th ? '\n[… ตัดตรงนี้: ส่วนที่เหลือของไฟล์นี้ ' + (s.full - s.text.length).toLocaleString('en-US') + ' ตัวอักษรไม่ได้ส่งมา (not sent)]' : '\n[… cut here: the rest of this file (' + (s.full - s.text.length).toLocaleString('en-US') + ' characters) was not sent]') : '');
+    if (sm) return prefix + '[' + slotName(s.slot) + ' — ' + (s.name || s.kind) + ']\n' + (th ? '(สรุปทั้งไฟล์โดย AI — the AI’s summary of the whole file)\n' : '(the AI’s summary of the whole file)\n') + sm.sumtext + (sm.cut ? (th ? '\n[… สรุปถูกตัด อาจไม่ครบ]' : '\n[… the summary was cut off and may be incomplete]') : '');
+    if (s.kind === 'pdf') { const way = gPdfWay(); return prefix + '[' + slotName(s.slot) + ' — PDF: ' + s.name + (s.pages ? ' (' + s.pages + (th ? ' หน้า' : ' pages') + ')' : '') + (way === 'send' ? (th ? ' — แนบมากับข้อความนี้เป็นเอกสาร (attached to this message)]' : ' — attached to this message as a document]') : way === 'none' ? (th ? ' — ส่งไฟล์นี้มาไม่ได้ คุณไม่เห็นไฟล์นี้]' : ' — could not be sent; you do not have it]') : (th ? ' — เว็บไม่ได้อ่านไฟล์นี้ ผู้ใช้แนบไว้ในแชตนี้แล้ว]' : ' — NOT read by the page; the tester attached it to this chat]')); }
+    return prefix + '[' + slotName(s.slot) + ' — ' + (s.name || s.kind) + ']\n' + s.text + (s.full ? (th ? '\n[… ตัดตรงนี้: ส่วนที่เหลือของไฟล์นี้ ' + (s.full - s.text.length).toLocaleString('en-US') + ' ตัวอักษรไม่ได้ส่งมา (not sent)]' : '\n[… cut here: the rest of this file (' + (s.full - s.text.length).toLocaleString('en-US') + ' characters) was not sent]') : '');
   };
   items.forEach((it) => {
     out.push('--- STORY ' + it.key + ' (mode: ' + it.mode + ') ---', (th ? 'ชื่อ: ' : 'Title: ') + (it.summary || ''));
-    ['story', 'spec', 'other'].forEach((slot) => it.src.filter((s) => s.slot === slot).forEach((s) => { const t = one(s); if (t) out.push(t); }));
+    ['story', 'spec', 'other'].forEach((slot) => it.src.filter((s) => s.slot === slot).forEach((s) => { const t = one(s,'S'+(it.src.indexOf(s)+1)); if (t) out.push(t); }));
     out.push('');
   });
-  const sh = G.shared.map(one).filter(Boolean);
+  const sh = G.shared.map((s,i)=>one(s,items.map(it=>it.key+'=S'+(it.src.length+i+1)).join(', '))).filter(Boolean);
   if (sh.length) out.push(th ? '--- แหล่งข้อมูลร่วม (ใช้กับทุก Story ข้างบน) ---' : '--- SHARED SOURCES (apply to every Story above) ---', ...sh, '');
   return out.join('\n').trim();
 }
@@ -1564,7 +1565,7 @@ function gBuildPack1(items) {
     ...(mx ? [r.matrix, ''] : []),
     L1('OUTPUT: ONE JSON object in exactly this shape, nothing else (no explanation before or after it). Language of the content: ', 'ผลลัพธ์: JSON เพียงก้อนเดียวตามรูปแบบนี้เท่านั้น ไม่มีคำอธิบายก่อนหรือหลัง ภาษาของเนื้อหา: ') + (th ? 'ไทย' : 'English'), G_SCHEMA(mx), '',
     ...(gPdfLeft(items) ? [gPdfWay() === 'send' ? L1('Some sources are PDF documents attached to this message. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นเอกสาร PDF ที่แนบมากับข้อความนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA') : L1('Some sources are PDF files the tester attached to this chat. Read them as part of the DATA. If you cannot see an attachment, say so instead of guessing.', 'แหล่งข้อมูลบางส่วนเป็นไฟล์ PDF ที่ผู้ใช้แนบไว้ในแชตนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA ถ้าคุณมองไม่เห็นไฟล์แนบ ให้บอกว่ามองไม่เห็น อย่าเดา'), ''] : []),
-    'EXPLICIT SOURCE ANCHORS (web-extracted, not exhaustive): cite the anchor ID or exact quote in coverage.item, cite its source ID in coverage.from (names only if unique), and link actual case IDs. For explicit outcome or HTTP status rules, the linked expected checkpoint must explicitly state the same subject and correct outcome/status. Check every other source rule as well.', JSON.stringify(items.map(it=>({story:it.key,anchors:aqAnchors(it)}))), '===== DATA =====', gDataBlock(items, lang), '===== END DATA =====', '', gOutputContract(items.map(x => x.key), mx, 'answer.json')].join('\n');
+    'EXPLICIT SOURCE ANCHORS (web-extracted, not exhaustive): cite the anchor ID or exact quote in coverage.item, cite its SOURCE REFERENCE ID in coverage.from (names only if unique; for shared sources use the ID corresponding to that Story), and link actual case IDs. For explicit outcome or HTTP status rules, the linked expected checkpoint must explicitly state the same subject and correct outcome/status. Check every other source rule as well.', JSON.stringify(items.map(it=>({story:it.key,anchors:aqAnchors(it)}))), '===== DATA =====', gDataBlock(items, lang), '===== END DATA =====', '', gOutputContract(items.map(x => x.key), mx, 'answer.json')].join('\n');
 }
 function gBuildPack2(items, cases) {
   const lang = G.lang, th = lang === 'th', mx = gWithMatrix(), r = gRules(lang, G.depth, mx);
@@ -1591,7 +1592,7 @@ function gBuildPack2(items, cases) {
   return [head, '', L1('CHECK', 'ตรวจ'), ...checks.map((x, i) => (i + 1) + '. ' + x), '', how, '',
     L1('RULES THE CASES WERE WRITTEN UNDER', 'กติกาที่ใช้เขียนเคสชุดนี้'), ...r.rules.map((x, i) => (i + 1) + '. ' + x), '', r.style, '', ...r.mode, ...(mx ? ['', r.matrix] : []), '',
     ...(gPdfLeft(items) ? [gPdfWay() === 'send' ? L1('Some sources are PDF documents attached to this message. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นเอกสาร PDF ที่แนบมากับข้อความนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA') : L1('Some sources are PDF files the tester attached to this chat. Read them as part of the DATA.', 'แหล่งข้อมูลบางส่วนเป็นไฟล์ PDF ที่ผู้ใช้แนบไว้ในแชตนี้ ให้อ่านเป็นส่วนหนึ่งของ DATA'), ''] : []),
-    '===== DATA =====', gDataBlock(items, lang), '', '===== CASES JSON =====', JSON.stringify(cases), '===== END CASES JSON =====', gOutputContract(items.map(x => x.key), mx, 'review.json')].join('\n');
+    'Use each SOURCE REFERENCE ID in coverage.from for its Story; names only if unique. For shared sources use the ID corresponding to that Story. Preserve and verify all explicit source anchors.', JSON.stringify(items.map(it=>({story:it.key,anchors:aqAnchors(it)}))), '===== DATA =====', gDataBlock(items, lang), '', '===== CASES JSON =====', JSON.stringify(cases), '===== END CASES JSON =====', gOutputContract(items.map(x => x.key), mx, 'review.json')].join('\n');
 }
 
 /* ---- the answer of the AI: parse → normalise → check (layer 1, fixed rules) ---- */
@@ -1787,15 +1788,15 @@ function gValidate(norm, items, opt) {
     s._uncovered = opt.mx ? [...valKeys].filter((x) => !covered.has('m:' + x)) : [];
     if (s._uncovered.length) add('warn', 'matrix.uncovered', { story: k, n: s._uncovered.length, keys: s._uncovered });
     /* coverage: every testable item of every source has a case; every API spec file of the Story is used */
-    const own = (x) => gNorm(x).replace(/^\[|\]$/g, '').replace(/^(api spec|user story|spec \/ design|other[^—]*)\s*—\s*/, '');
     if(!s.understanding)add('warn','und.none',{story:k});
     if (!s.coverage || !s.coverage.length) add('warn', 'cov.none', { story: k });
     else {
       const ids2 = new Set(s.cases.map((c) => c.id)), noCase = s.coverage.filter((c) => !c.cases.some((x) => ids2.has(x)));
       if (noCase.length) add('warn', 'cov.case', { story: k, n: noCase.length, items: noCase.map((c) => c.item + (c.cases.length ? ' (' + c.cases.join(', ') + ')' : '')) });
       s.coverage.forEach(c=>{const dangling=c.cases.filter(id=>!ids2.has(id));if(dangling.length)add('err','cov.dangling',{story:k,item:c.item,ids:dangling});});
-      const froms = s.coverage.map((c) => own(c.from));
-      it.src.concat(G.shared).filter((q) => q.slot === 'spec' && !q.off && q.name).forEach((q) => { const nm = own(q.name); if (!froms.some((x) => x && (x.includes(nm) || nm.includes(x)))) add('warn', 'cov.src', { story: k, n: q.name }); });
+      const {sources}=aqSources(it);
+      const coveredSources=new Set(s.coverage.filter(c=>c.cases.some(id=>ids2.has(id))).map(c=>aqResolveSource(c.from,sources)?.id).filter(Boolean));
+      sources.filter(q=>q.slot==='spec').forEach(q=>{if(!coveredSources.has(q.id))add('warn','cov.src',{story:k,n:q.id+' · '+q.name});});
     }
   });
   return f;
@@ -7908,9 +7909,24 @@ function aqAnchors(it) {
   }
   return out;
 }
-function aqSourceMatch(from, a) {
-  const f=aqFold(from), name=aqFold(a.name);
-  return f===name || f===aqFold(a.sourceId) || f===aqFold(a.id) || f.startsWith(name+' —') || f.startsWith(name+' :');
+// Use one source-reference resolver for explicit anchors and file-level coverage.
+// Never let a substring or an ambiguous filename stand in for a different document.
+function aqResolveSource(from, sources) {
+  const f=aqFold(from).replace(/^\[|\]$/g,'').trim();
+  if(!f)return null;
+  const id=f.match(/^(s[1-9]\d*)(?::l([1-9]\d*))?$/);
+  if(id){
+    const src=sources.find(s=>aqFold(s.id)===id[1]);
+    if(!src)return null;
+    if(id[2]&&(!Number.isSafeInteger(+id[2])||+id[2]>src.text.split(/\r?\n/).length))return null;
+    return {id:src.id,line:id[2]?+id[2]:null};
+  }
+  const direct=sources.filter(s=>aqFold(s.name)===f);
+  if(direct.length)return direct.length===1?{id:direct[0].id,line:null}:null;
+  const name=f.replace(/^(api spec|user story|spec \/ design|other[^—]*|อื่น ๆ[^—]*)\s*—\s*/, '').replace(/^pdf:\s*/, '');
+  const exact=sources.filter(s=>aqFold(s.name)===name);
+  const matches=exact.length?exact:sources.filter(s=>{const n=aqFold(s.name);return n&&(name.startsWith(n+' —')||name.startsWith(n+' :'));});
+  return matches.length===1?{id:matches[0].id,line:null}:null;
 }
 function aqAnchorMatch(item,a) {
   const v=aqFold(item), id=aqFold(a.id);
@@ -7943,9 +7959,8 @@ function aqExpectedLocation(line) {
 function aqEvidenceChecks(st,it) {
   const out=[], add=(code,detail,id)=>out.push({lvl:'err',code,story:st.key,id,detail});
   const anchors=aqAnchors(it), byId=new Map(st.cases.map(c=>[c.id,c]));
-  const {sources}=aqSources(it), names=new Map();
-  for(const src of sources){const name=aqFold(src.name);names.set(name,(names.get(name)||0)+1);}
-  const sourceMatch=(from,a)=>aqSourceMatch(from,a)&&(!(names.get(aqFold(a.name))>1)||[a.id,a.sourceId].map(aqFold).includes(aqFold(from)));
+  const {sources}=aqSources(it);
+  const sourceMatch=(from,a)=>{const ref=aqResolveSource(from,sources);return ref&&ref.id===a.sourceId&&(ref.line===null||a.id===ref.id+':L'+ref.line);};
   const rules=anchors.map(a=>({...a,rule:aqExplicitRule(a.quote)})).filter(a=>a.rule);
   const outcomesBySubject=new Map();
   for(const a of rules){if(!outcomesBySubject.has(a.rule.subject))outcomesBySubject.set(a.rule.subject,new Set());outcomesBySubject.get(a.rule.subject).add(a.rule.outcome);}
@@ -7956,7 +7971,7 @@ function aqEvidenceChecks(st,it) {
     const rule=aqExplicitRule(a.quote);
     if(rule&&outcomesBySubject.get(rule.subject).size===1&&!linked.some(c=>c.expected.some(line=>{const e=aqExplicitRule(line);return e&&e.subject===rule.subject&&e.outcome===rule.outcome;})))add('evidence.link',a.id+' · '+a.quote+' · linked cases '+[...new Set(linked.map(c=>c.id))].join(', ')+' lack a matching explicit expected outcome');
   }
-  for(const v of st.coverage||[])if(!v.from.trim())add('evidence.source','Coverage item has no source: '+v.item);
+  for(const v of st.coverage||[]){if(!v.from.trim())add('evidence.source','Coverage item has no source: '+v.item);else if(!aqResolveSource(v.from,sources))add('evidence.source','Unknown, ambiguous or out-of-range source reference: '+v.from+' · '+v.item);}
   for(const c of st.cases)if(!c.baComment && c.expected.some(x=>/<[^>]+>/.test(x)))add('evidence.question','Expected contains an unresolved placeholder; ask BA/PO in baComment',c.id);
   const columns=new Map(st.matrix.groups.flatMap(g=>g.params.flatMap(p=>p.values.map(v=>[v.key,aqLocation(g.title+' '+p.name+' '+v.label)]))));
   for(const c of st.cases){

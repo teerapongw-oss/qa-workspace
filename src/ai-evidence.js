@@ -16,9 +16,24 @@ function aqAnchors(it) {
   }
   return out;
 }
-function aqSourceMatch(from, a) {
-  const f=aqFold(from), name=aqFold(a.name);
-  return f===name || f===aqFold(a.sourceId) || f===aqFold(a.id) || f.startsWith(name+' —') || f.startsWith(name+' :');
+// Use one source-reference resolver for explicit anchors and file-level coverage.
+// Never let a substring or an ambiguous filename stand in for a different document.
+function aqResolveSource(from, sources) {
+  const f=aqFold(from).replace(/^\[|\]$/g,'').trim();
+  if(!f)return null;
+  const id=f.match(/^(s[1-9]\d*)(?::l([1-9]\d*))?$/);
+  if(id){
+    const src=sources.find(s=>aqFold(s.id)===id[1]);
+    if(!src)return null;
+    if(id[2]&&(!Number.isSafeInteger(+id[2])||+id[2]>src.text.split(/\r?\n/).length))return null;
+    return {id:src.id,line:id[2]?+id[2]:null};
+  }
+  const direct=sources.filter(s=>aqFold(s.name)===f);
+  if(direct.length)return direct.length===1?{id:direct[0].id,line:null}:null;
+  const name=f.replace(/^(api spec|user story|spec \/ design|other[^—]*|อื่น ๆ[^—]*)\s*—\s*/, '').replace(/^pdf:\s*/, '');
+  const exact=sources.filter(s=>aqFold(s.name)===name);
+  const matches=exact.length?exact:sources.filter(s=>{const n=aqFold(s.name);return n&&(name.startsWith(n+' —')||name.startsWith(n+' :'));});
+  return matches.length===1?{id:matches[0].id,line:null}:null;
 }
 function aqAnchorMatch(item,a) {
   const v=aqFold(item), id=aqFold(a.id);
@@ -51,9 +66,8 @@ function aqExpectedLocation(line) {
 function aqEvidenceChecks(st,it) {
   const out=[], add=(code,detail,id)=>out.push({lvl:'err',code,story:st.key,id,detail});
   const anchors=aqAnchors(it), byId=new Map(st.cases.map(c=>[c.id,c]));
-  const {sources}=aqSources(it), names=new Map();
-  for(const src of sources){const name=aqFold(src.name);names.set(name,(names.get(name)||0)+1);}
-  const sourceMatch=(from,a)=>aqSourceMatch(from,a)&&(!(names.get(aqFold(a.name))>1)||[a.id,a.sourceId].map(aqFold).includes(aqFold(from)));
+  const {sources}=aqSources(it);
+  const sourceMatch=(from,a)=>{const ref=aqResolveSource(from,sources);return ref&&ref.id===a.sourceId&&(ref.line===null||a.id===ref.id+':L'+ref.line);};
   const rules=anchors.map(a=>({...a,rule:aqExplicitRule(a.quote)})).filter(a=>a.rule);
   const outcomesBySubject=new Map();
   for(const a of rules){if(!outcomesBySubject.has(a.rule.subject))outcomesBySubject.set(a.rule.subject,new Set());outcomesBySubject.get(a.rule.subject).add(a.rule.outcome);}
@@ -64,7 +78,7 @@ function aqEvidenceChecks(st,it) {
     const rule=aqExplicitRule(a.quote);
     if(rule&&outcomesBySubject.get(rule.subject).size===1&&!linked.some(c=>c.expected.some(line=>{const e=aqExplicitRule(line);return e&&e.subject===rule.subject&&e.outcome===rule.outcome;})))add('evidence.link',a.id+' · '+a.quote+' · linked cases '+[...new Set(linked.map(c=>c.id))].join(', ')+' lack a matching explicit expected outcome');
   }
-  for(const v of st.coverage||[])if(!v.from.trim())add('evidence.source','Coverage item has no source: '+v.item);
+  for(const v of st.coverage||[]){if(!v.from.trim())add('evidence.source','Coverage item has no source: '+v.item);else if(!aqResolveSource(v.from,sources))add('evidence.source','Unknown, ambiguous or out-of-range source reference: '+v.from+' · '+v.item);}
   for(const c of st.cases)if(!c.baComment && c.expected.some(x=>/<[^>]+>/.test(x)))add('evidence.question','Expected contains an unresolved placeholder; ask BA/PO in baComment',c.id);
   const columns=new Map(st.matrix.groups.flatMap(g=>g.params.flatMap(p=>p.values.map(v=>[v.key,aqLocation(g.title+' '+p.name+' '+v.label)]))));
   for(const c of st.cases){
