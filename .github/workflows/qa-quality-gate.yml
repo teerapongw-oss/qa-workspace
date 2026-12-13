@@ -30,6 +30,7 @@ jobs:
       - run: python tests/qa_evidence_review.py
       - run: python tests/qa_quality_evidence_hardening.py
       - run: python tests/qa_source_reference_parity.py
+      - run: python tests/qa_deep_repair_regression.py
       - run: python tests/qa_smart_update.py
       - run: python tests/qa_exotic_retest.py --recalc
       - run: python tests/qa_cross_workflow_retest.py --recalc
