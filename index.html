@@ -2184,6 +2184,15 @@ function gRecheck2() { G.c2 = gApply(G.c2src, G.diff); G.f2 = gValidate(G.c2, gB
 /* the first answer: read, checked; ok when there is no ❌ (then the review request is ready) */
 function gSimpleFindings(fs){return gToFix(fs).filter(f=>f.code!=='matrix.empty');}
 function gKnownReviewIssues(batch){const out=[];for(const it of batch){const a=aqSnapshot(it.key,'first');if(!a)continue;const r=AQ.records.get(it.key+'|first');if(r&&r.sig===a.sig&&(r.report||r.error)){const blockers=aqOptionalReviewBlockers(a,r);if(blockers.length)out.push({key:it.key,findings:r.report?.findings||[],blockers,report:r.report});}}return out;}
+// Draft export may contain unresolved business evidence, never damaged workbook structure.
+function gDraftFatal(fs){return gErrs(fs).filter(f=>!(/^(evidence\.|ac\.none$|num\.unknown$)/.test(f.code)));}
+function gDraftFirstPlan(){
+  const batch=gBatches()[G.bi]||[];
+  if(G.firstReading||!G.c1||!batch.length)return {batch,findings:[],fatal:[{code:'json.shape',lvl:'err'}]};
+  const findings=G.f1.slice();
+  for(const f of gValidate(gClone(G.c1),batch,{}))if(!findings.some(x=>JSON.stringify(x)===JSON.stringify(f)))findings.push(f);
+  return {batch,findings,fatal:gDraftFatal(findings)};
+}
 function gAcceptFirst(){if(G.firstReading)return;const b=gBatches()[G.bi]||[];if(!G.c1)return;G.f1=[...gValidate(G.c1,b,{}),...G.f1.filter(f=>f.code.startsWith('repair.'))];if(gSimpleFindings(G.f1).length||gKnownReviewIssues(b).length){renderStep6();return;}G.c2=gClone(G.c1);G.f2=G.f1.slice();G.diff=[];gAccept();}
 function gTake1(raw) {
   const batch = gBatches()[G.bi]; G.firstError='';G.approved=false;G.raw1 = raw; G.p2 = ''; G.raw2 = ''; G.c2 = null; G.f2 = []; G.diff = [];
@@ -2568,10 +2577,10 @@ function gViewBatch() {
   if(G.firstReading){kids.push(h('p',{role:'status',text:L('Reading and validating the new answer…','กำลังอ่านและตรวจคำตอบใหม่…')}));return kids;}
   if(G.firstError&&!G.c1)kids.push(h('section',{class:'aq-panel',id:'g6RepairArea',role:'alert'},h('p',{class:'g6-note bad',text:G.firstError}),gBtn('g6Repair1',L('Copy repair prompt','คัดลอก Repair Prompt'),()=>gCopyRepair(gFixForChat([],['IMPORT ERROR: '+G.firstError]))),gBtn('g6DownloadFix',L('Download repair prompt','ดาวน์โหลด Repair Prompt'),()=>aqDownload('answer-repair-request.txt',gFixForChat([],['IMPORT ERROR: '+G.firstError])),'ghost')));
   if (G.c1) {
-    const fixes=gSimpleFindings(G.f1), semantic=gKnownReviewIssues(batch), needs=fixes.length||semantic.length;
+    const fixes=gSimpleFindings(G.f1), semantic=gKnownReviewIssues(batch), needs=fixes.length||semantic.length, draftPlan=gDraftFirstPlan();
     const sourceGaps=batch.flatMap(it=>{const x=aqSources(it);return [...x.sources.filter(q=>!q.complete).map(q=>q.name+': '+q.reason),...x.gaps.map(q=>q.name+': '+q.reason)];});
     const stats=G.c1.stories.reduce((a,st)=>{a[0]+=st.cases.length;for(const c of st.cases){a[1]+=c.expected.length;a[2]+=aqMarkRefs(c).length;}return a;},[0,0,0]);
-    kids.push(h('section',{class:'aq-panel',id:'g6LocalValidation'},h('h3',{text:L('② Web validation','② ผลตรวจอัตโนมัติ')}),h('p',{id:'g6ValidationStatus',role:'status',class:'g6-note '+(needs?'bad':'ok'),text:needs?L('FAIL — repair and import the replacement above','ไม่ผ่าน — ให้ AI แก้แล้ว Import ไฟล์ใหม่ในช่องเดิม'):L('PASS — structural and limited evidence checks only; business content NOT verified','ผ่านการตรวจโครงสร้างและหลักฐานบางส่วน — ยังไม่ยืนยันเนื้อหาทางธุรกิจ')}),h('p',{class:'hint',text:stats[0]+' cases · '+stats[1]+' checkpoints · '+stats[2]+' TCM marks'}),gFindList(G.f1,'g6f1')));
+    kids.push(h('section',{class:'aq-panel',id:'g6LocalValidation'},h('h3',{text:L('② Web validation','② ผลตรวจอัตโนมัติ')}),h('p',{id:'g6ValidationStatus',role:'status',class:'g6-note '+(needs?'bad':'ok'),text:needs?(draftPlan.fatal.length?L('FAIL — structural errors: repair and import the replacement above','ไม่ผ่าน — โครงสร้างผิด ให้ AI แก้แล้ว Import ไฟล์ใหม่ในช่องเดิม'):L('FAIL — approval blocked; draft export available below','ไม่ผ่าน — ยังรับรองไม่ได้ แต่ Export Draft ได้ด้านล่าง')):L('PASS — structural and limited evidence checks only; business content NOT verified','ผ่านการตรวจโครงสร้างและหลักฐานบางส่วน — ยังไม่ยืนยันเนื้อหาทางธุรกิจ')}),h('p',{class:'hint',text:stats[0]+' cases · '+stats[1]+' checkpoints · '+stats[2]+' TCM marks'}),gFindList(G.f1,'g6f1')));
     for(const st of G.c1.stories){const diff=aqDiffPanel(st);if(diff)kids.push(diff);}
     for(const it of batch){const st=G.c1.stories.find(x=>x.key===it.key.toUpperCase()), anchors=aqAnchors(it);if(st&&anchors.length){const missing=G.f1.filter(x=>x.story===st.key&&['evidence.anchor','evidence.link'].includes(x.code)).length;kids.push(h('details',{class:'aq-panel'},h('summary',{text:L('Explicit source coverage','Coverage ที่ตรวจจากต้นฉบับ')+' · '+st.key+' · '+(anchors.length-missing)+' / '+anchors.length}),h('p',{class:'hint',text:L('Only explicit anchors detected by the web. This is not full semantic coverage.','นับเฉพาะข้อที่เว็บตรวจจับได้ ไม่ใช่ Coverage ของเนื้อหาทั้งหมด')}),...anchors.slice(0,50).map(a=>h('p',{class:'hint',text:a.id+' · '+a.name+' · '+a.quote})),anchors.length>50?h('p',{text:L('Additional anchors are included in the full prompt.','ข้ออื่นอยู่ใน Prompt ฉบับเต็ม')}):null));}}
     if(sourceGaps.length)kids.push(h('details',{class:'g6-note',open:''},h('summary',{text:L('Source completeness needs review','ต้องตรวจความครบถ้วนของ Source')}),h('ul',{},...sourceGaps.map(x=>h('li',{text:x}))),h('p',{text:L('Attach missing originals to the AI; the web cannot verify unreadable evidence.','แนบต้นฉบับที่ขาดให้ AI เว็บยืนยันหลักฐานที่อ่านไม่ได้ไม่ได้')})));
@@ -2582,6 +2591,9 @@ function gViewBatch() {
     kids.push(gBtn('g6AuditMetadata',L('Download session validation summary','ดาวน์โหลดสรุปการตรวจใน Session'),()=>aqDownload('qa-validation-summary.json',aqSessionAudit(batch)),'ghost'));
     if(!gErrs(G.f1).length)kids.push(h('details',{id:'g6AdvancedReview'},h('summary',{text:L('Advanced: independent evidence review (optional)','ขั้นสูง: ตรวจหลักฐานแยก (ไม่บังคับ)')}),...G.c1.stories.map(st=>aqPanel(st.key,'first'))));
     if(!needs){const ab=gBtn('g6Accept',L('Continue to human review','ไปตรวจและรับรองเคส'),gAcceptFirst);kids.push(h('div',{class:'row'},ab));}
+    const draftBtn=gBtn('g6FirstDraft',L('Export Draft Excel — current batch','Export Draft Excel — ชุดปัจจุบัน'),gExportFirstDraft,'ghost');
+    draftBtn.disabled=!!draftPlan.fatal.length||G.exporting;
+    kids.push(h('section',{class:'aq-panel'},h('h3',{text:L('Export without approval','ส่งออกฉบับร่างโดยไม่ต้องรับรอง')}),h('p',{class:'hint',text:L('Current batch only: ','เฉพาะ Story ในชุดปัจจุบัน: ')+batch.map(x=>x.key).join(', ')+L('. Unresolved validation is recorded in the workbook. Continue repairing the same answer afterwards.',' บันทึกข้อที่ไม่ผ่านไว้ใน Excel และกลับมาแก้คำตอบเดิมต่อได้')}),draftBtn,draftPlan.fatal.length?h('p',{class:'g6-note bad',text:L('Draft blocked by structural errors: ','ยัง Export Draft ไม่ได้เพราะโครงสร้างผิด: ')+draftPlan.fatal.map(gFindText).join(' | ')}):null,h('div',{id:'g6FirstDraftMsg',role:'status','aria-live':'polite'})));
   }
 
   return kids;
@@ -2870,13 +2882,13 @@ const G_LABEL = 'Draft (auto)'; /* a neutral label: the file never says which AI
 const gNumbered = (lines) => lines.map((t, i) => (/^\s*\d+\s*[.)]\s/.test(t) ? t : (i + 1) + '. ' + t)).join('\n');
 const gRemark = (c) => (c.inferred && !/^inferred/i.test(c.source) ? 'Inferred' + (c.source ? ' — ' + c.source : '') : c.source);
 /* one Story → the rows the writer expects (the standard 18-value row, the marks of the Matrix by column, yellow for what was inferred) */
-function gStoryRows(k, pad) {
-  const d = G.done.get(k), cases = gIncluded(k); if (!d || !cases.length) return null;
+function gStoryRows(k, pad, candidate=null, draft=false) {
+  const d = candidate || G.done.get(k), cases = candidate ? candidate.cases : gIncluded(k); if (!d || !cases.length) return null;
   const spec = gWithMatrix() ? d.matrix : { groups: [] }, lay = matrixLayout(spec);
   const out = cases.map((c, i) => {
     const v = new Array(18).fill('');
     v[0] = gCaseId(k, i + 1, cases.length); v[1] = c.description; v[2] = c.preconditionData.join('\n'); v[3] = gNumbered(c.steps); v[4] = c.expected.join('\n');
-    v[7] = 'Not Start'; v[9] = c.priority; v[10] = c.validateVerify; v[12] = c.positiveNegative; v[13] = c.errorHandling; v[16] = gRemark(c); v[17] = c.baComment;
+    v[7] = 'Not Start'; v[9] = c.priority; v[10] = c.validateVerify; v[12] = c.positiveNegative; v[13] = c.errorHandling; v[16] = gRemark(c) + (draft ? ' | DRAFT — NOT VALIDATED' : ''); v[17] = c.baComment;
     const cov = new Map(); if (gWithMatrix()) Object.keys(c.matrix).forEach((m) => { const col = lay.map.get(m); if (col != null && !!gMark(c.matrix[m])) cov.set(col, c.matrix[m]); });
     return { v, cov, hl: !!c.inferred };
   });
@@ -2885,7 +2897,7 @@ function gStoryRows(k, pad) {
 /* the blocks of step 4, each Story that has approved cases carries them; a Story without cases keeps its blank sheet */
 function gBlocks(pad, draft=false) {
   return chosen().map((b) => ({ name: b.name, rows: b.rows.map((r) => {
-    const dk = [...G.done.keys()].find((x) => x.toUpperCase() === r.key.toUpperCase()), g = dk ? gStoryRows(dk, pad) : null;
+    const dk = [...G.done.keys()].find((x) => x.toUpperCase() === r.key.toUpperCase()), g = dk ? gStoryRows(dk, pad, null, draft===true) : null;
     if (!g) return r;
     return Object.assign({}, r, { cases: g.cases, generated: true, matrixSpec: g.matrixSpec, total: g.total, counts: STAT.map((s) => (s[0] === 'Not Start' ? g.total : 0)), remark: draft==='local'?'WEB + HUMAN REVIEW — AI CONTENT NOT INDEPENDENTLY VALIDATED':draft ? 'DRAFT — NOT VALIDATED' : G_LABEL });
   }) }));
@@ -2896,35 +2908,76 @@ function gSelfCheck(res, blocks, pad) {
   blocks.forEach((b) => b.rows.forEach((r) => { const K = r.key.toUpperCase(); if (!r.generated || seen.has(K)) return; seen.add(K); [1, r.cases.length].forEach((n) => { const id = gCaseId(r.key, n, r.cases.length); if (!xml.includes(id)) bad.push(id); }); }));
   return bad;
 }
+// The imported candidate is exported without changing G.done, approval, exclusions or repair state.
+function gDraftReport(items, stories, findings, reviewIssues=[]){
+  const rows=[];
+  for(const it of items){
+    const st=stories.find(x=>x.key.toUpperCase()===it.key.toUpperCase());
+    if(!st)continue;
+    const mapId=id=>{const i=st.cases.findIndex(c=>c.id===id);return i<0?'':gCaseId(it.key,i+1,st.cases.length);};
+    rows.push([it.key,'','','DRAFT','NOT VALIDATED','Unapproved draft; do not use as an approved test baseline.']);
+    for(const f of findings.filter(x=>!x.story||x.story.toUpperCase()===it.key.toUpperCase()))rows.push([it.key,f.id||'',mapId(f.id),f.lvl||'warn',f.code,gFindText(f)]);
+    const sources=aqSources(it);
+    for(const q of [...sources.sources.filter(x=>!x.complete),...sources.gaps])rows.push([it.key,'','','warn','source.incomplete',q.name+': '+q.reason]);
+    for(const r of reviewIssues.filter(x=>x.key===it.key)){
+      for(const b of r.blockers||[])rows.push([it.key,'','','review','independent.review',b]);
+      for(const f of r.findings||[])rows.push([it.key,(f.caseIds||[]).join(', '),(f.caseIds||[]).map(mapId).filter(Boolean).join(', '),f.severity||'review',f.type||'independent.finding',f.message||'']);
+    }
+  }
+  return rows;
+}
+async function gExportFirstDraft(){
+  if(G.exporting)return;
+  const msg=(k,t)=>setMsg('#g6FirstDraftMsg',k,()=>t), plan=gDraftFirstPlan();
+  if(plan.fatal.length||gUnavailable()||S.tplSetup){msg('bad',L('Draft blocked: invalid structure or workspace settings.','ยัง Export Draft ไม่ได้: โครงสร้างหรือการตั้งค่าไม่ถูกต้อง'));return;}
+  if(S.source==='jira'&&S.pulledSig!=null&&S.pulledSig!==sprintSig()){msg('bad',L('Pull User Stories again after the selection changed.','กรุณาดึง User Stories ใหม่หลังเปลี่ยนตัวเลือก'));return;}
+  const stories=G.c1.stories, byKey=new Map(stories.map(st=>[st.key.toUpperCase(),st])), pad=buildOpts().pad, plats=getPlats();
+  const keys=new Set(plan.batch.map(it=>it.key.toUpperCase()));
+  const blocks=chosen().map(b=>({...b,rows:b.rows.filter(r=>keys.has(r.key.toUpperCase())).map(r=>{const st=byKey.get(r.key.toUpperCase()),g=gStoryRows(r.key,pad,st,true);return {...r,cases:g.cases,generated:true,matrixSpec:g.matrixSpec,total:g.total,counts:STAT.map(s=>s[0]==='Not Start'?g.total:0),remark:'DRAFT — NOT VALIDATED'};})})).filter(b=>b.rows.length);
+  if(new Set(blocks.flatMap(b=>b.rows.map(r=>r.key.toUpperCase()))).size!==keys.size){msg('bad',L('Story selection changed. Re-import the answer.','Story ที่เลือกเปลี่ยนแล้ว กรุณานำเข้าคำตอบใหม่'));return;}
+  const analysis=stories.filter(st=>st.understanding).map(st=>({key:st.key,summary:(plan.batch.find(it=>it.key.toUpperCase()===st.key)||{}).summary||'',u:st.understanding}));
+  const validationFindings=gDraftReport(plan.batch,stories,plan.findings,gKnownReviewIssues(plan.batch));
+  const filename='DRAFT-NOT-VALIDATED-'+plan.batch.map(it=>it.key).join('-')+'.xlsx';
+  const button=$('#g6FirstDraft');G.exporting=true;if(button)button.disabled=true;
+  try{
+    const res=buildWorkbook(blocks,Object.assign(buildOpts(),{meta:null,combo:new Map(),platforms:plats,team:S.tt,sum:ovOn()?'overview':'',project:S.project?{key:S.project.key,name:S.project.name||''}:null,analysis,validationFindings}));
+    const bad=selfCheck(res).concat(gSelfCheck(res,blocks,pad));if(bad.length)throw new Error(bad.join(', '));
+    if(S.dl)await S.dl.save({filename,data:res.bytes.slice().buffer});else browserSave(filename,res.bytes);
+    msg('ok',filename+L(' — draft saved; validation findings are in the Validation findings sheet. Repair state is unchanged.',' — ส่งออกฉบับร่างแล้ว ดูข้อที่ไม่ผ่านใน Sheet Validation findings และแก้คำตอบต่อได้'));
+  }catch(e){msg('bad',L('Draft not saved: ','บันทึก Draft ไม่สำเร็จ: ')+e.message);}finally{G.exporting=false;if(button&&button.isConnected)button.disabled=false;}
+}
 async function gExport(draft=false) {
   if (G.exporting) return; const msg = (k, t) => setMsg('#s6msg', k, t);
-  if (!G.approved) { needInput('#s6msg', $('#g6Approve').closest('.g6-ok') || '#g6Approve', () => L('Not created: tick the box to confirm you checked the cases yourself.', 'ยังไม่ได้สร้าง: ติ๊กช่องยืนยันว่าตรวจเคสเองแล้ว')); return; }
+  if (draft!==true && !G.approved) { needInput('#s6msg', $('#g6Approve').closest('.g6-ok') || '#g6Approve', () => L('Not created: tick the box to confirm you checked the cases yourself.', 'ยังไม่ได้สร้าง: ติ๊กช่องยืนยันว่าตรวจเคสเองแล้ว')); return; }
   const un = gUnavailable(); if (un) { msg('bad', () => L('Not created: this step is not available with the choices made in the earlier steps.', 'ยังไม่ได้สร้าง: ขั้นนี้ใช้ไม่ได้กับตัวเลือกที่เลือกไว้ในขั้นก่อนหน้า')); return; }
   if (S.tplSetup) { msg('bad', () => L('Not created: the team template you are setting up is not saved yet (step 5).', 'ยังไม่ได้สร้าง: template ของทีมที่กำลังตั้งค่ายังไม่ได้บันทึก (ขั้นที่ 5)')); return; }
   if (S.source === 'jira' && S.pulledSig != null && S.pulledSig !== sprintSig()) { msg('bad', () => L('The selection in step 3 changed after these Stories were pulled, so the file would not match it. Click “Pull User Stories” first.', 'สิ่งที่เลือกในขั้นที่ 3 เปลี่ยนหลังดึง Story ชุดนี้ ไฟล์จะไม่ตรงกับสิ่งที่เลือก กด “ดึง User Stories” ก่อน')); return; }
   const c = chosen(); if (!c.length) { msg('bad', NONE_MSG); return; }
-  const incomplete = G.items.filter(it => !G.done.has(it.key) || !gIncluded(it.key).length || (G.done.get(it.key).problems || []).some(f => /^(json\.|story\.|case\.none|case\.dupid|matrix\.)/.test(f.code)) || gIncluded(it.key).some(c => !c.id || !c.description || !c.steps.length || !c.expected.length || !c.priority || !c.positiveNegative || !c.validateVerify || !c.errorHandling));
+  const incomplete = G.items.filter(it => !G.done.has(it.key) || !gIncluded(it.key).length || (draft===true?gDraftFatal(G.done.get(it.key).problems||[]).length>0:(G.done.get(it.key).problems || []).some(f => /^(json\.|story\.|case\.none|case\.dupid|matrix\.)/.test(f.code))) || gIncluded(it.key).some(c => !c.id || !c.description || !c.steps.length || !c.expected.length || !c.priority || !c.positiveNegative || !c.validateVerify || !c.errorHandling));
   if (incomplete.length) { msg('bad', () => L('Export blocked: missing or invalid Stories: ', 'ยังไม่ส่งออก: Story ขาดหรือไม่สมบูรณ์: ') + incomplete.map(it=>it.key).join(', ')); return; }
   if(draft==='local'){const blockers=aqSimpleFinalGate();if(blockers.length){msg('bad',()=>L('Web validation blocked export: ','เว็บตรวจไม่ผ่าน: ')+blockers.join(' | '));return;}}
   if(!draft){const blockers=aqGate();if(blockers.length){msg('bad',()=>L('Quality Gate blocked export: ','Quality Gate ไม่อนุญาต Export: ')+blockers.join(' | '));return;}}
-  const structural=gKeys().flatMap(k=>{const snap=aqSnapshot(k);return gErrs(gValidate(gNormalize({stories:[snap.payload.story]}),[gItemOf(k)],{})).map(gFindText);});if(structural.length){msg('bad',()=>L('Export blocked: invalid checkpoints or structure: ','Export ไม่ได้: Checkpoint หรือโครงสร้างผิด: ')+structural.join(' | '));return;}
+  const structural=gKeys().flatMap(k=>{const snap=aqSnapshot(k),fs=gValidate(gNormalize({stories:[snap.payload.story]}),[gItemOf(k)],{});return (draft===true?gDraftFatal(fs):gErrs(fs)).map(gFindText);});if(structural.length){msg('bad',()=>L('Export blocked: invalid checkpoints or structure: ','Export ไม่ได้: Checkpoint หรือโครงสร้างผิด: ')+structural.join(' | '));return;}
   const total = gKeys().reduce((n, k) => n + gIncluded(k).length, 0); if (!total) { msg('bad', () => L('Not created: no case is included.', 'ยังไม่ได้สร้าง: ไม่มีเคสที่รวมไว้')); return; }
   const inp = $('#g6fname'), r = fnameCheck(inp.value); if (!r.ok) { setInvalid('#g6fname', true); const e = $('#g6fnameMsg'); if (e) { e.textContent = r.text; e.className = 'field-msg bad'; } inp.focus(); return; }
   setInvalid('#g6fname', false); const fe = $('#g6fnameMsg'); if (fe) { fe.textContent = ''; fe.className = 'field-msg'; }
   $('#fname').value = inp.value;
-  const pad = buildOpts().pad, blocks = gBlocks(pad,draft), plats = getPlats(), meta = S.source === 'jira' && S.project ? makeMeta(blocks, new Map(), plats) : null;
+  const pad = buildOpts().pad, blocks = gBlocks(pad,draft), plats = getPlats(), meta = draft!==true && S.source === 'jira' && S.project ? makeMeta(blocks, new Map(), plats) : null;
   G.exporting = true; $('#g6Export').disabled = true;
   try {
     const analysis = gKeys().map((k) => ({ key: k, summary: (gItemOf(k) || {}).summary || '', u: G.done.get(k).understanding })).filter((x) => x.u);
-    const res = buildWorkbook(blocks, Object.assign(buildOpts(), { meta, combo: new Map(), platforms: plats, team: S.tt, sum: ovOn() ? 'overview' : '', project: S.project ? { key: S.project.key, name: S.project.name || '' } : null, analysis }));
+    const draftStories=draft===true?gKeys().map(k=>aqSnapshot(k).payload.story):[];
+    const validationFindings=draft===true?gDraftReport(G.items,draftStories,draftStories.flatMap(st=>[...gValidate(gNormalize({stories:[st]}),[gItemOf(st.key)],{}),...(G.done.get(st.key).problems||[]),...(G.done.get(st.key).notes||[])]),G.items.flatMap(it=>{const snap=aqSnapshot(it.key),r=AQ.records.get(it.key+'|final');return r&&r.sig===snap.sig?[{key:it.key,blockers:aqOptionalReviewBlockers(snap,r),findings:r.report?.findings||[]}]:[];})):null;
+    const res = buildWorkbook(blocks, Object.assign(buildOpts(), { meta, combo: new Map(), platforms: plats, team: S.tt, sum: ovOn() ? 'overview' : '', project: S.project ? { key: S.project.key, name: S.project.name || '' } : null, analysis, validationFindings }));
     const bad = selfCheck(res).concat(gSelfCheck(res, blocks, pad).map((x) => 'case ' + x));
     if (bad.length) { const dd = bad.join(', '); msg('bad', () => L('The file is incomplete (' + dd + ') — it was not delivered', 'ไฟล์ไม่สมบูรณ์ (' + dd + ') — ไม่ได้ส่งไฟล์ออก')); return; }
     const filename = draft===true ? 'DRAFT-NOT-VALIDATED-'+r.name : r.name, inf = gKeys().reduce((n, k) => n + gIncluded(k).filter((x) => x.inferred).length, 0), st = res.stats;
     try { if (S.dl) await S.dl.save({ filename, data: res.bytes.slice().buffer }); else browserSave(filename, res.bytes); }
     catch (e) { const code = e && e.code; msg('bad', () => ({ declined: L('You cancelled the save — the file was not saved', 'คุณยกเลิกการบันทึก — ไฟล์ไม่ได้ถูกบันทึก'), host_unavailable: L('This app cannot save files — open this page in a browser on your computer', 'แอปนี้บันทึกไฟล์ไม่ได้ — เปิดหน้านี้ในเบราว์เซอร์บนคอมพิวเตอร์') })[code] || L('The file could not be saved: ', 'บันทึกไฟล์ไม่ได้: ') + ((e && e.message) || '')); return; }
-    gKeptForget(gKeys()); /* made into a file: nothing of these Stories stays in the browser */
+    if(draft!==true){gKeptForget(gKeys()); /* approved export only */
     if (meta) remember(meta, filename);
-    S.madeSig = S.aiMadeSig = madeSig(); markCurrent();
+    S.madeSig = S.aiMadeSig = madeSig(); markCurrent();}
+    if(draft===true){msg('ok',()=>filename+L(' — unapproved draft saved. Review Validation findings before using these cases.',' — ส่งออกฉบับร่างที่ยังไม่ได้รับรองแล้ว กรุณาตรวจ Sheet Validation findings ก่อนใช้เคส'));return;}
     msg('ok', () => L(filename + ' was created and passed to your browser to save (usually to your Downloads folder) — ' + pl(total, 'case', 'cases') + ' in ' + pl(gKeys().length, 'Story sheet', 'Story sheets') + ' · every Remark starts with its source' + (inf ? ' · ' + pl(inf, 'Inferred case', 'Inferred cases') + ' in yellow: confirm each with the BA' : '') + '\nThese are drafts (' + G_LABEL + '): the file has not been opened in Excel here — open it once in Excel or Google Sheets and read the cases before the team starts\nNext: upload it to the team folder as a NEW file', filename + ' ถูกสร้างและส่งให้เบราว์เซอร์บันทึกแล้ว (ปกติจะอยู่ในโฟลเดอร์ Downloads) — ' + total + ' เคส ใน ' + gKeys().length + ' sheet · Remark ทุกเคสขึ้นต้นด้วยที่มา' + (inf ? ' · ' + inf + ' เคส Inferred สีเหลือง: ให้ BA ยืนยันทีละเคส' : '') + '\nเป็นฉบับร่าง (' + G_LABEL + '): เว็บนี้ยังไม่ได้เปิดไฟล์ใน Excel — เปิดใน Excel หรือ Google Sheets อ่านเคสสักรอบก่อนทีมเริ่มใช้\nถัดไป: อัปโหลดไปโฟลเดอร์ของทีมเป็นไฟล์ใหม่'));
   } finally { G.exporting = false; const b = $('#g6Export'); if (b) b.disabled = false; }
 }
@@ -4323,7 +4376,15 @@ function buildWorkbook(blocks, opt) {
     const k = x.key.toUpperCase(); if (seenKey.has(k)) return; seenKey.add(k); tickets.push(ticketSheet(sb, x.key, x.summary, opt.pad, x.cases && x.generated ? { cases: x.cases, generated: true, matrixSpec: x.matrixSpec || null, matrix: matrixFor(PL) && !!x.matrixSpec, team: TM, platforms: PL } : x.cases ? { cases: x.cases } : { platforms: PL, matrix: matrixFor(PL), team: TM }));
   }));
   const notes = opt.analysis && opt.analysis.length ? analysisSheets(sb, opt.analysis) : [];
-  const sheets = (lead ? [lead] : []).concat([sm], platTabs, [ix], notes, tickets);
+  const validation = [];
+  if(opt.validationFindings&&opt.validationFindings.length){
+    const v=new Sheet('Validation findings','C2410C'), head=sb.get({b:true,color:'FFFFFF',fill:'9A3412',wrap:true}), cell=sb.get({wrap:true,v:'top'});
+    v.freeze=1;v.cols=[16,22,32,15,28,90];
+    ['Story','Original case ID','Excel case ID','Severity','Finding code','DRAFT — NOT VALIDATED / Finding'].forEach((x,i)=>v.set(1,i,{v:x,s:head}));
+    opt.validationFindings.forEach((row,i)=>row.forEach((x,j)=>v.set(i+2,j,{v:String(x??'').slice(0,32767),s:cell})));
+    validation.push(v);
+  }
+  const sheets = (lead ? [lead] : []).concat([sm], platTabs, [ix], notes, tickets, validation);
   /* a file made from Jira remembers where it came from (very hidden sheet), so it can be updated later without exporting a new file */
   const meta = opt.meta ? metaSheet(opt.meta) : null; if (meta) sheets.push(meta);
   const files = [
@@ -4334,7 +4395,7 @@ function buildWorkbook(blocks, opt) {
   ];
   sheets.forEach((s, i) => { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: s.xml() }); if (s.urls.length) files.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: s.relsXml() }); });
   files.push({ name: 'xl/styles.xml', data: sb.xml(kit.dxfs) });
-  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, combined, platforms: PL, extra: platTabs.length + notes.length, overview: !!ov, team: !!tsb, lead: lead ? 1 : 0, firstId: blocks.length && blocks[0].rows.length ? tcId(blocks[0].rows[0].key, 1, opt.pad) : '' } };
+  return { bytes: zipStore(files), files, stats: { sheets: sheets.filter((s) => s !== meta).map((s) => s.name), meta: !!meta, indexRows: ix.rows.size, summaryRows: sm.rows.size, formulas: sm.fx, stories: blocks.reduce((a, b) => a + b.rows.length, 0), unique: tickets.length, casesPerStory: 1, blocks: blocks.length, combined, platforms: PL, extra: platTabs.length + notes.length + validation.length, overview: !!ov, team: !!tsb, lead: lead ? 1 : 0, firstId: blocks.length && blocks[0].rows.length ? tcId(blocks[0].rows[0].key, 1, opt.pad) : '' } };
 }
 /* ---------------- "Update a file you exported before" ----------------
    The file the team already works in is read, the Story titles that changed in Jira are written into it, new Stories get
