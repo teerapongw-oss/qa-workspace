@@ -1,30 +1,79 @@
 #!/usr/bin/env python3
-"""Run with Python + Playwright + openpyxl, Chromium installed. Synthetic data only."""
-import sys, tempfile, threading
+"""Offline UI regression for NBSP-only IDs and live Excel Summary formulas.
+Uses synthetic workbooks only; no Jira or localhost browser access required.
+"""
+import os
+import shutil
+import tempfile
 from pathlib import Path
+
 from openpyxl import Workbook, load_workbook
 from playwright.sync_api import sync_playwright
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import server
+from qa_summary_auto_regression import recalc, read_rows
+
+ROOT = Path(__file__).resolve().parents[1]
+SHEET = 'Confirm_AB-123'
+
 
 def main():
-    srv = server.make_server(None, 0)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
-            d = Path(d); f = d/'input.xlsx'; w = Workbook(); s = w.active; s.title='Confirm_AB-123'
-            s.append(['Test Case ID', 'Description', 'Test Result']); s.append(['\u00a0','', 'Passed'])
-            for i in range(1, 122): s.append([f'TC_{i:03}', 'Synthetic scenario', 'Passed'])
-            w.save(f); browser = p.chromium.launch(); pg=browser.new_page(); pg.goto(f'http://127.0.0.1:{srv.server_address[1]}/')
-            pg.wait_for_selector('#lgSite:visible'); pg.click('#btnNoJira'); pg.check('#jobSum'); pg.set_input_files('#sumFile', str(f)); pg.wait_for_selector('#sumTbl')
-            assert pg.evaluate('S.sumFile.info.sheets.find(x => x.name === "Confirm_AB-123").cases') == 121
-            formula=pg.evaluate('countTestIds("A2:A1048576")'); assert '"<>\u00a0"' in formula and 'CHAR(' not in formula
-            pg.evaluate('''() => { window.__saved = null; window.showSaveFilePicker = async o => ({name:o.suggestedName, createWritable:async()=>({write:async b=>{window.__saved=Array.from(b)}, close:async()=>{}})}); }''')
-            pg.click('#btnSum'); pg.wait_for_selector('#sumMsg .msg.ok'); out=d/'output.xlsx'; out.write_bytes(bytes(pg.evaluate('window.__saved')))
-            c=load_workbook(out, data_only=True)['Summary']; z=load_workbook(out)['Summary']; r=next(r for r in range(1,c.max_row+1) if c.cell(r,1).value=='Confirm_AB-123')
-            assert c.cell(r,13).value == c.cell(r,14).value == 121
-            assert '\u00a0' in z.cell(r,13).value and '\u00a0' in z.cell(r,14).value
-            browser.close(); print('PASS: 121 real IDs; NBSP row excluded from preview, Total and Passed; literal Unicode in saved formulas')
-    finally:
-        srv.shutdown(); srv.server_close()
-if __name__=='__main__': main()
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+        d = Path(tmp)
+        source = d / 'input.xlsx'
+        w = Workbook()
+        s = w.active
+        s.title = SHEET
+        s.append(['Test Case ID', 'Description', 'Test Result'])
+        s.append(['\u00a0', 'Not a test case', 'Passed'])
+        s.append([' \u00a0 ', 'Not a test case', 'Passed'])
+        for i in range(1, 122):
+            s.append([f'TC_{i:03}', 'Synthetic scenario', 'Passed'])
+        w.save(source)
+        w.close()
+        exe = os.environ.get('CHROMIUM_PATH') or shutil.which('chromium')
+        browser = p.chromium.launch(**({'executable_path': exe, 'args': ['--no-sandbox']} if exe else {}))
+        try:
+            pg = browser.new_page(accept_downloads=True)
+            errors = []
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            pg.evaluate('''()=>{const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}})}''')
+            pg.set_content((ROOT/'index.html').read_text(), wait_until='domcontentloaded')
+            pg.wait_for_selector('#q2HomeTitle')
+            pg.locator('.q2-task[data-job=sum]').click()
+            pg.locator('#sumFile').set_input_files(str(source))
+            pg.wait_for_selector('#btnSum')
+            assert pg.evaluate('S.sumFile.info.sheets.find(x=>x.name==="Confirm_AB-123").cases') == 121
+            assert pg.evaluate('sumPlan().sheets.find(x=>x.name==="Confirm_AB-123").cv.total') == 121
+            print('PASS: actual Summary UI import and preview exclude both NBSP-only ID rows', flush=True)
+            pg.evaluate('''()=>{S.dl=null;window.showSaveFilePicker=undefined}''')
+            with pg.expect_download(timeout=15000) as event:
+                pg.locator('#btnSum').click()
+            out = d/'output.xlsx'
+            event.value.save_as(str(out))
+            pg.wait_for_selector('#sumMsg .msg.ok')
+            cached = read_rows(out, 'Summary')[SHEET]
+            assert cached['total'] == cached['Passed'] == 121, cached
+            formulas = load_workbook(out)
+            try:
+                r = next(row for row in formulas['Summary'].iter_rows() if row[0].value == SHEET)
+                assert r[12].data_type == r[13].data_type == 'f'
+                assert formulas[SHEET]['A2'].value == '\u00a0'
+                assert formulas[SHEET]['A3'].value == ' \u00a0 '
+                # Strip cached formula results, then independently recalculate.
+                formulas.calculation.calcMode = 'auto'
+                formulas.calculation.fullCalcOnLoad = True
+                uncached = d/'uncached.xlsx'
+                formulas.save(uncached)
+            finally:
+                formulas.close()
+            recalculated = recalc(uncached, d)
+            assert recalculated is not None, 'LibreOffice is required for the NBSP formula regression'
+            live = read_rows(recalculated, 'Summary')[SHEET]
+            assert live['total'] == live['Passed'] == 121, live
+            assert not errors, errors
+            print('PASS: downloaded XLSX preserves NBSP rows; cached and independently recalculated Total/Passed = 121', flush=True)
+        finally:
+            browser.close()
+
+
+if __name__ == '__main__':
+    main()
