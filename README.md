@@ -358,8 +358,6 @@ Regression: `python tests/qa_quality_evidence_hardening.py` (synthetic Chromium 
 Generation and review prompts label each source with a Story-scoped `SOURCE REFERENCE` ID. Shared sources show the corresponding ID for each Story. IDs remain aligned with the source list even if a source is excluded. Coverage must use that ID (optionally a valid `:L<n>` reference), or an unambiguous exact source name. File-level API-spec coverage and explicit requirement anchors use the same resolver; substring matching, invented IDs and ambiguous names no longer satisfy coverage. This validates reference identity, not the semantic correctness of all cited requirements. Regenerate older prompts if necessary.
 
 Regression: `python tests/qa_source_reference_parity.py` (synthetic source fixtures, browser UI and generated prompts).
-<<<<<<< HEAD
-=======
 
 ### Risk-based AI generation
 
@@ -370,4 +368,3 @@ For a complete API spec with unrelated content, the response may explain the exc
 Normal repair preserves prior case IDs, checkpoints and TCM integrity. To reduce a previously oversized, unaccepted draft, save its answer first if needed, then use **Regenerate scoped cases** and confirm. This starts a fresh request for the current batch without silently deleting accepted batches. The answer schema and Excel export remain unchanged.
 
 Regression: `python tests/qa_risk_based_generation.py` (synthetic browser fixtures; no live AI).
->>>>>>> fix/full-regression-validation

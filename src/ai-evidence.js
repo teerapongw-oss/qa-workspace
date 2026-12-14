@@ -11,11 +11,7 @@ function aqAnchors(it) {
       // Only explicit AC headings and short declarative modal sentences. Other text remains in the source.
       const ac = quote.match(/^AC[\s._\-:#]*0*(\d{1,3})\b/i);
       const modal = quote.length <= 600 && /^[\p{L}]/u.test(quote) && /\b(?:must|shall|required to)\b/i.test(quote);
-<<<<<<< HEAD
-      if (ac || modal || (quote.includes('ต้อง') && aqRuleOutcome(quote))) out.push({id:src.id+':L'+(i+1), sourceId:src.id, name:src.name, quote, ac:ac?Number(ac[1]):null});
-=======
       if (ac || modal || (quote.includes('ต้อง') && aqRuleOutcome(quote))) out.push({id:src.id+':L'+(i+1), sourceId:src.id, slot:src.slot, name:src.name, quote, ac:ac?Number(ac[1]):null});
->>>>>>> fix/full-regression-validation
     });
   }
   return out;
@@ -43,13 +39,6 @@ function aqAnchorMatch(item,a) {
   const v=aqFold(item), id=aqFold(a.id);
   return v===id || (v.startsWith(id) && /^[\s:—–|]/.test(v.slice(id.length))) || v===aqFold(a.quote);
 }
-<<<<<<< HEAD
-function aqRuleOutcome(line) {
-  // Deliberately limited to one explicit subject and positive/negative outcome.
-  const thai=aqFold(line).replace(/^\[cp\d+\]\s*/,'').replace(/^ac[\s._\-:#]*\d+\s*[:.\-]?\s*/,'').match(/^คำขอ(?:ที่)?(ไม่ถูกต้อง|ถูกต้อง|ซ้ำ)\s*(?:ต้องถูก|ถูก|ได้รับการ)(ปฏิเสธ|ยอมรับ)[.!]?$/);
-  if(thai)return {subject:({'ไม่ถูกต้อง':'invalid request','ถูกต้อง':'valid request','ซ้ำ':'duplicate request'})[thai[1]],outcome:thai[2]==='ปฏิเสธ'?'rejected':'accepted'};
-  const m=aqFold(line).replace(/^\[cp\d+\]\s*/,'').replace(/^ac[\s._\-:#]*\d+\s*[:.\-]?\s*/,'').match(/^(?:the\s+)?(invalid request|valid request|duplicate request|duplicate transaction)\s+(?:must be|shall be|is|will be)\s+(accepted|rejected)\s*[.!]?$/);
-=======
 // Expected results are instructed to include location and "Verify". Strip only
 // recognized presentation prefixes before matching the explicit rule grammar.
 function aqRuleText(line){
@@ -62,45 +51,22 @@ function aqRuleOutcome(line) {
   const thai=aqRuleText(line).match(/^คำขอ(?:ที่)?(ไม่ถูกต้อง|ถูกต้อง|ซ้ำ)\s*(?:ต้องถูก|ถูก|ได้รับการ)(ปฏิเสธ|ยอมรับ)[.!]?$/);
   if(thai)return {subject:({'ไม่ถูกต้อง':'invalid request','ถูกต้อง':'valid request','ซ้ำ':'duplicate request'})[thai[1]],outcome:thai[2]==='ปฏิเสธ'?'rejected':'accepted'};
   const m=aqRuleText(line).match(/^(?:the\s+)?(invalid request|valid request|duplicate request|duplicate transaction)\s+(?:must be|shall be|is|will be)\s+(accepted|rejected)\s*[.!]?$/);
->>>>>>> fix/full-regression-validation
   return m?{subject:m[1],outcome:m[2]}:null;
 }
 // Exact unconditional HTTP rules only; leave complex business conditions for review.
 function aqHttpRule(line) {
-<<<<<<< HEAD
-  const t=aqFold(line).replace(/^\[cp\d+\]\s*/,'').replace(/^ac[\s._\-:#]*\d+\s*[:.\-]?\s*/,'');
-=======
   const t=aqRuleText(line);
->>>>>>> fix/full-regression-validation
   const m=t.match(/^http status for (invalid request|valid request|duplicate request|duplicate transaction) (?:must be|shall be|is|will be) ([1-5]\d{2})[.!]?$/);
   return m?{subject:'http:'+m[1],outcome:m[2]}:null;
 }
 function aqExplicitRule(text){return aqRuleOutcome(text)||aqHttpRule(text);}
 function aqLocation(s) {
   const t=aqFold(s), hits=[];
-<<<<<<< HEAD
-  for(const [name,pattern] of [['DB',/\b(?:database|db)\b/],['Redis',/\bredis\b/],['Log',/\b(?:log|logs|opensearch)\b/],['Kafka',/\bkafka\b/],['Callback',/\bcallback\b/],['API Response',/\b(?:api response|http response)\b/]]) if(pattern.test(t))hits.push(name);
-=======
   for(const [name,pattern] of [['DB',/\b(?:database|db)\b/],['Redis',/\b(?:redis|valkey)\b/],['Log',/\b(?:log|logs|opensearch)\b/],['Kafka',/\bkafka\b/],['Callback',/\bcallback\b/],['API Response',/\b(?:api response|http response)\b/]]) if(pattern.test(t))hits.push(name);
->>>>>>> fix/full-regression-validation
   return hits.length===1?hits[0]:null;
 }
 function aqExpectedLocation(line) {
   // Only a labelled location is authoritative enough to block; incidental keyword mentions are not.
-<<<<<<< HEAD
-  const m=aqFold(line).replace(/^\[cp\d+\]\s*/,'').match(/^(?:\[(database|db|redis|logs?|opensearch|kafka|callback|api response|http response)\]|(database|db|redis|logs?|opensearch|kafka|callback|api response|http response)\s*[:—])/);
-  return m?aqLocation(m[1]||m[2]):null;
-}
-function aqEvidenceChecks(st,it) {
-  const out=[], add=(code,detail,id)=>out.push({lvl:'err',code,story:st.key,id,detail});
-  const anchors=aqAnchors(it), byId=new Map(st.cases.map(c=>[c.id,c]));
-  const {sources}=aqSources(it);
-  const sourceMatch=(from,a)=>{const ref=aqResolveSource(from,sources);return ref&&ref.id===a.sourceId&&(ref.line===null||a.id===ref.id+':L'+ref.line);};
-  const rules=anchors.map(a=>({...a,rule:aqExplicitRule(a.quote)})).filter(a=>a.rule);
-  const outcomesBySubject=new Map();
-  for(const a of rules){if(!outcomesBySubject.has(a.rule.subject))outcomesBySubject.set(a.rule.subject,new Set());outcomesBySubject.get(a.rule.subject).add(a.rule.outcome);}
-  for(const [subject,outcomes] of outcomesBySubject)if(outcomes.size>1)add('evidence.conflict','Conflicting explicit source rules for '+subject+' · '+rules.filter(a=>a.rule.subject===subject).map(a=>a.id+' '+a.quote).join(' | '));
-=======
   const m=aqFold(line).replace(/^\[cp\d+\]\s*/,'').match(/^(?:\[(database|db|redis|valkey|logs?|opensearch|kafka|callback|api response|http response)\]|(database|db|redis|valkey|logs?|opensearch|kafka|callback|api response|http response)\s*[:—])/);
   return m?aqLocation(m[1]||m[2]):null;
 }
@@ -125,33 +91,22 @@ function aqEvidenceChecks(st,it) {
   const outcomesBySubject=new Map();
   for(const a of rules){const k=ruleKey(a);if(!outcomesBySubject.has(k))outcomesBySubject.set(k,new Set());outcomesBySubject.get(k).add(a.rule.outcome);}
   for(const [key,outcomes] of outcomesBySubject)if(outcomes.size>1)add('evidence.conflict','Conflicting explicit rules within source '+JSON.parse(key).join(' / ')+' · '+rules.filter(a=>ruleKey(a)===key).map(a=>a.id+' '+a.quote).join(' | '));
->>>>>>> fix/full-regression-validation
   for (const a of anchors) {
     const linked=(st.coverage||[]).filter(v=>sourceMatch(v.from,a)&&aqAnchorMatch(v.item,a)).flatMap(v=>v.cases.map(id=>byId.get(id)).filter(Boolean));
     if(!linked.length){add('evidence.anchor',a.id+' · '+a.name+' · '+a.quote);continue;}
     const rule=aqExplicitRule(a.quote);
-<<<<<<< HEAD
-    if(rule&&outcomesBySubject.get(rule.subject).size===1&&!linked.some(c=>c.expected.some(line=>{const e=aqExplicitRule(line);return e&&e.subject===rule.subject&&e.outcome===rule.outcome;})))add('evidence.link',a.id+' · '+a.quote+' · linked cases '+[...new Set(linked.map(c=>c.id))].join(', ')+' lack a matching explicit expected outcome');
-=======
     if(rule&&outcomesBySubject.get(JSON.stringify([a.sourceId,rule.subject])).size===1&&!linked.some(c=>c.expected.some(line=>{const e=aqExplicitRule(line);return e&&e.subject===rule.subject&&e.outcome===rule.outcome;})))add('evidence.link',a.id+' · '+a.quote+' · linked cases '+[...new Set(linked.map(c=>c.id))].join(', ')+' lack a matching explicit expected outcome');
->>>>>>> fix/full-regression-validation
   }
   for(const v of st.coverage||[]){if(!v.from.trim())add('evidence.source','Coverage item has no source: '+v.item);else if(!aqResolveSource(v.from,sources))add('evidence.source','Unknown, ambiguous or out-of-range source reference: '+v.from+' · '+v.item);}
   for(const c of st.cases)if(!c.baComment && c.expected.some(x=>/<[^>]+>/.test(x)))add('evidence.question','Expected contains an unresolved placeholder; ask BA/PO in baComment',c.id);
   const columns=new Map(st.matrix.groups.flatMap(g=>g.params.flatMap(p=>p.values.map(v=>[v.key,aqLocation(g.title+' '+p.name+' '+v.label)]))));
   for(const c of st.cases){
-<<<<<<< HEAD
-    for(const line of c.expected){
-      const got=aqExplicitRule(line);if(!got)continue;
-      const relevant=rules.filter(a=>a.rule.subject===got.subject), outcomes=new Set(relevant.map(a=>a.rule.outcome));
-=======
     const refs=new Set((st.coverage||[]).filter(v=>v.cases.includes(c.id)).map(v=>aqResolveSource(v.from,sources)?.id).filter(Boolean));
     const own=aqResolveSource(c.source,sources);if(own)refs.add(own.id);
     for(const line of c.expected){
       const got=aqExplicitRule(line);if(!got)continue;
       // Do not compare an account-close expected against an unrelated inquiry contract.
       const relevant=rules.filter(a=>a.rule.subject===got.subject&&(refs.has(a.sourceId)||(!refs.size&&a.slot==='story'))), outcomes=new Set(relevant.map(a=>a.rule.outcome));
->>>>>>> fix/full-regression-validation
       if(outcomes.size===1&&!outcomes.has(got.outcome))add('evidence.outcome',line+' contradicts '+relevant[0].id+' · '+relevant[0].quote,c.id);
     }
     for(const [key,marks] of Object.entries(c.matrix)){
@@ -228,8 +183,6 @@ function aqRepairIntegrity(candidate,prior,batch){
   }
   return out;
 }
-<<<<<<< HEAD
-=======
 
 /* Incremental repair for a parsed, unaccepted answer. Never rewrite other cases,
    silently fill missing business data, or waive the normal export quality gate. */
@@ -350,4 +303,3 @@ function aqIncrementPanel(batch,fs){
   }
   root.append(status);return root;
 }
->>>>>>> fix/full-regression-validation
